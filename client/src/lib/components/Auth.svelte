@@ -78,6 +78,7 @@
         <label class="check"><input type="checkbox" bind:checked={saved} /> I saved this code somewhere safe</label>
         <button class="btn" type="button" onclick={() => (generated = recoveryCode())}>Make another code</button>
       {/if}
+      <p class="sub">Creating an account means you agree to the <a href="/terms">Terms of Service</a>, the <a href="/guidelines">Community Guidelines</a>, and the <a href="/privacy">Privacy Policy</a>.</p>
       <button class="btn brand" disabled={busy} onclick={() => run(() => requestCode(email, username, password, chosenSecret(), method))}>Continue</button>
       <p class="auth-switch">Already have one? <button type="button" onclick={() => (ui.auth = 'login')}>Log in</button></p>
       {#if !ui.addingAccount}

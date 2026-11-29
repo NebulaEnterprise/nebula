@@ -915,6 +915,12 @@
             </div>
             <button type="button" class="acct-edit danger" onclick={() => { deletePassword = ''; accountDialog = 'delete'; }}>Delete</button>
           </div>
+          <div class="acct-line">
+            <div>
+              <span>Legal</span>
+              <p class="acct-legal"><a href="/terms">Terms</a> · <a href="/guidelines">Guidelines</a> · <a href="/privacy">Privacy</a></p>
+            </div>
+          </div>
         </div>
       {:else if page === 'accounts'}
         <section class="acct-section">

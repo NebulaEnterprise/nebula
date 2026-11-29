@@ -24,6 +24,9 @@
   import Quick from './lib/components/Quick.svelte';
   import Switcher from './lib/components/Switcher.svelte';
   import DesktopChrome from './lib/components/DesktopChrome.svelte';
+  import { legalPageFromPath } from './lib/legal.js';
+
+  let siteLegal = $state(typeof location !== 'undefined' && !!legalPageFromPath(location.pathname));
 
   $effect(() => {
     ui.activity;
@@ -170,6 +173,9 @@
   });
 
   onMount(() => {
+    const syncLegal = () => { siteLegal = !!legalPageFromPath(location.pathname); };
+    syncLegal();
+    window.addEventListener('popstate', syncLegal);
     const shared = pullSharedTheme();
     if (shared) toast(shared);
     boot();
@@ -356,6 +362,7 @@
     window.addEventListener('auxclick', onLink, true);
     window.addEventListener('pointerdown', onGesture);
     return () => {
+      window.removeEventListener('popstate', syncLegal);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('pointerdown', onPointerDown, true);
@@ -387,8 +394,8 @@
       <i></i>
     </div>
   </div>
-{:else if !ui.me}
-  {#if ui.addingAccount || ui.authGate}
+{:else if siteLegal || !ui.me}
+  {#if !siteLegal && (ui.addingAccount || ui.authGate)}
     <Auth />
   {:else}
     <Home />

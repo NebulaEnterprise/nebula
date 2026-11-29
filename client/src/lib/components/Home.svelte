@@ -5,9 +5,12 @@
   import { t } from '../i18n.svelte.js';
   import { getApiBase } from '../api.js';
   import DeveloperDocs from './DeveloperDocs.svelte';
+  import Legal from './Legal.svelte';
+  import { legalPageFromPath } from '../legal.js';
 
   let theme = $state(localStorage.getItem('nebula-home-theme') === 'light' ? 'light' : 'dark');
   let docs = $state(false);
+  let legal = $state('');
   let online = $state(null);
   let onlineState = $state('loading');
 
@@ -43,8 +46,37 @@
     document.querySelector('.home')?.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  function readPath() {
+    const path = location.pathname.replace(/\/+$/, '');
+    const nextDocs = new URLSearchParams(location.search).get('docs') === '1' || path.endsWith('/developers');
+    docs = nextDocs;
+    legal = nextDocs ? '' : legalPageFromPath(path);
+  }
+
+  function goHome() {
+    docs = false;
+    legal = '';
+    const path = location.pathname.replace(/\/+$/, '');
+    if (path && path !== '/') {
+      history.pushState({}, '', '/');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    }
+    toTop();
+  }
+
+  function openLegal(event, id) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    docs = false;
+    legal = id;
+    const next = '/' + id;
+    if (location.pathname.replace(/\/+$/, '') !== next) history.pushState({}, '', next);
+    toTop();
+  }
+
   function openDocs() {
     docs = true;
+    legal = '';
     requestAnimationFrame(() => document.querySelector('.home')?.scrollTo({ top: 0 }));
   }
 
@@ -71,23 +103,26 @@
   }
 
   onMount(() => {
-    const path = location.pathname.replace(/\/+$/, '');
-    if (new URLSearchParams(location.search).get('docs') === '1' || path.endsWith('/developers')) docs = true;
+    readPath();
+    window.addEventListener('popstate', readPath);
     loadOnline();
     const timer = setInterval(loadOnline, 60000);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('popstate', readPath);
+    };
   });
 </script>
 
 <div class="home" class:light={theme === 'light'}>
   <div class="sky" aria-hidden="true"></div>
   <header class="bar">
-    <button class="logo" type="button" onclick={() => { docs = false; toTop(); }}>
+    <button class="logo" type="button" onclick={goHome}>
       <img class="gem" src="./logo.webp?v=3" alt="" />
       Nebula
     </button>
     <nav class="nav" aria-label="Site">
-      <button type="button" class:on={!docs} onclick={() => { docs = false; toTop(); }}>{t('Home')}</button>
+      <button type="button" class:on={!docs && !legal} onclick={goHome}>{t('Home')}</button>
       {#if !desktop}
         <a href={downloadUrl} download="Nebula.exe">{t('Download')}</a>
       {/if}
@@ -101,14 +136,22 @@
           <Moon size={16} />
         {/if}
       </button>
-      <button class="signup" type="button" onclick={() => openAuth('register')}>{t('Sign up')}</button>
-      <button class="login" type="button" onclick={() => openAuth('login')}>{t('Login')} <ArrowRight size={15} /></button>
+      {#if ui.me}
+        <button class="login" type="button" onclick={goHome}>Open Nebula <ArrowRight size={15} /></button>
+      {:else}
+        <button class="signup" type="button" onclick={() => openAuth('register')}>{t('Sign up')}</button>
+        <button class="login" type="button" onclick={() => openAuth('login')}>{t('Login')} <ArrowRight size={15} /></button>
+      {/if}
     </div>
   </header>
 
   {#if docs}
     <section class="home-docs">
-      <DeveloperDocs onback={() => (docs = false)} />
+      <DeveloperDocs onback={goHome} />
+    </section>
+  {:else if legal}
+    <section class="home-docs">
+      <Legal id={legal} />
     </section>
   {:else}
   <section class="hero">
@@ -201,6 +244,11 @@
     </div>
   </section>
   {/if}
+  <footer class="legal-foot">
+    <a href="/terms" onclick={(event) => openLegal(event, 'terms')}>Terms</a>
+    <a href="/guidelines" onclick={(event) => openLegal(event, 'guidelines')}>Community Guidelines</a>
+    <a href="/privacy" onclick={(event) => openLegal(event, 'privacy')}>Privacy</a>
+  </footer>
 </div>
 
 <style>
@@ -228,7 +276,7 @@
       radial-gradient(ellipse at 92% 8%, rgba(186, 140, 255, 0.34), transparent 40%),
       linear-gradient(180deg, #fcfbff 0%, #efe7ff 100%);
   }
-  .bar, .hero, .features, .join, .home-docs { position: relative; z-index: 1; }
+  .bar, .hero, .features, .join, .home-docs, .legal-foot { position: relative; z-index: 1; }
   .bar {
     display: grid;
     grid-template-columns: 1fr auto 1fr;
@@ -288,6 +336,17 @@
     background: #f4f1ff;
     color: #1a1028;
   }
+  .legal-foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 18px;
+    width: min(1180px, calc(100% - 40px));
+    margin: 4px auto 36px;
+    color: rgba(236, 230, 255, 0.62);
+    font-size: 13px;
+  }
+  .legal-foot a { color: inherit; }
   .tools { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
   .theme {
     width: 36px;
@@ -528,9 +587,10 @@
     border-color: rgba(90, 40, 160, 0.12);
     box-shadow: 0 12px 32px rgba(80, 40, 140, 0.08);
   }
-  .home.light .nav span, .home.light .nav a, .home.light .lead, .home.light .live, .home.light .features p, .home.light .join p { color: #5c4d78; }
+  .home.light .nav span, .home.light .nav a, .home.light .nav button, .home.light .lead, .home.light .live, .home.light .features p, .home.light .join p { color: #5c4d78; }
   .home.light .nav a:hover { color: #1b1230; }
   .home.light .nav button.on { background: #1b1230; color: white; }
+  .home.light .legal-foot, .home.light .legal-foot a { color: #6b5b86; }
   .home.light .window { background: #fff; color: #1b1230; border-color: rgba(90, 40, 160, 0.16); }
   .home.light aside { background: #f6f1ff; }
   .home.light .thread footer { background: #f3eefe; color: #8b7aa8; }

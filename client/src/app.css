@@ -130,6 +130,7 @@ img { max-width: 100%; }
 .mark img { width: 100%; height: 100%; object-fit: cover; }
 .auth-card h1 { margin: 16px 0 4px; font-size: 28px; letter-spacing: -0.03em; }
 .sub { margin: 0 0 18px; color: var(--muted); }
+.sub a { color: inherit; }
 .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
 .field label, .label { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0.02em; }
 .field input, .field textarea, .textin {
@@ -2098,6 +2099,8 @@ html.paint-mention .mention {
   text-transform: uppercase; color: var(--faint);
 }
 .acct-line p { margin: 4px 0 0; font-size: 15px; font-weight: 600; color: var(--text); }
+.acct-line .acct-legal a { color: #c4b5fd; text-decoration: none; }
+.acct-line .acct-legal a:hover { text-decoration: underline; }
 .acct-line.acct-danger p { color: var(--muted); font-size: 13px; font-weight: 500; line-height: 1.4; }
 .acct-reveal {
   margin-left: 10px; padding: 0; border: 0; background: none; color: #ff6a3d;
