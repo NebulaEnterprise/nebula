@@ -1478,7 +1478,7 @@
     {#if ui.mode === 'group'}
       <span class="topic">{ui.group?.memberCount || (ui.group?.members || []).length || 0} members</span>
     {:else if ui.mode !== 'thread'}
-      <span class="topic">{voiceChat ? 'Voice chat' : (channel?.topic || '')}</span>
+      <span class="topic">{voiceChat ? 'Voice chat' : [channel?.topic || '', channel?.encrypted === false ? 'Stored on Cloudflare' : ''].filter(Boolean).join(' · ')}</span>
     {:else}
       <span class="topic"></span>
     {/if}

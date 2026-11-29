@@ -2818,6 +2818,19 @@ function roomWhere() {
   return { mode: 'chat', serverId: ui.serverId };
 }
 
+function roomIsPlain(where) {
+  const mode = where?.mode || ui.mode;
+  if (mode === 'dm' || mode === 'group' || mode === 'thread') return false;
+  const id = where?.channelId || ui.channelId;
+  const channel = (ui.channels || []).find((row) => row && String(row.id) === String(id || ''));
+  return !!(channel && channel.encrypted === false);
+}
+
+function markChannelPlain(channelId) {
+  const channel = (ui.channels || []).find((row) => row && String(row.id) === String(channelId || ''));
+  if (channel) channel.encrypted = false;
+}
+
 async function revealMessage(message, whereHint) {
   if (!message) return message;
   if (message.seal && !String(message.content || '').trim()) return null;
@@ -2878,7 +2891,7 @@ export async function revealList(list, whereHint) {
   return repairReplies(opened);
 }
 
-async function postMessage(payload, target) {
+async function postMessage(payload, target, again) {
   const content = String(payload.content || '').trim();
   const files = payload.files || [];
   const poll = payload.poll || null;
@@ -2891,10 +2904,13 @@ async function postMessage(payload, target) {
     const blocked = shareProblem(content, files, peopleFor(where), where);
     if (blocked) throw new Error(blocked);
   }
-  if (content || files.some((file) => file && file.enc)) {
+  const plain = roomIsPlain(where);
+  if (!plain && (content || files.some((file) => file && file.enc))) {
     const packed = await roomMaster(where);
     if (content) body.content = await sealText(masterOf(packed), content);
     if (packed && packed.wraps) body.wraps = packed.wraps;
+  } else if (content) {
+    body.content = content;
   }
   if (files.length) body.files = files;
   if (poll) body.poll = poll;
@@ -2906,13 +2922,22 @@ async function postMessage(payload, target) {
     body.replies = replies.map((row) => ({ id: row.id }));
     body.reply = { id: replies[0].id };
   }
-  const data = where.mode === 'dm' && where.dmUserId
-    ? await api('/api/dms/' + where.dmUserId + '/messages', { method: 'POST', body })
-    : where.mode === 'group' && where.groupId
-      ? await api('/api/groups/' + where.groupId + '/messages', { method: 'POST', body })
-      : where.mode === 'thread' && where.threadId
-        ? await api('/api/threads/' + where.threadId + '/messages', { method: 'POST', body })
-        : await api('/api/channels/' + where.channelId + '/messages', { method: 'POST', body });
+  let data;
+  try {
+    data = where.mode === 'dm' && where.dmUserId
+      ? await api('/api/dms/' + where.dmUserId + '/messages', { method: 'POST', body })
+      : where.mode === 'group' && where.groupId
+        ? await api('/api/groups/' + where.groupId + '/messages', { method: 'POST', body })
+        : where.mode === 'thread' && where.threadId
+          ? await api('/api/threads/' + where.threadId + '/messages', { method: 'POST', body })
+          : await api('/api/channels/' + where.channelId + '/messages', { method: 'POST', body });
+  } catch (err) {
+    if (!again && /does not encrypt messages/i.test(String(err.message || ''))) {
+      markChannelPlain(where.channelId);
+      return postMessage(payload, where, true);
+    }
+    throw err;
+  }
   const sameRoom = where.mode === ui.mode && (
     where.mode === 'dm' ? where.dmUserId === (ui.dmUser?.id || '')
       : where.mode === 'group' ? where.groupId === (ui.group?.id || '')
@@ -2940,8 +2965,10 @@ export async function sendMessage() {
     ui.composer = '';
     ui.editing = null;
     try {
-      const packed = await roomMaster();
-      const data = await api('/api/messages/' + encodeURIComponent(id), { method: 'PATCH', body: { content: await sealText(masterOf(packed), content) } });
+      const plain = roomIsPlain();
+      const packed = plain ? null : await roomMaster();
+      const nextContent = plain ? content : await sealText(masterOf(packed), content);
+      const data = await api('/api/messages/' + encodeURIComponent(id), { method: 'PATCH', body: { content: nextContent } });
       const opened = data.message ? await revealMessage(data.message) : null;
       if (opened) ui.messages = ui.messages.map((msg) => msg.id === id ? opened : msg);
       dropLive();
@@ -3105,14 +3132,20 @@ export async function sendFiles(list) {
       const voice = kind === 'audio' || files[i].voice || files[i].name === 'Voice message' || /^voice-message\./i.test(blob.name || '');
       const voiceType = /mp4|m4a|aac/i.test(blob.type || blob.name || '') ? 'audio/mp4' : 'audio/webm';
       const label = voice ? (voiceType === 'audio/mp4' ? 'voice-message.m4a' : 'voice-message.webm') : (files[i].name || blob.name || 'file');
-      const packed = await roomMaster(target);
-      const sealed = await sealFile(masterOf(packed), await blob.arrayBuffer(), label, voice ? voiceType : (blob.type || ''));
-      const data = await uploadFile(new Blob([sealed], { type: 'application/octet-stream' }), (n) => report(i, Math.max(5, n)), 'file', '/api/upload?slot=file&chat=1&name=file');
+      const plain = roomIsPlain(target);
+      let data;
+      if (plain) {
+        data = await uploadFile(blob, (n) => report(i, Math.max(5, n)), 'file', '/api/upload?slot=file&name=' + encodeURIComponent(label));
+      } else {
+        const packed = await roomMaster(target);
+        const sealed = await sealFile(masterOf(packed), await blob.arrayBuffer(), label, voice ? voiceType : (blob.type || ''));
+        data = await uploadFile(new Blob([sealed], { type: 'application/octet-stream' }), (n) => report(i, Math.max(5, n)), 'file', '/api/upload?slot=file&chat=1&name=file');
+      }
       if (!data.url) throw new Error('The file did not upload');
       saved.push({
         url: data.url,
-        name: voice ? 'Voice message' : 'file',
-        enc: 1,
+        name: plain ? label : (voice ? 'Voice message' : 'file'),
+        enc: plain ? undefined : 1,
         spoiler: files[i].spoiler,
         kind: voice ? 'audio' : (kind === 'image' || kind === 'video' ? kind : 'file'),
         voice: voice ? 1 : undefined,

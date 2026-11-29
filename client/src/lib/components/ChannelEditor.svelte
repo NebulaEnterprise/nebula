@@ -48,6 +48,7 @@
   let textOnly = $state(false);
   let noGifs = $state(false);
   let readOnly = $state(false);
+  let encrypted = $state(true);
   let slowmode = $state(0);
   let overwrites = $state([]);
   let roleId = $state('everyone');
@@ -87,6 +88,7 @@
     textOnly = !!ch.textOnly;
     noGifs = !!ch.noGifs;
     readOnly = !!ch.readOnly;
+    encrypted = ch.encrypted !== false;
     slowmode = Number(ch.slowmode) || 0;
     overwrites = (ch.overwrites || []).map((row) => ({
       roleId: row.roleId,
@@ -158,6 +160,7 @@
           noGifs: textChannel && noGifs,
           readOnly: textChannel && readOnly,
           private: isPrivate,
+          encrypted: !textChannel || encrypted,
           overwrites: kept,
         },
       });
@@ -309,6 +312,13 @@
           <p>Everyone can read and react, but only the roles you pick (plus managers) can post. Great for #announcements.</p>
         </div>
         <button type="button" class="switch" class:on={readOnly} role="switch" aria-checked={readOnly} onclick={() => (readOnly = !readOnly)}><i></i></button>
+      </div>
+      <div class="ched-row">
+        <div>
+          <strong>Encryption</strong>
+          <p>On, messages are encrypted on this device before they are sent. Off, messages in this channel are not encrypted and are stored on Cloudflare.</p>
+        </div>
+        <button type="button" class="switch" class:on={encrypted} role="switch" aria-checked={encrypted} onclick={() => (encrypted = !encrypted)}><i></i></button>
       </div>
       <div class="ched-row">
         <div>

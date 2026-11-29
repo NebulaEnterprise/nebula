@@ -1046,6 +1046,11 @@ function openSealed(buf) {
   return JSON.parse(openSealedBytes(buf).toString('utf8'));
 }
 function fileBody(file, data) {
+  if (file === MESSAGES_FILE && guilds && guilds.servers) {
+    const parts = partitionMessages(data);
+    shipPlain(parts.plain);
+    return sealJson(parts.sealed);
+  }
   return sealedFiles.has(file) ? sealJson(data) : JSON.stringify(data);
 }
 function load(file, fallback) {
@@ -2524,9 +2529,115 @@ function shipMessages(body) {
     .catch((err) => console.log('Could not store messages in the cloud. ' + (err.message || err)));
 }
 
-async function pullCloud() {
+const PLAIN_FILE = path.join(DATA_DIR, 'plain-channels.json');
+const PLAIN_KEY = 'plain/channels.json';
+let plainReady = false;
+let plainHash = '';
+let plainBusy = false;
+let plainPending = null;
+
+function plainChannelIds() {
+  const ids = new Set();
+  const servers = guilds && guilds.servers;
+  if (!servers) return ids;
+  for (const g of Object.values(servers)) {
+    for (const channel of (g && g.channels) || []) {
+      if (channel && channel.type !== 'voice' && channel.encrypted === false) ids.add(String(channel.id));
+    }
+  }
+  return ids;
+}
+
+function channelStoresPlain(channel) {
+  return !!(channel && channel.type !== 'voice' && channel.encrypted === false);
+}
+
+function partitionMessages(data) {
+  const ids = plainChannelIds();
+  const sealed = {};
+  const plain = {};
+  for (const [key, list] of Object.entries(data || {})) {
+    if (ids.has(String(key))) plain[key] = list;
+    else sealed[key] = list;
+  }
+  return { sealed, plain };
+}
+
+function mergePlainBuffer(raw) {
+  if (!raw) return;
+  let data;
+  try { data = JSON.parse(Buffer.isBuffer(raw) ? raw.toString('utf8') : String(raw)); } catch (_) { return; }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return;
+  for (const [id, list] of Object.entries(data)) {
+    if (Array.isArray(list)) messages[id] = list;
+  }
+}
+
+function shipPlain(plain) {
+  if (!plainReady) return;
   const cfg = r2Config();
   if (!cfg) return;
+  const body = Buffer.from(JSON.stringify(plain || {}), 'utf8');
+  const hash = sha256hex(body);
+  if (hash === plainHash && !plainPending) return;
+  plainPending = { body, hash };
+  if (plainBusy) return;
+  plainBusy = true;
+  const run = () => {
+    const job = plainPending;
+    plainPending = null;
+    if (!job || job.hash === plainHash) {
+      plainBusy = false;
+      if (plainPending) { plainBusy = true; run(); }
+      return;
+    }
+    try { fs.writeFileSync(PLAIN_FILE, job.body); } catch (_) {}
+    r2Put(cfg, PLAIN_KEY, job.body, 'application/json')
+      .then(() => {
+        plainHash = job.hash;
+        try { if (fs.existsSync(PLAIN_FILE)) fs.unlinkSync(PLAIN_FILE); } catch (_) {}
+      })
+      .catch((err) => console.log('Could not store open channel messages in Cloudflare. ' + (err.message || err)))
+      .finally(() => {
+        plainBusy = false;
+        if (plainPending) { plainBusy = true; run(); }
+      });
+  };
+  run();
+}
+
+async function absorbPlain() {
+  try {
+  const cfg = r2Config();
+  let raw = null;
+  if (fs.existsSync(PLAIN_FILE)) {
+    try { raw = fs.readFileSync(PLAIN_FILE); } catch (_) {}
+  }
+  if (!raw && cfg) {
+    try { raw = await r2Get(cfg, PLAIN_KEY); } catch (err) {
+      console.log('Cloudflare channel messages stayed put. ' + (err.message || err));
+    }
+  }
+  mergePlainBuffer(raw);
+  if (raw && cfg && fs.existsSync(PLAIN_FILE)) {
+    try {
+      await r2Put(cfg, PLAIN_KEY, raw, 'application/json');
+      plainHash = sha256hex(raw);
+      fs.unlinkSync(PLAIN_FILE);
+    } catch (err) {
+      console.log('Open channel messages stayed on this PC. ' + (err.message || err));
+    }
+  } else if (raw) {
+    plainHash = sha256hex(raw);
+  }
+  } finally {
+    plainReady = true;
+  }
+}
+
+async function pullCloud() {
+  const cfg = r2Config();
+  if (cfg) {
   try {
     if (fs.existsSync(MESSAGES_FILE)) {
       const buf = fs.readFileSync(MESSAGES_FILE);
@@ -2543,7 +2654,9 @@ async function pullCloud() {
   } catch (err) {
     console.log('Cloud messages stayed on this PC. ' + (err.message || err));
   }
-  if (!fs.existsSync(UPLOAD_DIR)) return;
+  }
+  try { await absorbPlain(); } catch (err) { console.log('Open channel messages stayed put. ' + (err.message || err)); }
+  if (!cfg || !fs.existsSync(UPLOAD_DIR)) return;
   for (const name of fs.readdirSync(UPLOAD_DIR)) {
     if (!/^[A-Za-z0-9._-]+$/.test(name)) continue;
     const full = path.join(UPLOAD_DIR, name);
@@ -5588,6 +5701,13 @@ app.patch('/api/servers/:id/channels/:channelId', auth, (req, res) => {
   if (req.body?.noGifs != null) channel.noGifs = !!req.body.noGifs;
   if (req.body?.readOnly != null) channel.readOnly = !!req.body.readOnly;
   if (req.body?.private != null) channel.private = !!req.body.private;
+  let movedMessages = false;
+  if (req.body?.encrypted != null && channel.type !== 'voice') {
+    const on = !!req.body.encrypted;
+    if (!on && !r2Config()) return res.status(400).json({ error: 'Cloudflare is not set up, so this channel has to stay encrypted.' });
+    channel.encrypted = on;
+    movedMessages = true;
+  }
   if (Array.isArray(req.body?.overwrites)) {
     const roleIds = new Set((g.roles || []).map((r) => r.id));
     channel.overwrites = req.body.overwrites
@@ -5599,6 +5719,7 @@ app.patch('/api/servers/:id/channels/:channelId', auth, (req, res) => {
       }));
   }
   saveGuilds();
+  if (movedMessages) save(MESSAGES_FILE, messages);
   res.json({ ok: true, channel });
 });
 
@@ -5876,6 +5997,12 @@ app.post('/api/channels/:id/messages', auth, (req, res) => {
   }
   const extra = messageExtras(req.body);
   if (extra.error) return res.status(400).json({ error: extra.error });
+  if (channelStoresPlain(found.channel)) {
+    if (!r2Config()) return res.status(503).json({ error: 'Cloudflare is not set up, so this channel has to stay encrypted.' });
+    if (String(extra.content || '').startsWith('NEB2.') || (extra.files || []).some((file) => file && file.enc)) {
+      return res.status(400).json({ error: 'This channel does not encrypt messages. Send it again.' });
+    }
+  }
   if (!can(found.guild, req.user, PERM.VIEW, found.channel)) {
     return res.status(403).json({ error: 'You cannot view this channel' });
   }
@@ -7253,6 +7380,11 @@ app.patch('/api/messages/:id', auth, (req, res) => {
   if (!found || !canSeeRoom(req.user, found.roomId)) return res.status(404).json({ error: 'Message not found' });
   let content = String(req.body && req.body.content || '').trim();
   content = content.startsWith('NEB2.') ? content.slice(0, 16000) : content.slice(0, 2000);
+  const editedRoom = findChannel(found.roomId, '');
+  if (editedRoom && channelStoresPlain(editedRoom.channel)) {
+    if (!r2Config()) return res.status(503).json({ error: 'Cloudflare is not set up, so this channel has to stay encrypted.' });
+    if (content.startsWith('NEB2.')) return res.status(400).json({ error: 'This channel does not encrypt messages. Send it again.' });
+  }
   const packing = !!(req.body && req.body.reseal) && content.startsWith('NEB2.');
   if (!packing && String(found.msg.authorId) !== String(req.user.id)) return res.status(403).json({ error: 'You can only edit your own messages' });
   if (packing && String(found.msg.content || '').startsWith('NEB2.')) {
@@ -9865,6 +9997,7 @@ function botChannelView(g, ch) {
     read_only: !!ch.readOnly,
     slowmode: Number(ch.slowmode) || 0,
     stage: !!ch.stage,
+    encrypted: ch.encrypted !== false,
   };
 }
 
@@ -10556,6 +10689,7 @@ function sealListedHistory() {
     const key = Buffer.from(g.roomKey, 'base64');
     if (key.length !== 32) continue;
     for (const channel of g.channels || []) {
+      if (channel && channel.encrypted === false) continue;
       const list = messages[channel.id];
       if (!Array.isArray(list)) continue;
       for (const msg of list) {
