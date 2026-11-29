@@ -287,6 +287,13 @@
     {#if textChannel}
       <div class="ched-row">
         <div>
+          <strong>Encryption</strong>
+          <p>On, messages are encrypted on this device before they are sent. Off, messages in this channel are not encrypted and are stored on Cloudflare.</p>
+        </div>
+        <button type="button" class="switch" class:on={encrypted} role="switch" aria-checked={encrypted} aria-label="Encryption" onclick={() => (encrypted = !encrypted)}><i></i></button>
+      </div>
+      <div class="ched-row">
+        <div>
           <strong>Private channel <Lock size={14} /></strong>
           <p>Only the roles you pick (plus the owner and server managers) can see and use it.</p>
         </div>
@@ -312,13 +319,6 @@
           <p>Everyone can read and react, but only the roles you pick (plus managers) can post. Great for #announcements.</p>
         </div>
         <button type="button" class="switch" class:on={readOnly} role="switch" aria-checked={readOnly} onclick={() => (readOnly = !readOnly)}><i></i></button>
-      </div>
-      <div class="ched-row">
-        <div>
-          <strong>Encryption</strong>
-          <p>On, messages are encrypted on this device before they are sent. Off, messages in this channel are not encrypted and are stored on Cloudflare.</p>
-        </div>
-        <button type="button" class="switch" class:on={encrypted} role="switch" aria-checked={encrypted} onclick={() => (encrypted = !encrypted)}><i></i></button>
       </div>
       <div class="ched-row">
         <div>

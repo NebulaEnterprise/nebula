@@ -3713,7 +3713,7 @@ html.paint-mention .mention {
 .gset-person em { color: var(--faint); font-style: normal; font-size: 12px; }
 .switch.green.on { background: #23a559; }
 .channel-sheet { width: min(760px, 100%); }
-.channel-sheet .body { padding-top: 8px; }
+.channel-sheet .body { padding-top: 8px; min-height: 0; flex: 1; overflow: auto; }
 .ched-tabs { display: flex; gap: 18px; border-bottom: 1px solid rgba(255,255,255,0.08); margin-bottom: 16px; }
 .ched-tabs button { padding: 8px 0 10px; color: var(--muted); font-weight: 700; border-bottom: 2px solid transparent; }
 .ched-tabs button.on { color: #fff; border-bottom-color: var(--brand); }
