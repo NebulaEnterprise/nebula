@@ -10,6 +10,7 @@
   import { legalPageFromPath } from '../legal.js';
   import { guideIdFromPath } from '../guide.js';
   import { openAuthPage, openLegalLink, plainClick, goPath } from '../site.js';
+  import { DESKTOP_VERSION } from '../desktopVersion.js';
 
   let theme = $state(localStorage.getItem('nebula-home-theme') === 'light' ? 'light' : 'dark');
   let docs = $state(false);
@@ -19,7 +20,7 @@
   let onlineState = $state('loading');
 
   const desktop = typeof window !== 'undefined' && (!!window.nebulaDesktop || /Electron/i.test(navigator.userAgent));
-  const downloadUrl = 'https://github.com/NebulaEnterprise/nebula/releases/latest/download/Nebula.exe?v=108';
+  const downloadUrl = 'https://github.com/NebulaEnterprise/nebula/releases/latest/download/Nebula.exe?v=109';
   const features = $derived([
     { icon: Zap, title: t('Blazing Fast'), text: t('Messages show up as soon as they are sent, wherever you are.') },
     { icon: Lock, title: t('Private rooms'), text: t('Servers and chats stay with the people you let in.') },
@@ -138,7 +139,7 @@
     <nav class="nav" aria-label="Site">
       <button type="button" class:on={!docs && !legal && !guide} onclick={goHome}>{t('Home')}</button>
       {#if !desktop}
-        <a href={downloadUrl} download="Nebula.exe">{t('Download')}</a>
+        <a href={downloadUrl} download="Nebula.exe">{t('Download')} {DESKTOP_VERSION}</a>
       {/if}
       <a href="/docs" class:on={!!guide} onclick={(event) => openGuide(event, 'home')}>Docs</a>
       <button type="button" class:on={docs} onclick={openDocs}>{t('Developers')}</button>
@@ -181,11 +182,14 @@
       <p class="lead">Nebula is a fast, secure, and beautiful platform to chat, share, and build with your community.</p>
       <div class="actions">
         {#if !desktop}
-          <a class="cta" href={downloadUrl} download="Nebula.exe">{t('Download')}</a>
+          <a class="cta" href={downloadUrl} download="Nebula.exe">{t('Download')} {DESKTOP_VERSION}</a>
         {/if}
         <a class="cta" href="/register" onclick={(event) => openAuth('register', event)}>{t('Sign up')}</a>
         <a class="ghost" href="/login" onclick={(event) => openAuth('login', event)}>{t('Login')}</a>
       </div>
+      {#if !desktop}
+        <p class="release">Windows desktop app, version {DESKTOP_VERSION}</p>
+      {/if}
       <p class="live">
         <span class="faces" aria-hidden="true"><i></i><i></i><i></i></span>
         {#if onlineState === 'ready'}
@@ -264,6 +268,7 @@
   </section>
   {/if}
   <footer class="legal-foot">
+    <span>Desktop {DESKTOP_VERSION}</span>
     <a href="/terms" onclick={(event) => openLegal(event, 'terms')}>Terms</a>
     <a href="/guidelines" onclick={(event) => openLegal(event, 'guidelines')}>Community Guidelines</a>
     <a href="/privacy" onclick={(event) => openLegal(event, 'privacy')}>Privacy</a>
@@ -467,6 +472,7 @@
     line-height: 1.55;
   }
   .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
+  .release { margin: 14px 0 0; color: rgba(236, 230, 255, 0.72); font-size: 14px; }
   .join .actions { justify-content: center; }
   a.cta, a.ghost { text-decoration: none; }
   .cta, .ghost {
@@ -620,7 +626,7 @@
     border-color: rgba(90, 40, 160, 0.12);
     box-shadow: 0 12px 32px rgba(80, 40, 140, 0.08);
   }
-  .home.light .nav span, .home.light .nav a, .home.light .nav button, .home.light .lead, .home.light .live, .home.light .features p, .home.light .join p { color: #5c4d78; }
+  .home.light .nav span, .home.light .nav a, .home.light .nav button, .home.light .lead, .home.light .live, .home.light .release, .home.light .features p, .home.light .join p { color: #5c4d78; }
   .home.light .nav a:hover { color: #1b1230; }
   .home.light .nav button.on { background: #1b1230; color: white; }
   .home.light .legal-foot, .home.light .legal-foot a { color: #6b5b86; }

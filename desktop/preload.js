@@ -24,6 +24,9 @@ contextBridge.exposeInMainWorld('nebulaDesktop', {
   cancel() {
     ipcRenderer.send('source-cancel');
   },
+  version() {
+    return ipcRenderer.invoke('desktop-version');
+  },
   settings() {
     return ipcRenderer.invoke('desktop-settings');
   },

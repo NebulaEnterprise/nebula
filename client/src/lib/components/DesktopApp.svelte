@@ -1,5 +1,6 @@
 <script>
   import { onMount } from 'svelte';
+  import { DESKTOP_VERSION, versionBehind } from '../desktopVersion.js';
 
   const desk = typeof window !== 'undefined' ? window.nebulaDesktop : null;
   let settings = $state({
@@ -11,6 +12,7 @@
     slideNotifications: true,
   });
   let ready = $state(false);
+  let installed = $state('');
 
   const rows = [
     { group: 'Starting and closing', id: 'startWithWindows', title: 'Start with Windows', text: 'Nebula opens when you log in.' },
@@ -26,6 +28,12 @@
     try {
       settings = { ...settings, ...(await desk.settings()) };
     } catch (_) {}
+    if (typeof desk.version === 'function') {
+      try {
+        const reported = await desk.version();
+        installed = String(reported || '').trim();
+      } catch (_) {}
+    }
     ready = true;
   });
 
@@ -47,6 +55,22 @@
 </script>
 
 <div class="sound-page">
+  <p class="sound-kicker">Version</p>
+  <div class="sound-row">
+    <div class="copy">
+      {#if installed}
+        <strong>You're on {installed}</strong>
+        {#if versionBehind(installed)}
+          <em>Version {DESKTOP_VERSION} is ready. Download it from the Nebula home page.</em>
+        {:else}
+          <em>This is the current desktop app.</em>
+        {/if}
+      {:else}
+        <strong>Version not reported</strong>
+        <em>This copy is older than {DESKTOP_VERSION}. Download the update from the home page.</em>
+      {/if}
+    </div>
+  </div>
   <p class="hint">These are saved on this computer by the Nebula app.</p>
   {#if desk && typeof desk.settings !== 'function'}
     <p class="hint">Update the Nebula desktop app to change these.</p>

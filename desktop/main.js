@@ -720,6 +720,7 @@ ipcMain.handle('slide-notice', (_event, payload) => {
   return showSlide(payload || {}) !== false;
 });
 
+ipcMain.handle('desktop-version', () => app.getVersion());
 ipcMain.handle('desktop-settings', () => ({ ...settings }));
 ipcMain.handle('desktop-setting', (_event, payload) => {
   const key = payload && payload.key;
