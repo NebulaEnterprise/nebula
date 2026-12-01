@@ -87,6 +87,13 @@
     toTop();
   }
 
+  function openDocs() {
+    docs = true;
+    guide = '';
+    legal = '';
+    requestAnimationFrame(() => document.querySelector('.home')?.scrollTo({ top: 0 }));
+  }
+
   async function loadOnline() {
     try {
       const res = await fetch(`${getApiBase()}/api/online`, {
@@ -133,8 +140,11 @@
       {#if !desktop}
         <a href={downloadUrl} download="Nebula.exe">{t('Download')}</a>
       {/if}
+      <a href="/docs" class:on={!!guide} onclick={(event) => openGuide(event, 'home')}>Docs</a>
+      <button type="button" class:on={docs} onclick={openDocs}>{t('Developers')}</button>
     </nav>
     <div class="tools">
+      <a class="tool-docs" href="/docs" class:on={!!guide} onclick={(event) => openGuide(event, 'home')}>Docs</a>
       <button class="theme" type="button" onclick={toggleTheme} aria-label={theme === 'dark' ? 'Switch to light' : 'Switch to dark'}>
         {#if theme === 'dark'}
           <Sun size={16} />
@@ -345,6 +355,19 @@
     background: #f4f1ff;
     color: #1a1028;
   }
+  .tool-docs {
+    display: none;
+    align-items: center;
+    padding: 8px 12px;
+    border-radius: 999px;
+    color: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: none;
+    background: rgba(12, 8, 24, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+  }
+  .tool-docs.on { background: #f4f1ff; color: #1a1028; }
   .legal-foot {
     display: flex;
     flex-wrap: wrap;
@@ -608,6 +631,7 @@
   @media (max-width: 980px) {
     .bar { grid-template-columns: auto 1fr; }
     .nav { display: none; }
+    .tool-docs { display: inline-flex; }
     .signup, .login { white-space: nowrap; padding: 8px 12px; }
     .home-docs { width: calc(100% - 16px); padding: 16px 14px 28px; }
     .hero, .features { grid-template-columns: 1fr; }
