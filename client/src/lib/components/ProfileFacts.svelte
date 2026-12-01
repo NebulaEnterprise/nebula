@@ -34,7 +34,7 @@
         <span><Icon size={14} /> {row.label}</span>
         <strong class:birth-value={!!row.sign}>
           {#if row.href}
-            <a href={row.href} target="_blank" rel="noopener noreferrer">{row.value}</a>
+            <a class="msg-link" href={row.href} target="_blank" rel="noopener noreferrer">{row.value}</a>
           {:else}
             <span>{row.value}</span>
           {/if}

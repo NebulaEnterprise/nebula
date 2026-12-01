@@ -732,7 +732,7 @@ const pages = {
   ),
   'privacy-settings/links': doc(
     'Open external links',
-    'A link in a message opens after you confirm it. Nebula asks: This link will make you leave Nebula.',
+    'A link in a message, or a website on a profile, opens after you confirm it. Nebula asks: This link will make you leave Nebula.',
     [
       p('Yes opens it in a new tab. No stays in the app. Invite links for a Nebula server stay inside Nebula and join that server. Who can send you links is under Profile, then Privacy.'),
     ],
