@@ -7,6 +7,8 @@
   import DevBadge from './DevBadge.svelte';
   import SongButton from './SongButton.svelte';
   import FullPhoto from './FullPhoto.svelte';
+  import ConnectionsCard from './ConnectionsCard.svelte';
+  import { cleanConnections } from '../connections.js';
   import { shortBio, visibleBadges, playingName, bannerFocus, PERM } from '../format.js';
   import { api, fileUrl, uploadFile } from '../api.js';
   import { ui, nowClock, relation, friendAct, openDm, toast, copyText, touchProfileMedia, hasPerm } from '../state.svelte.js';
@@ -46,6 +48,7 @@
     return d.toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' });
   }
 
+  const connections = $derived(cleanConnections(u?.connections));
   const photos = $derived(Array.isArray(u?.gallery) ? u.gallery : []);
   const stories = $derived(Array.isArray(u?.stories) ? u.stories : []);
   $effect(() => {
@@ -208,6 +211,14 @@
     playSongAfterPaint(file, start);
     return () => releaseSong(file, start);
   });
+
+  function manageConnections(event) {
+    event.stopPropagation();
+    ui.profileFocus = 'connections';
+    ui.userPage = 'profile';
+    ui.userSettings = true;
+    ui.popout = null;
+  }
 
   async function act(kind) {
     try {
@@ -430,6 +441,7 @@
         {#if rel !== 'blocked'}<button type="button" class="danger" onclick={() => act('block')}>Block</button>{/if}
       </div>
     {/if}
+    <ConnectionsCard connections={connections} mine={rel === 'self'} onmanage={manageConnections} />
     {#if rolesOpen}
       <button type="button" class="role-box-shade" aria-label="Close roles" onclick={() => (rolesOpen = false)}></button>
       <div class="role-box" onclick={(event) => event.stopPropagation()}>

@@ -1,5 +1,7 @@
 <script>
-  import { ChevronLeft, ChevronRight, X, Check, User, AtSign, Tags, Smile, Clock, Circle, Palette, Shield, Eye, EyeOff, Image, Images, Music, Moon, Sun, Sparkles, Droplet, Monitor, Award, Code, Flag, Plus, Users, KeyRound, Volume2, Headphones, Keyboard, Languages } from '@lucide/svelte';
+  import { ChevronLeft, ChevronRight, X, Check, User, AtSign, Tags, Smile, Clock, Circle, Palette, Shield, Eye, EyeOff, Image, Images, Music, Moon, Sun, Sparkles, Droplet, Monitor, Award, Code, Flag, Plus, Users, KeyRound, Volume2, Headphones, Keyboard, Languages, Link } from '@lucide/svelte';
+  import ConnectionIcon from './ConnectionIcon.svelte';
+  import ConnectionsCard from './ConnectionsCard.svelte';
   import Language from './Language.svelte';
   import { t } from '../i18n.svelte.js';
   import { ui, nowClock, saveMe, logout, toast, saveRecovery, savedAccounts, switchAccount, addAccount } from '../state.svelte.js';
@@ -16,6 +18,7 @@
   import SongButton from './SongButton.svelte';
   import { parseSong, parseStamp, formatStamp } from '../song.svelte.js';
   import { ownedBadges, shortBio, bannerFocus } from '../format.js';
+  import { SOCIALS, cleanConnections, socialName } from '../connections.js';
   import { EMOJI } from '../emoji.js';
   import { api, pinMedia } from '../api.js';
   import Security from './Security.svelte';
@@ -224,7 +227,10 @@
     }
   }
   let portalOpen = $state(false);
-  let profilePart = $state('identity');
+  let profilePart = $state(ui.profileFocus === 'connections' ? 'connections' : 'identity');
+  ui.profileFocus = '';
+  let connectService = $state(SOCIALS.find((row) => !cleanConnections(ui.me?.connections).some((have) => have.service === row.id))?.id || 'epic');
+  let connectName = $state('');
   const page = $derived(ui.userPage === 'look' || ui.userPage === 'privacy' || !ui.userPage ? 'profile' : ui.userPage === 'advanced' ? 'developer' : ui.userPage === 'notify' ? 'sounds' : ui.userPage);
   $effect(() => {
     if (page !== 'account') {
@@ -299,7 +305,9 @@
     songStart: ui.me?.songStart ? formatStamp(ui.me.songStart) : '',
     songAutoplay: !!ui.me?.songAutoplay,
     timezone: ui.me?.timezone || '',
+    connections: cleanConnections(ui.me?.connections),
   });
+  const openSocials = $derived(SOCIALS.filter((row) => !form.connections.some((have) => have.service === row.id)));
 
   const fonts = [
     ['', 'Default', 'Outfit, sans-serif'],
@@ -753,6 +761,27 @@
     form.aliases = form.aliases.filter((_, i) => i !== index);
   }
 
+  function addConnection() {
+    const name = connectName.replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (!SOCIALS.some((row) => row.id === connectService)) return;
+    if (!name) {
+      toast('Type the display name for that social');
+      return;
+    }
+    if (form.connections.some((row) => row.service === connectService)) {
+      toast('That social is already connected');
+      return;
+    }
+    form.connections = [...form.connections, { service: connectService, name }];
+    connectName = '';
+    const left = SOCIALS.find((row) => !form.connections.some((have) => have.service === row.id));
+    if (left) connectService = left.id;
+  }
+
+  function removeConnection(service) {
+    form.connections = form.connections.filter((row) => row.service !== service);
+  }
+
   async function save() {
     try {
       await Promise.all([inflight.avatarUrl, inflight.bannerUrl].filter(Boolean));
@@ -786,7 +815,7 @@
       <button class:on={page === 'profile'} onclick={() => { ui.userPage = 'profile'; profilePart = 'identity'; lookOpen = ''; }}><User size={16} /> {t('Profile')}</button>
       {#if page === 'profile'}
         <div class="profile-subs">
-          {#each [['identity', 'Identity'], ['looks', 'Looks'], ['about', 'About'], ['privacy', 'Privacy']] as [id, label]}
+          {#each [['identity', 'Identity'], ['connections', 'Connections'], ['looks', 'Looks'], ['about', 'About'], ['privacy', 'Privacy']] as [id, label]}
             <button type="button" class:on={profilePart === id} onclick={() => { profilePart = id; lookOpen = ''; }}>{label}</button>
           {/each}
         </div>
@@ -1168,6 +1197,44 @@
               <div class="field"><label>Username</label><input bind:value={form.username} maxlength="32" /></div>
               <div class="field"><label>Display name</label><input bind:value={form.displayName} maxlength="32" /></div>
             </section>
+            {:else if profilePart === 'connections'}
+            <section class="look-sec">
+              <h3><Link size={16} class="sec-ico" /> Connections</h3>
+              <p class="look-note">Pick a social and the display name people should see beside your profile. Save changes when you are done.</p>
+              {#if form.connections.length}
+                <div class="connect-list">
+                  {#each form.connections as row (row.service)}
+                    <div class="connect-row">
+                      <ConnectionIcon id={row.service} />
+                      <div>
+                        <strong>{socialName(row.service)}</strong>
+                        <span>{row.name}</span>
+                      </div>
+                      <button type="button" onclick={() => removeConnection(row.service)}>Remove</button>
+                    </div>
+                  {/each}
+                </div>
+              {:else}
+                <p class="look-note">Nothing connected yet.</p>
+              {/if}
+              {#if openSocials.length}
+                <div class="connect-add">
+                  <div class="field">
+                    <label>Social</label>
+                    <select bind:value={connectService}>
+                      {#each openSocials as social (social.id)}
+                        <option value={social.id}>{social.name}</option>
+                      {/each}
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>Display name</label>
+                    <input bind:value={connectName} maxlength="40" placeholder="Name on that social" onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addConnection(); } }} />
+                  </div>
+                  <button type="button" class="btn brand" onclick={addConnection}>Connect</button>
+                </div>
+              {/if}
+            </section>
             {:else if profilePart === 'looks'}
             <section class="look-sec">
               <h3><Palette size={16} class="sec-ico" /> Profile theme</h3>
@@ -1524,6 +1591,7 @@
               </div>
             </div>
           </div>
+          <ConnectionsCard connections={form.connections} stacked={true} />
         </div>
       </div>
       {/if}

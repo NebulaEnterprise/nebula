@@ -3034,6 +3034,25 @@ function cleanBannerPos(value) {
   return { x: axis(src.x), y: axis(src.y) };
 }
 
+const SOCIAL_IDS = new Set(['epic', 'anilist', 'spotify', 'steam', 'xbox', 'playstation', 'twitch', 'youtube', 'github', 'x', 'instagram', 'tiktok', 'reddit', 'roblox', 'soundcloud']);
+
+function cleanConnections(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  const seen = new Set();
+  for (const row of list) {
+    if (!row || typeof row !== 'object') continue;
+    const service = String(row.service || '').toLowerCase();
+    if (!SOCIAL_IDS.has(service) || seen.has(service)) continue;
+    const name = String(row.name || '').replace(/[\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (!name) continue;
+    seen.add(service);
+    out.push({ service, name });
+    if (out.length >= 12) break;
+  }
+  return out;
+}
+
 function publicUser(u, viewer) {
   if (!u) return null;
   const seen = seenFor(u, viewer || u);
@@ -3102,6 +3121,7 @@ function publicUser(u, viewer) {
     bot: !!u.bot,
     activity: playingName(u),
     server: SERVER_NAME,
+    connections: cleanConnections(u.connections),
     createdAt: u.createdAt,
     vaultPub: u.vaultPub || '',
     recovery: self ? (u.recovery || '') : undefined,
@@ -4825,6 +4845,7 @@ app.patch('/api/me', auth, (req, res) => {
   if (bio !== undefined) req.user.bio = String(bio).replace(/\s+/g, ' ').trim().slice(0, 29);
   if (aboutMe !== undefined) req.user.aboutMe = String(aboutMe).slice(0, 190);
   if (pronouns !== undefined) req.user.pronouns = String(pronouns).slice(0, 40);
+  if (req.body && req.body.connections !== undefined) req.user.connections = cleanConnections(req.body.connections);
   if (timezone !== undefined) req.user.timezone = cleanZone(timezone);
   if (customStatus !== undefined) req.user.customStatus = String(customStatus).slice(0, 128);
   if (req.body && req.body.activity !== undefined) {
