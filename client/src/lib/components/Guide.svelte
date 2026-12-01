@@ -2,33 +2,50 @@
   import MoonBadge from './MoonBadge.svelte';
   import StaffBadge from './StaffBadge.svelte';
   import DevBadge from './DevBadge.svelte';
-  import { GUIDE_NAV, guidePage } from '../guide.js';
+  import { GUIDE_NAV, guideHref, guidePage, guideSection } from '../guide.js';
   import { plainClick } from '../site.js';
 
   let { id = 'home', onopen } = $props();
   const page = $derived(guidePage(id));
+  let openGroups = $state({});
+
+  $effect(() => {
+    const current = id;
+    const group = GUIDE_NAV.find((row) => row.id === current || (row.items || []).some((item) => item.id === current));
+    if (group) openGroups[group.id] = true;
+  });
 
   function open(event, next) {
     if (!plainClick(event)) return;
     onopen?.(event, next);
   }
+
+  function toggle(groupId) {
+    openGroups[groupId] = !openGroups[groupId];
+  }
 </script>
 
 <div class="guide">
   <aside class="guide-nav" aria-label="Docs">
+    <a href="/docs" class:on={page.id === 'home'} onclick={(event) => open(event, 'home')}>Using Nebula</a>
     {#each GUIDE_NAV as group}
-      <p>{group.label}</p>
-      {#each group.items as item}
-        <a
-          href={item.id === 'home' ? '/docs' : '/docs/' + item.id}
-          class:on={page.id === item.id || (id === item.id)}
-          onclick={(event) => open(event, item.id)}
-        >{item.label}</a>
-      {/each}
+      <div class="group">
+        <div class="group-head">
+          <a href={guideHref(group.id)} class:on={page.id === group.id} onclick={(event) => open(event, group.id)}>{group.label}</a>
+          {#if group.items.length}
+            <button type="button" aria-expanded={!!openGroups[group.id]} aria-label={openGroups[group.id] ? 'Collapse ' + group.label : 'Expand ' + group.label} onclick={() => toggle(group.id)}></button>
+          {/if}
+        </div>
+        {#if group.items.length && openGroups[group.id]}
+          {#each group.items as item}
+            <a class="child" href={guideHref(item.id)} class:on={page.id === item.id} onclick={(event) => open(event, item.id)}>{item.label}</a>
+          {/each}
+        {/if}
+      </div>
     {/each}
   </aside>
   <article>
-    <p class="crumb">Docs</p>
+    <p class="crumb">{guideSection(page.id)}</p>
     <h1>{page.title}</h1>
     <p class="lede">{page.lede}</p>
     {#each page.blocks as block}
@@ -77,7 +94,7 @@
 <style>
   .guide {
     display: grid;
-    grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-columns: 250px minmax(0, 1fr);
     gap: 28px;
     color: rgba(236, 230, 255, 0.88);
   }
@@ -88,6 +105,9 @@
     position: sticky;
     top: 12px;
     align-self: start;
+    max-height: calc(100vh - 140px);
+    overflow: auto;
+    padding-right: 4px;
   }
   .guide-nav p {
     margin: 16px 0 6px;
@@ -106,6 +126,30 @@
     font-size: 14px;
     font-weight: 650;
   }
+  .group { display: flex; flex-direction: column; }
+  .group-head { display: flex; align-items: center; gap: 4px; }
+  .group-head a { flex: 1; }
+  .group-head button {
+    width: 28px;
+    height: 28px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: rgba(236, 230, 255, 0.7);
+    cursor: pointer;
+  }
+  .group-head button::before {
+    content: '';
+    display: block;
+    width: 7px;
+    height: 7px;
+    margin: 0 auto;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(-45deg);
+  }
+  .group-head button[aria-expanded='true']::before { transform: rotate(45deg) translate(-1px, -1px); }
+  .guide-nav a.child { padding-left: 22px; font-weight: 550; color: rgba(236, 230, 255, 0.66); }
   .guide-nav a.on, .guide-nav a:hover { background: rgba(124, 58, 237, 0.28); color: white; }
   .crumb {
     margin: 0 0 8px;
@@ -156,14 +200,14 @@
     height: 36px;
   }
   :global(.home.light) .guide { color: #2a2140; }
-  :global(.home.light) .guide-nav p, :global(.home.light) .lede { color: #7c6a96; }
-  :global(.home.light) .guide-nav a { color: #4c3d66; }
+  :global(.home.light) .lede { color: #7c6a96; }
+  :global(.home.light) .guide-nav a, :global(.home.light) .guide-nav a.child { color: #4c3d66; }
+  :global(.home.light) .group-head button { color: #6d5b86; }
   :global(.home.light) .guide-nav a.on, :global(.home.light) .guide-nav a:hover { background: #1b1230; color: white; }
   :global(.home.light) .crumb, :global(.home.light) li a, :global(.home.light) .jumps a { color: #6d28d9; }
   :global(.home.light) figure { background: rgba(124, 58, 237, 0.08); }
   @media (max-width: 800px) {
     .guide { grid-template-columns: 1fr; gap: 16px; }
-    .guide-nav { position: static; flex-direction: row; flex-wrap: wrap; gap: 6px; }
-    .guide-nav p { width: 100%; margin: 8px 0 0; }
+    .guide-nav { position: static; max-height: none; }
   }
 </style>

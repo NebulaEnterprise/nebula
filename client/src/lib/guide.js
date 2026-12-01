@@ -1,186 +1,784 @@
+const h2 = (text) => ({ type: 'h2', text });
+const p = (text) => ({ type: 'p', text });
+const jumps = (items) => ({ type: 'links', items });
+const list = (items) => ({ type: 'list', items });
+const doc = (title, lede, blocks) => ({ title, lede, blocks });
+
 export const GUIDE_NAV = [
   {
-    label: 'Start',
+    id: 'get-started',
+    label: 'Get started',
     items: [
-      { id: 'home', label: 'Using Nebula' },
-      { id: 'start', label: 'Get started' },
-      { id: 'account', label: 'Your account' },
+      { id: 'get-started/overview', label: 'Overview' },
+      { id: 'get-started/install', label: 'Install Nebula' },
+      { id: 'get-started/create-account', label: 'Create an account' },
+      { id: 'get-started/sign-in-out', label: 'Sign in and out' },
+      { id: 'get-started/navigate', label: 'Navigate Nebula' },
+      { id: 'get-started/settings', label: 'Set up your settings' },
+      { id: 'get-started/whats-next', label: "What's next?" },
     ],
   },
   {
-    label: 'Talk',
+    id: 'communities',
+    label: 'Communities',
     items: [
-      { id: 'servers', label: 'Servers' },
-      { id: 'chat', label: 'Chat' },
-      { id: 'voice', label: 'Voice' },
-      { id: 'friends', label: 'Friends and messages' },
+      { id: 'communities/overview', label: 'Overview' },
+      { id: 'communities/discover', label: 'Community Discovery' },
+      { id: 'communities/join', label: 'Join a community' },
+      { id: 'communities/leave', label: 'Leave a community' },
+      { id: 'communities/switch', label: 'Switch communities' },
+      { id: 'communities/favorites', label: 'Favorite communities' },
+      { id: 'communities/navigate', label: 'Navigate a community' },
+      { id: 'communities/search', label: 'Search a community' },
+      { id: 'communities/mark-read', label: 'Mark channels as read' },
+      { id: 'communities/roles', label: 'Assign yourself a role' },
+      { id: 'communities/invite', label: 'Invite people' },
     ],
   },
   {
-    label: 'You',
+    id: 'text',
+    label: 'Text channels',
     items: [
-      { id: 'profile', label: 'Your profile' },
-      { id: 'badges', label: 'Badges' },
-      { id: 'settings', label: 'Settings and privacy' },
+      { id: 'text/overview', label: 'Overview' },
+      { id: 'text/send', label: 'Send messages' },
+      { id: 'text/format', label: 'Markdown formatting' },
+      { id: 'text/edit', label: 'Edit and delete messages' },
+      { id: 'text/react', label: 'React to messages' },
+      { id: 'text/pin', label: 'Pin messages' },
+      { id: 'text/links', label: 'Message and app links' },
+      { id: 'text/files', label: 'Share files and images' },
+      { id: 'text/images', label: 'View and save images' },
+      { id: 'text/gifs', label: 'Send GIFs' },
+    ],
+  },
+  {
+    id: 'voice',
+    label: 'Voice and video',
+    items: [
+      { id: 'voice/overview', label: 'Overview' },
+      { id: 'voice/channels', label: 'Voice channels' },
+      { id: 'voice/chat', label: 'Chat in a voice channel' },
+      { id: 'voice/calls', label: 'Direct message calls' },
+      { id: 'voice/controls', label: 'Call controls' },
+      { id: 'voice/screen', label: 'Share your screen' },
+    ],
+  },
+  {
+    id: 'messages',
+    label: 'Direct messages',
+    items: [
+      { id: 'messages/overview', label: 'Overview' },
+      { id: 'messages/start', label: 'Start a conversation' },
+      { id: 'messages/groups', label: 'Group conversations' },
+      { id: 'messages/manage', label: 'Manage conversations' },
+      { id: 'messages/pin', label: 'Pin messages' },
+    ],
+  },
+  {
+    id: 'friends',
+    label: 'Friends',
+    items: [
+      { id: 'friends/overview', label: 'Overview' },
+      { id: 'friends/add', label: 'Add and remove friends' },
+      { id: 'friends/groups', label: 'Friend groups' },
+    ],
+  },
+  { id: 'notifications', label: 'Notifications', items: [] },
+  { id: 'apps', label: 'Apps and Bots', items: [] },
+  {
+    id: 'profile',
+    label: 'Profile',
+    items: [
+      { id: 'profile/overview', label: 'Overview' },
+      { id: 'profile/edit', label: 'Edit your profile' },
+      { id: 'profile/style', label: 'Profile style and cosmetics' },
+      { id: 'profile/status', label: 'Set your online status' },
+      { id: 'profile/custom-status', label: 'Set your custom status' },
+      { id: 'profile/badges', label: 'Profile badges' },
+      { id: 'profile/email', label: 'Change your email' },
+      { id: 'profile/verify-email', label: 'Verify your email' },
+      { id: 'profile/password', label: 'Change your password' },
+      { id: 'profile/passkeys', label: 'Passkeys' },
+      { id: 'profile/switch-accounts', label: 'Switch accounts' },
+      { id: 'profile/delete', label: 'Delete your account' },
+    ],
+  },
+  { id: 'settings', label: 'Settings', items: [] },
+  {
+    id: 'privacy-settings',
+    label: 'Privacy',
+    items: [
+      { id: 'privacy-settings/overview', label: 'Overview' },
+      { id: 'privacy-settings/contact', label: 'Manage contact privacy' },
+      { id: 'privacy-settings/block', label: 'Block and unblock users' },
+      { id: 'privacy-settings/report-message', label: 'Report a message' },
+      { id: 'privacy-settings/report-user', label: 'Report a user' },
+      { id: 'privacy-settings/links', label: 'Open external links' },
     ],
   },
 ];
 
 const pages = {
-  home: {
-    title: 'Using Nebula',
-    lede: 'Join servers, chat in channels, and talk in voice. This guide covers what you do as a member, from the first install to your profile and badges.',
-    blocks: [
-      { type: 'h2', text: 'Start here' },
-      { type: 'p', text: 'New to Nebula? Get started walks through installing the app, creating an account, and finding your way around.' },
-      { type: 'links', items: [{ id: 'start', label: 'Get started' }] },
-      { type: 'h2', text: 'What you can do' },
-      {
-        type: 'list',
-        items: [
-          { lead: 'Join servers.', text: 'Open a server, look through its channels, and talk with the people in it.', id: 'servers' },
-          { lead: 'Chat.', text: 'Send messages, reply, react, and share files and GIFs.', id: 'chat' },
-          { lead: 'Talk in voice.', text: 'Join a voice channel or a stage. Mute, deafen, and use push to talk.', id: 'voice' },
-          { lead: 'Message directly.', text: 'Add friends, then talk one to one or in a group.', id: 'friends' },
-          { lead: 'Make it yours.', text: 'Set your profile, theme, and the badges you want people to see.', id: 'profile' },
-        ],
-      },
+  home: doc(
+    'Using Nebula',
+    'Nebula is for servers, chat, voice, and direct messages. This guide is the member manual. Communities in Nebula are called servers.',
+    [
+      h2('Start here'),
+      jumps([
+        { id: 'get-started', label: 'Get started' },
+        { id: 'communities', label: 'Communities' },
+        { id: 'text', label: 'Text channels' },
+        { id: 'voice', label: 'Voice and video' },
+        { id: 'messages', label: 'Direct messages' },
+        { id: 'friends', label: 'Friends' },
+        { id: 'notifications', label: 'Notifications' },
+        { id: 'apps', label: 'Apps and Bots' },
+        { id: 'profile', label: 'Profile' },
+        { id: 'settings', label: 'Settings' },
+        { id: 'privacy-settings', label: 'Privacy' },
+      ]),
     ],
-  },
-  start: {
-    title: 'Get started',
-    lede: 'Install Nebula, create an account, and sign in. You need a recovery code or a passphrase every time you open the account.',
-    blocks: [
-      { type: 'h2', text: 'Install' },
-      { type: 'p', text: 'On the Nebula home page, choose Download. The desktop app is a Windows installer. You can also use Nebula in the browser and sign in there.' },
-      { type: 'h2', text: 'Create an account' },
-      { type: 'p', text: 'Choose Sign up. Enter an email you control, a username, and a password of at least 6 characters. Then pick how you will unlock the account: a passphrase of at least 8 characters, or a recovery code you save somewhere safe.' },
-      { type: 'p', text: 'If this server can send email, Nebula sends a 6-digit code. Enter it to finish. If it cannot send email, the account opens right away. Creating an account means you agree to the Terms, the Community Guidelines, and the Privacy Policy.' },
-      { type: 'h2', text: 'Sign in' },
-      { type: 'p', text: 'Choose Login and enter your email or username and your password. Nebula still asks for the recovery code or passphrase before the account opens. If authenticator is on, enter the 6-digit code from the app. You can also sign in with a passkey when one is saved on the account.' },
-      { type: 'p', text: 'You can keep up to 7 accounts on this device and switch between them from Account settings.' },
+  ),
+  'get-started': doc(
+    'Get started',
+    'Install Nebula, create an account, and learn the layout.',
+    [jumps(GUIDE_LINK('get-started'))],
+  ),
+  'get-started/overview': doc(
+    'Overview',
+    'Nebula is a place to talk with people you choose. A server holds channels. A direct message is a conversation outside a server.',
+    [
+      list([
+        { lead: 'Servers.', text: 'Text channels, voice channels, stages, and the people in that community.', id: 'communities' },
+        { lead: 'Chat.', text: 'Messages, replies, reactions, files, GIFs, and pins.', id: 'text' },
+        { lead: 'Voice.', text: 'Talk in a voice channel, on a stage, or in a call.', id: 'voice' },
+        { lead: 'People.', text: 'Friends, direct messages, and group chats.', id: 'friends' },
+        { lead: 'You.', text: 'Profile, badges, settings, and privacy.', id: 'profile' },
+      ]),
+      p('You can use Nebula in the browser or in the Windows desktop app. An account needs an email, a password, and a recovery code or passphrase.'),
     ],
-  },
-  account: {
-    title: 'Your account',
-    lede: 'Your username, email, password, and recovery secret are what open Nebula. Nebula will not ask you for your password or recovery secret in a chat.',
-    blocks: [
-      { type: 'h2', text: 'What you set' },
-      {
-        type: 'list',
-        items: [
-          { lead: 'Username.', text: 'Letters, numbers, dots, and underscores, up to 32 characters. Other people can find you by it. A normal account cannot end in _bot.' },
-          { lead: 'Display name.', text: 'The name shown in chat. It can be different from the username.' },
-          { lead: 'Email.', text: 'Used to sign in and, when email is configured, to send your verification code.' },
-          { lead: 'Recovery.', text: 'A passphrase or a recovery code. You enter it every time you sign in. Nebula does not store the secret itself.' },
-        ],
-      },
-      { type: 'h2', text: 'If you get locked out' },
-      { type: 'p', text: 'Email and password are not enough. Without the recovery code or passphrase, the account does not open. Keep that secret with you. If an account is banned or disabled, the sign-in screen lets you send an appeal to staff.' },
+  ),
+  'get-started/install': doc(
+    'Install Nebula',
+    'The desktop app is a Windows installer. The browser works without an install.',
+    [
+      h2('Desktop app'),
+      p('On the Nebula home page, choose Download. Save Nebula.exe and run it. The desktop app adds a Desktop app page in settings after it is installed.'),
+      h2('Browser'),
+      p('Open nebulaapp.space and sign in. The same account works in the browser and in the desktop app. Keep the recovery code or passphrase with you on every device.'),
     ],
-  },
-  servers: {
-    title: 'Servers',
-    lede: 'A server is a community. It has text channels, voice channels, and the people you let in.',
-    blocks: [
-      { type: 'h2', text: 'Join one' },
-      { type: 'p', text: 'Open an invite link, or a short link such as nebulaapp.space/your-server. If you are signed in, Nebula joins you. Some servers ask an owner to accept you first. If you are banned, the invite will not let you in.' },
-      { type: 'h2', text: 'Find your way around' },
-      { type: 'p', text: 'The left rail is your servers. The sidebar is that server’s channels. Text channels are for messages. Voice channels are for talking. A stage channel has speakers and an audience. Threads hang off a text channel when a conversation splits off.' },
-      { type: 'p', text: 'Roles decide what you can do. A server can also have a tag. If you belong to a server with a tag, you can show that tag next to your name from your profile badges.' },
+  ),
+  'get-started/create-account': doc(
+    'Create an account',
+    'Sign up asks for an email, a username, a password, and a way to unlock the account.',
+    [
+      list([
+        { lead: 'Email.', text: 'An address you control. It is used to sign in and, when mail is configured, to send a 6-digit code.' },
+        { lead: 'Username.', text: 'Letters, numbers, dots, and underscores, up to 32 characters. Other people can find you by it. A normal account cannot end in _bot.' },
+        { lead: 'Password.', text: 'At least 6 characters.' },
+        { lead: 'Unlock secret.', text: 'A passphrase of at least 8 characters, or a recovery code you save somewhere safe. You enter it every time you sign in. Nebula does not store the secret itself.' },
+      ]),
+      p('If this server can send email, Nebula sends a 6-digit code. Enter it to finish. If it cannot send mail, the account opens right away. Creating an account means you agree to the Terms, the Community Guidelines, and the Privacy Policy.'),
+      p('Nebula will not ask you for your password or recovery secret in a chat.'),
     ],
-  },
-  chat: {
-    title: 'Chat',
-    lede: 'Messages show up as soon as they are sent. Message text and files are encrypted on your device before they are uploaded.',
-    blocks: [
-      { type: 'h2', text: 'Send a message' },
-      { type: 'p', text: 'Pick a text channel and type at the bottom. You can reply to a message, add a reaction, pin one, and attach a file or a GIF. Mentions use @name. @everyone and @here reach the people that channel allows.' },
-      { type: 'p', text: 'A green ring around someone’s picture means they are talking in a voice channel, not that they typed.' },
-      { type: 'h2', text: 'Who can read it' },
-      { type: 'p', text: 'People in that chat can read the message after their app decrypts it. Nebula still holds the keys on the account so another device can open the same chats. Do not send something that must stay secret from Nebula.' },
+  ),
+  'get-started/sign-in-out': doc(
+    'Sign in and out',
+    'Login uses your email or username, your password, and the recovery code or passphrase.',
+    [
+      h2('Sign in'),
+      p('Choose Login. Enter the email or username and the password. Nebula then asks for the recovery code or passphrase. If the account has an authenticator, enter the 6-digit code. If a passkey is already saved, the login screen can offer Sign in with a passkey.'),
+      p('You can keep up to 7 accounts on this device. Switch accounts holds each one and asks for that account’s recovery secret when you open it.'),
+      h2('Sign out'),
+      p('Open Settings and choose Sign out at the bottom of the menu. Signing out leaves voice and removes that account from this device. Account also lists signed-in sessions, and you can log one of those sessions out.'),
+      p('If an account is banned or disabled, the sign-in screen lets you send an appeal to staff.'),
     ],
-  },
-  voice: {
-    title: 'Voice',
-    lede: 'Join a voice channel to talk. A stage channel lets speakers talk while the audience listens.',
-    blocks: [
-      { type: 'h2', text: 'Join' },
-      { type: 'p', text: 'Click a voice channel. Nebula asks for the microphone when you join, unless you are joining a stage as the audience. Mute and deafen turn the sound off. They do not close the microphone until you leave.' },
-      { type: 'p', text: 'You can start muted, or use push to talk, from Voice & Audio and Keybinds in settings. While you are talking and not muted, a green ring shows around your picture.' },
-      { type: 'h2', text: 'Stages' },
-      { type: 'p', text: 'On a stage, speakers can talk. The audience listens. Audience members join without having to speak.' },
-      { type: 'p', text: 'Calls are between the devices in the call. Nebula does not record them. Nebula cannot reach emergency services.' },
+  ),
+  'get-started/navigate': doc(
+    'Navigate Nebula',
+    'The far left rail is how you move between the main areas.',
+    [
+      list([
+        { lead: 'Messages.', text: 'Direct messages and group chats.' },
+        { lead: 'Friends.', text: 'Your friends, requests, blocked people, and suggestions.' },
+        { lead: 'Servers.', text: 'The communities you have joined, plus a way to create one.' },
+        { lead: 'Discover.', text: 'Servers that have turned discovery on.' },
+        { lead: 'Settings.', text: 'Your account, profile, and app settings. Your picture at the bottom of the rail opens them too.' },
+      ]),
+      p('Inside a server, the sidebar is the channel list. The middle is the chat. The right side is the member list when that server shows it. On a phone, the rail, the channel list, and the chat take turns.'),
+      p('Ctrl+K opens the quick switcher. Type a channel, a person, or a server and jump there. Alt and the arrow keys move between text channels. Those shortcuts can be changed in Keybinds.'),
     ],
-  },
-  friends: {
-    title: 'Friends and messages',
-    lede: 'Friends are people you chose. Direct messages and group chats sit outside a server.',
-    blocks: [
-      { type: 'h2', text: 'Friends' },
-      { type: 'p', text: 'Open Friends and add someone by their username, or by a user id such as #1. They have to accept. Pending requests stay in Pending until someone accepts, ignores, or cancels them. You can remove a friend or block someone from their profile or the friends list.' },
-      { type: 'p', text: 'The Online list counts people who are online. Idle, Do not disturb, and Offline are not counted there. Idle and Do not disturb still show under Away, with their own status.' },
-      { type: 'h2', text: 'Direct messages' },
-      { type: 'p', text: 'Open a friend to message them, or start a group. Privacy settings decide who can message you, add you to a group, or call you: everyone, people you share a server with, friends, or nobody.' },
+  ),
+  'get-started/settings': doc(
+    'Set up your settings',
+    'Open Settings from the left rail. The first useful pages are Profile, Theme, Sounds, and Voice & Audio.',
+    [
+      list([
+        { lead: 'Profile.', text: 'Name, picture, about, status, badges, and who can reach you.', id: 'profile' },
+        { lead: 'Theme.', text: 'App colors. Profile colors stay on the profile.' },
+        { lead: 'Language.', text: 'The language of the app.' },
+        { lead: 'Sounds.', text: 'Which events make a sound.' },
+        { lead: 'Voice & Audio.', text: 'Microphone, speakers, and whether you join a call muted.' },
+        { lead: 'Keybinds.', text: 'Shortcuts, including push to talk, mute, and the quick switcher.' },
+      ]),
+      p('A full list of the settings pages is in Settings.'),
+      jumps([{ id: 'settings', label: 'Settings' }]),
     ],
-  },
-  profile: {
-    title: 'Your profile',
-    lede: 'Your profile is what people see when they open you. The app theme and the profile theme are separate.',
-    blocks: [
-      { type: 'h2', text: 'What you can change' },
-      {
-        type: 'list',
-        items: [
-          { lead: 'Identity.', text: 'Username, display name, and aliases.' },
-          { lead: 'Looks.', text: 'Avatar, banner, colors, name style, and a profile song from a file or a YouTube link.' },
-          { lead: 'About.', text: 'A short bio, a longer about section, and pronouns.' },
-          { lead: 'Badges.', text: 'Which badges show on your profile, which one sits next to your name, and a server tag.', id: 'badges' },
-        ],
-      },
-      { type: 'p', text: 'Open your picture, then Profile, change what you want, and save. Picture changes apply when you pick the image.' },
+  ),
+  'get-started/whats-next': doc(
+    "What's next?",
+    'After the account exists, join a server or add a friend.',
+    [
+      list([
+        { lead: 'Join a server.', text: 'Open an invite, or look through Discover.', id: 'communities/join' },
+        { lead: 'Add a friend.', text: 'Search a username on Friends, then Find.', id: 'friends/add' },
+        { lead: 'Set your profile.', text: 'Picture, name, and the badge next to your name.', id: 'profile/edit' },
+        { lead: 'Choose a status.', text: 'Online, Idle, Do not disturb, or Invisible.', id: 'profile/status' },
+      ]),
     ],
-  },
-  badges: {
-    title: 'Badges',
-    lede: 'Nebula has three profile badges. A badge says something specific about the account. Badges are not for sale, and a bot does not get them.',
-    blocks: [
+  ),
+  communities: doc(
+    'Communities',
+    'A community in Nebula is a server. It has channels, roles, and the people you let in.',
+    [jumps(GUIDE_LINK('communities'))],
+  ),
+  'communities/overview': doc(
+    'Overview',
+    'Each server you join stays on the Servers page and on the icon strip beside it.',
+    [
+      p('Text channels are for messages. Voice channels are for talking. A stage has speakers and an audience. Threads hang off a text channel when a conversation splits off. Roles decide what you can do. A server can also have a tag you show next to your name.'),
+      p('The official Nebula server is always in your list. Other servers come from an invite or from Discover.'),
+    ],
+  ),
+  'communities/discover': doc(
+    'Community Discovery',
+    'Discover lists servers that turned discovery on.',
+    [
+      p('Open Discover on the left rail. Search by name, or filter by All, Gaming, Anime, Music, Tech, Social, Education, or Other. Join adds you to a server you are not in. Open takes you into one you already belong to.'),
+      p('A server appears here only when its owner turns discovery on. An invite still works for a server that is hidden from Discover.'),
+    ],
+  ),
+  'communities/join': doc(
+    'Join a community',
+    'Use an invite link, a short link such as nebulaapp.space/your-server, or Discover.',
+    [
+      p('If you are signed in, Nebula joins you. Some servers ask an owner to accept you first. Some ask onboarding questions so you land in the right place. A ban stops the invite from letting you in.'),
+      p('On the Servers page, Add a server can also create a new server or join with an invite.'),
+    ],
+  ),
+  'communities/leave': doc(
+    'Leave a community',
+    'Open the server menu and choose Leave server.',
+    [
+      p('Leaving removes you from that server. You need a new invite to come back. The official Nebula server stays in your list.'),
+    ],
+  ),
+  'communities/switch': doc(
+    'Switch communities',
+    'Click a server icon on the strip, or open it from the Servers page.',
+    [
+      p('The Servers page lists your servers and the ones you visited recently. Ctrl+K can jump to a server by name. Opening a server shows its channel sidebar.'),
+    ],
+  ),
+  'communities/favorites': doc(
+    'Favorite communities',
+    'Servers you belong to stay on the icon strip. The Servers page also keeps a Recently visited list.',
+    [
+      p('Click an icon to go back. Search servers on that page when the list is long. There is a separate star for GIFs in the GIF picker, and that star is only for GIFs.'),
+    ],
+  ),
+  'communities/navigate': doc(
+    'Navigate a community',
+    'The sidebar groups channels into categories.',
+    [
+      list([
+        { lead: 'Text.', text: 'A hash channel. Click it to read and send messages.', id: 'text' },
+        { lead: 'Voice.', text: 'A speaker channel. Click it to join the call.', id: 'voice/channels' },
+        { lead: 'Stage.', text: 'Speakers talk. The audience listens.' },
+        { lead: 'Threads.', text: 'A side conversation started from a message. It stays under the channel it came from.' },
+      ]),
+      p('The member list is on the right when the server shows it. Unread channels keep a mark until you read them or mark them read.'),
+    ],
+  ),
+  'communities/search': doc(
+    'Search a community',
+    'The search box at the top of a channel searches that chat.',
+    [
+      p('Open a text channel, a thread, a direct message, or a group and use the search field in the header. It looks through the messages loaded for that conversation.'),
+      p('The Servers page searches the names of servers you have joined. Discover searches public servers. Ctrl+K searches channels, people, and servers you can open.'),
+    ],
+  ),
+  'communities/mark-read': doc(
+    'Mark channels as read',
+    'Right-click a channel and choose Mark as read.',
+    [
+      p('Shift+Esc marks the whole current server as read. Esc, when you are not typing, marks the open chat as read and jumps to the newest message. The message menu also has Mark Unread if you want a message to stay new.'),
+    ],
+  ),
+  'communities/roles': doc(
+    'Assign yourself a role',
+    'Some servers let members pick ping roles. Those roles are for notifications, and picking one never gives you extra permissions.',
+    [
+      p('Open the server menu and choose Ping roles. Check the roles you want. If the list says the server has no roles you can pick yet, the owner has not offered any.'),
+      p('A server can also ask onboarding questions when you join, and an answer can place you in a role. A moderator with Manage Roles can add or remove roles from your profile. That is separate from the roles you pick yourself.'),
+    ],
+  ),
+  'communities/invite': doc(
+    'Invite people',
+    'Invite people sits at the top of the channel sidebar when you are allowed to invite.',
+    [
+      p('Open it and copy the link. A short link looks like nebulaapp.space/your-server. Send that link to the person you want. They have to be signed in to join. You only see the button when your role includes Invite.'),
+    ],
+  ),
+  text: doc(
+    'Text channels',
+    'A text channel is a shared chat. Messages show up as soon as they are sent.',
+    [jumps(GUIDE_LINK('text'))],
+  ),
+  'text/overview': doc(
+    'Overview',
+    'Pick a text channel in the sidebar. The history is in the middle. The box at the bottom is where you type.',
+    [
+      p('You can reply, react, pin, attach a file, send a GIF, start a thread, and forward a message. @name mentions a person. @everyone and @here reach the people that channel allows. @here includes people who are online or idle, and leaves out Do not disturb.'),
+      p('Message text and files are encrypted on your device before they are uploaded. People in that chat can read them after their app decrypts them. Nebula still holds the keys on the account so another device can open the same chats.'),
+    ],
+  ),
+  'text/send': doc(
+    'Send messages',
+    'Type in the box and press Enter. Shift+Enter starts a new line.',
+    [
+      list([
+        { lead: 'Reply.', text: 'Open the message menu and choose Reply. The composer shows who you are answering.' },
+        { lead: 'Mention.', text: 'Type @ and pick a person or a role. @everyone and @here are there when the channel allows them.' },
+        { lead: 'Poll.', text: 'The chart button in the composer starts a poll.' },
+        { lead: 'Sticker or emoji.', text: 'Open the picker. Custom emoji use :name: in the message.' },
+        { lead: 'Voice message.', text: 'Hold the microphone in the composer to record one.' },
+        { lead: 'Thread.', text: 'Create Thread on a message starts a side conversation in that channel.' },
+      ]),
+    ],
+  ),
+  'text/format': doc(
+    'Markdown formatting',
+    'A message is sent as you type it. Nebula turns mentions, links, emoji, GIFs, and stickers into rich content. Stars, underscores, and backticks stay as typed characters.',
+    [
+      list([
+        { lead: 'New line.', text: 'Shift+Enter. Enter sends the message.' },
+        { lead: 'Mention.', text: '@username, @everyone, @here, or @role.' },
+        { lead: 'Link.', text: 'Paste a full http or https address. Nebula makes it a link.' },
+        { lead: 'Emoji.', text: 'Pick one, or type :name: for a custom emoji the server has.' },
+        { lead: 'GIF and sticker.', text: 'Use the picker. The message shows the image.' },
+      ]),
+    ],
+  ),
+  'text/edit': doc(
+    'Edit and delete messages',
+    'Open the message menu on your own message. Choose Edit Message or Delete Message.',
+    [
+      p('With the composer empty, the Up arrow edits your last message. Esc cancels an edit or a reply. Shift-click Delete removes the message without an extra confirm. You can delete your own messages from that menu.'),
+      p('An edited message keeps an edited mark. Deleting removes it from the channel for everyone in the chat.'),
+    ],
+  ),
+  'text/react': doc(
+    'React to messages',
+    'Open the message menu and choose Add Reaction, or use the quick emoji on a phone.',
+    [
+      p('Click a reaction under a message to add yours, or to take it off. Hover a reaction to see who used it. View Reactions lists everyone on each emoji.'),
+    ],
+  ),
+  'text/pin': doc(
+    'Pin messages',
+    'Open the message menu and choose Pin Message. Pin Message again unpins it.',
+    [
+      p('The pin icon in the channel header opens Pinned messages. The same pin works in a text channel, a thread, a direct message, and a group.'),
+    ],
+  ),
+  'text/links': doc(
+    'Message and app links',
+    'Copy Message Link on a message copies a link to that message.',
+    [
+      p('Someone who can see the channel can open the link and land on the message. An invite link, including a short nebulaapp.space link, offers to join that server.'),
+      p('A bot can post a message in a channel it was added to. Those messages can include links and embeds. Building a bot is covered under Apps and Bots, and the Developers button has the bot API.'),
+    ],
+  ),
+  'text/files': doc(
+    'Share files and images',
+    'Use the plus or the file button in the composer, or drop a file into the chat.',
+    [
+      p('You can rename the attachment, add a short description, and mark it as a spoiler before it sends. A spoiler stays hidden until someone chooses to look. Photos, videos, and other files all go through the same composer.'),
+      p('Who can send you files in a direct message is a privacy setting. Friends can send media unless you choose Nobody. Blocked people cannot.'),
+    ],
+  ),
+  'text/images': doc(
+    'View and save images',
+    'Click a picture in the chat to open it.',
+    [
+      p('The viewer can download the picture. Spoiler images stay covered until you reveal them. Profile pictures and banners open the same way when you click them.'),
+    ],
+  ),
+  'text/gifs': doc(
+    'Send GIFs',
+    'Open the emoji picker and choose the GIF tab. Search, then click a GIF to send it.',
+    [
+      p('The star on a GIF saves it to Favorites in that picker. Search Favorites to use it again. GIF search needs the picker to be able to reach its source. If search is unavailable, the picker says so.'),
+    ],
+  ),
+  voice: doc(
+    'Voice and video',
+    'Voice channels, stages, and calls are live between the devices in them. Nebula does not record the call. Nebula cannot reach emergency services.',
+    [jumps(GUIDE_LINK('voice'))],
+  ),
+  'voice/overview': doc(
+    'Overview',
+    'Click a voice channel to talk with the server. A stage is for speakers and an audience. A call is a direct message or a group.',
+    [
+      p('Nebula asks for the microphone when you join, unless you are joining a stage as the audience. Mute and deafen turn your sound off. They do not close the microphone until you leave. A green ring around a picture means that person is talking and is not muted.'),
+      p('You can share your screen in a call. Watch Stream appears for everyone else.'),
+    ],
+  ),
+  'voice/channels': doc(
+    'Voice channels',
+    'Click the voice channel in the sidebar. You join the room and the people already there show on the channel.',
+    [
+      p('Voice & Audio can start you muted. Keybinds can turn on push to talk, and the default mute and deafen shortcuts are Ctrl+Shift+M and Ctrl+Shift+D.'),
+      h2('Stages'),
+      p('On a stage, speakers can talk. The audience listens and joins without having to speak. A moderator starts the stage and can bring listeners up. Leave quietly hangs up without ending the stage for everyone.'),
+    ],
+  ),
+  'voice/chat': doc(
+    'Chat in a voice channel',
+    'A voice channel has its own text chat under the call.',
+    [
+      p('Open the voice channel and type in the box below the tiles. Hide chat and Show chat fold that text while you watch a screen share. The text stays with that voice channel.'),
+    ],
+  ),
+  'voice/calls': doc(
+    'Direct message calls',
+    'Open a direct message or a group and start a call. The other person gets a ring if your privacy and theirs allow it.',
+    [
+      p('Answer joins the call. The phone and video buttons on an open call join the same voice room. Who can call you is a privacy setting: everyone, people in your servers and friends, friends, or nobody. Friends can call unless you pick Nobody. Blocked people cannot.'),
+      p('A call needs the recovery secret to be set up, because the call is sealed with the account. If it is missing, Nebula asks you to set a recovery code first.'),
+    ],
+  ),
+  'voice/controls': doc(
+    'Call controls',
+    'The bar on the call has mute, deafen, devices, screen share, soundboard, clip, and disconnect.',
+    [
+      list([
+        { lead: 'Mute.', text: 'Stops your microphone from sending. The green speaking ring goes away.' },
+        { lead: 'Deafen.', text: 'Mutes you and silences everyone else for you.' },
+        { lead: 'Devices.', text: 'Pick the microphone and speakers. Noise suppression and echo cancellation are on that menu.' },
+        { lead: 'Soundboard.', text: 'Plays a sound the server has added. An empty server says it has no sounds.' },
+        { lead: 'Clip.', text: 'Saves the last 30 seconds of your microphone from this device. Alt+C starts a clip.' },
+        { lead: 'Disconnect.', text: 'Leaves the call. On a stage, Leave quietly drops you without ending it for the room.' },
+      ]),
+    ],
+  ),
+  'voice/screen': doc(
+    'Share your screen',
+    'In a call, choose Share screen and pick the screen or window the browser or desktop app asks for.',
+    [
+      p('Share screen again, or Stop streaming, ends it. Other people see Watch Stream and can open it, fill the screen, or pop it out. Allow screen sharing if the browser asks. Screen share sends the picture. It does not turn on a camera of your face.'),
+    ],
+  ),
+  messages: doc(
+    'Direct messages',
+    'Direct messages and group chats sit outside a server. They live under Messages on the left rail.',
+    [jumps(GUIDE_LINK('messages'))],
+  ),
+  'messages/overview': doc(
+    'Overview',
+    'A direct message is one person. A group is several friends. Both use the same composer as a text channel.',
+    [
+      p('The Messages sidebar lists open conversations. Search DMs filters that list. Privacy decides who can message you, add you to a group, or call you.'),
+    ],
+  ),
+  'messages/start': doc(
+    'Start a conversation',
+    'Open a friend and choose Message, or click them in the friends list.',
+    [
+      p('You can also message someone from their profile. If their privacy blocks the message, it does not send. Friends can always message you. Blocked people cannot.'),
+    ],
+  ),
+  'messages/groups': doc(
+    'Group conversations',
+    'In Messages, choose New group. Pick friends, name the group, and create it.',
+    [
+      p('A group has its own chat, call, and member list. Someone can add you only when your group privacy allows it. With Nobody, no one can put you in a group, including friends. You can still make your own.'),
+    ],
+  ),
+  'messages/manage': doc(
+    'Manage conversations',
+    'Right-click a conversation in the Messages list.',
+    [
+      list([
+        { lead: 'Pin DM.', text: 'Keeps that conversation at the top. Unpin DM puts it back.' },
+        { lead: 'Close.', text: 'Hides it from the list until a new message opens it again.' },
+        { lead: 'Mute.', text: 'The bell on the chat mutes it for 15 minutes, 1 hour, 8 hours, 24 hours, or until you turn it back on.' },
+      ]),
+    ],
+  ),
+  'messages/pin': doc(
+    'Pin messages',
+    'Pin Message on a direct message or a group works the same way as in a channel.',
+    [
+      p('The pin icon in the header lists what is pinned in that conversation. Pinning a whole conversation is separate: that is Pin DM on the conversation in the sidebar.'),
+    ],
+  ),
+  friends: doc(
+    'Friends',
+    'Friends are people you chose. Requests stay pending until someone accepts.',
+    [jumps(GUIDE_LINK('friends'))],
+  ),
+  'friends/overview': doc(
+    'Overview',
+    'Open Friends on the left rail. The tabs are All friends, Online, Pending, Blocked, Suggested, and Find.',
+    [
+      p('Online counts people whose status is Online. Idle and Do not disturb show under Away and are not included in that count. Offline and Invisible are not counted either. A custom status, when the account has one, replaces the last-seen line under the name.'),
+    ],
+  ),
+  'friends/add': doc(
+    'Add and remove friends',
+    'Choose Add friend, or open Find and search a username. You can also add someone by a user id such as #1.',
+    [
+      p('They have to accept. Pending shows requests you sent and requests you received. Accept, ignore, or cancel them there. Remove friend is on their profile menu. Block is on that same menu and moves them to Blocked.'),
+    ],
+  ),
+  'friends/groups': doc(
+    'Friend groups',
+    'Friends are listed in All, Online, Pending, Blocked, Suggested, and Find.',
+    [
+      p('Online is people who are actually online. Suggested is people Nebula thinks you may know. Find searches by username. Search friends filters the list you are looking at. Group chats are separate from these tabs and live under Messages.'),
+    ],
+  ),
+  notifications: doc(
+    'Notifications',
+    'Each channel can notify you for every message, only mentions, or nothing.',
+    [
+      h2('A channel'),
+      p('Open the bell on a text channel. Choose Use server default, All messages, Only @mentions, or Nothing. You can also mute that chat for 15 minutes, 1 hour, 8 hours, 24 hours, or until you turn it back on. A direct message uses the same mute lengths.'),
+      h2('A server'),
+      p('The server menu has Notification settings and a mute for the whole server, from 15 minutes up to until you turn it back on.'),
+      h2('Inbox'),
+      p('The inbox icon collects mentions and friend requests. Sounds, in settings, chooses which events make a noise. Do not disturb is a status: @here skips you, and you are not counted as online.'),
+    ],
+  ),
+  apps: doc(
+    'Apps and Bots',
+    'A bot is an account a developer creates. It can post in servers where it was added. A bot does not get profile badges.',
+    [
+      p('Open Settings, then Developer, to create a bot, name it, and copy its token. The token is shown when you create or reset it. Treat it like a password.'),
+      p('The Developers button on the Nebula home page, and Developer in settings, document the bot API. Member chat does not use slash commands. A bot message shows up in the channel like any other message, and it can include links and embeds.'),
+    ],
+  ),
+  profile: doc(
+    'Profile',
+    'Your profile is what people see when they open you. The app theme and the profile theme are separate.',
+    [jumps(GUIDE_LINK('profile'))],
+  ),
+  'profile/overview': doc(
+    'Overview',
+    'Open Settings, then Profile. Identity, Looks, About, and Privacy are the four parts. Save changes writes them.',
+    [
+      p('Picture changes apply when you pick the image. The preview on the right shows the profile as you edit it.'),
+    ],
+  ),
+  'profile/edit': doc(
+    'Edit your profile',
+    'Profile holds the name, the pictures, and the text people read.',
+    [
+      list([
+        { lead: 'Identity.', text: 'Username, display name, and aliases. Aliases show on the profile. They are not extra usernames. You can add 10.' },
+        { lead: 'Looks.', text: 'Avatar, banner, colors, and name style. Drag a banner to reposition it.' },
+        { lead: 'About.', text: 'Pronouns, a short bio with an emoji, a longer about section, and a profile song from a YouTube link.' },
+        { lead: 'Badges.', text: 'Which badges show, which one sits next to your name, and a server tag.', id: 'profile/badges' },
+      ]),
+    ],
+  ),
+  'profile/style': doc(
+    'Profile style and cosmetics',
+    'Looks is where the profile gets its colors. Choose Solid, Gradient, Glow, or Rainbow, then pick the colors.',
+    [
+      p('The app Theme page changes the app around the profile. It does not replace these colors. A profile song can play when someone opens your profile if Play on open is on. Avatars and banners can be a still image or a GIF.'),
+    ],
+  ),
+  'profile/status': doc(
+    'Set your online status',
+    'Open Profile, then About, and choose a status.',
+    [
+      list([
+        { lead: 'Online.', text: 'You are counted as online, on the site and in the friends Online tab.' },
+        { lead: 'Idle.', text: 'You show as idle. You are not counted in the online number. @here can still include you.' },
+        { lead: 'Do not disturb.', text: 'You show as Do not disturb. You are not counted as online, and @here skips you.' },
+        { lead: 'Invisible.', text: 'You show as offline. You are not counted as online.' },
+      ]),
+      p('Save changes after you pick one. A green, yellow, red, or gray dot follows that choice.'),
+    ],
+  ),
+  'profile/custom-status': doc(
+    'Set your custom status',
+    'Friends see a custom status under your name when the account has one. Otherwise they see a last-seen line.',
+    [
+      p('The status you choose yourself is Online, Idle, Do not disturb, or Invisible, under Profile, then About. Last seen can be shown exactly, or hidden so people only see recently, within a week, or within a month. Sending, reading, or typing can still show you online for a short time.'),
+    ],
+  ),
+  'profile/badges': doc(
+    'Profile badges',
+    'Nebula has three profile badges. A badge says something specific about the account. Badges are not for sale, and a bot does not get them.',
+    [
       { type: 'badges' },
-      { type: 'h2', text: 'Nebula Staff' },
-      { type: 'p', text: 'The purple shield. It sits next to the name in chat when that account is showing it. Nebula Staff is on accounts that have the Admin, Manager, or Moderator role in the official Nebula server. The shield does not mean that person speaks for Nebula except where Nebula has said they are staff. It can be removed if the account no longer qualifies.' },
-      { type: 'h2', text: 'Early Supporter' },
-      { type: 'p', text: 'The moon badge. An account created on or before 31 December 2026, UTC, is an Early Supporter. It stays on that account. You can hide it, but you cannot give it to someone else apart from the account.' },
-      { type: 'h2', text: 'Developer' },
-      { type: 'p', text: 'The developer badge. It is on accounts that have the Developer role in the official Nebula server. It marks someone who builds on Nebula. It is not a staff badge.' },
-      { type: 'h2', text: 'Show or hide them' },
-      { type: 'p', text: 'Open Profile, then badges. Turn a badge on to show it on your profile. Pick one badge under “Next to your name” if you want that one beside your display name. Pick None to show no badge there. You can only show a badge the account actually has.' },
-      { type: 'p', text: 'A server tag is separate. It is the tag of a server you belong to, shown next to your name. It is not one of the three Nebula badges.' },
+      h2('Nebula Staff'),
+      p('The purple shield. It sits next to the name in chat when that account is showing it. Nebula Staff is on accounts that have the Admin, Manager, or Moderator role in the official Nebula server. The shield means Nebula has marked that account as staff. It can be removed if the account no longer qualifies.'),
+      h2('Early Supporter'),
+      p('The moon badge. An account created on or before 31 December 2026, UTC, is an Early Supporter. It stays on that account. You can hide it. You cannot give it to someone else apart from the account.'),
+      h2('Developer'),
+      p('The developer badge. It is on accounts that have the Developer role in the official Nebula server. It marks someone who builds on Nebula. It is a different badge from Nebula Staff.'),
+      h2('Show or hide them'),
+      p('Open Profile, then badges. Turn a badge on to show it on your profile. Pick one badge under Next to your name if you want that one beside your display name. Pick None to show no badge there. You can only show a badge the account actually has.'),
+      p('A server tag is separate. It is the tag of a server you belong to, shown next to your name. It is not one of the three Nebula badges.'),
     ],
-  },
-  settings: {
-    title: 'Settings and privacy',
-    lede: 'Settings change this app. Privacy changes who can reach you.',
-    blocks: [
-      { type: 'h2', text: 'Settings' },
-      {
-        type: 'list',
-        items: [
-          { lead: 'Theme.', text: 'App colors. Your profile colors stay on the profile.' },
-          { lead: 'Language.', text: 'The language of the app.' },
-          { lead: 'Sounds.', text: 'Which events make a sound.' },
-          { lead: 'Voice & Audio.', text: 'Microphone, speakers, and whether you join muted.' },
-          { lead: 'Keybinds.', text: 'Shortcuts, including push to talk.' },
-          { lead: 'Media.', text: 'How pictures and files are handled.' },
-          { lead: 'Developer.', text: 'Bot accounts and the bot API, if you are building a bot.' },
-        ],
-      },
-      { type: 'h2', text: 'Privacy' },
-      { type: 'p', text: 'On your profile, Privacy sets who can message you, add you to a group, call you, send you links, send you files, and see your stories. Each one can be everyone, people you share a server with, friends, or nobody.' },
-      { type: 'p', text: 'Last seen can be shown exactly, or only as recently, within a week, or within a month. People you hide it from see the same kind of time you see for them. Sending, reading, or typing can still show you online for a short time.' },
-      { type: 'p', text: 'Online on the site means a connected person whose status is Online. Idle, Do not disturb, and Offline are not counted. Invisible is the Offline status.' },
+  ),
+  'profile/email': doc(
+    'Change your email',
+    'Open Settings, then Account, and choose Edit on Email.',
+    [
+      p('Enter the new address and the account password. Reveal shows the current address. Hide covers it again. Nebula uses the email to sign in.'),
     ],
-  },
+  ),
+  'profile/verify-email': doc(
+    'Verify your email',
+    'When Nebula can send mail, creating an account sends a 6-digit code to the email you entered. Enter that code to finish.',
+    [
+      p('That code is the email check. If mail is not configured, the account opens without a code. Changing the address later is under Account, on Email, and it asks for your password.'),
+    ],
+  ),
+  'profile/password': doc(
+    'Change your password',
+    'Open Settings, then Account, and choose Edit on Password.',
+    [
+      p('Enter the current password, the new password, and the new password again. The recovery code or passphrase is separate. Edit Recovery on the same page to replace that secret. You still need it the next time you sign in.'),
+    ],
+  ),
+  'profile/passkeys': doc(
+    'Passkeys',
+    'If a passkey is already saved on the account, the login screen offers Sign in with a passkey. During an authenticator prompt, Use a passkey instead is there when a passkey is one of the methods.',
+    [
+      p('A passkey is tied to this site on a secure page. The usual login still asks for the recovery code or passphrase before the account opens. Keep that secret. Nebula will not ask you for it in a chat.'),
+    ],
+  ),
+  'profile/switch-accounts': doc(
+    'Switch accounts',
+    'Settings, then Switch accounts, lists the accounts saved on this device. You can keep up to 7.',
+    [
+      p('Choosing another account asks for that account’s recovery code or passphrase. Add account on the login screen saves another one beside the current login. Sign out removes the current account from this device.'),
+    ],
+  ),
+  'profile/delete': doc(
+    'Delete your account',
+    'Open Settings, then Account, and choose Delete on Delete account.',
+    [
+      p('Enter the account password. This erases the profile, the messages, and servers you alone own. It cannot be undone. The username stays held for 7 days.'),
+    ],
+  ),
+  settings: doc(
+    'Settings',
+    'Open Settings from the left rail, or click your picture at the bottom of the rail.',
+    [
+      list([
+        { lead: 'Account.', text: 'Username, email, password, recovery secret, signed-in sessions, and delete account.' },
+        { lead: 'Profile.', text: 'Identity, looks, about, badges, and privacy.', id: 'profile' },
+        { lead: 'Media.', text: 'How pictures and files are handled.' },
+        { lead: 'Theme.', text: 'App colors. Profile colors stay on the profile.' },
+        { lead: 'Language.', text: 'The language of the app.' },
+        { lead: 'Sounds.', text: 'Which events make a sound.' },
+        { lead: 'Voice & Audio.', text: 'Microphone, speakers, and whether you join muted.' },
+        { lead: 'Keybinds.', text: 'Shortcuts. Click one, then press the keys or mouse button. Esc cancels.' },
+        { lead: 'Desktop app.', text: 'Shown in the desktop app.' },
+        { lead: 'Developer.', text: 'Bot accounts and the bot API.', id: 'apps' },
+        { lead: 'Switch accounts.', text: 'The other logins saved on this device.', id: 'profile/switch-accounts' },
+        { lead: 'Sign out.', text: 'Leaves this account on this device.' },
+      ]),
+    ],
+  ),
+  'privacy-settings': doc(
+    'Privacy',
+    'Privacy changes who can reach you. It is on your profile, and blocking and reports are on a person’s menu.',
+    [jumps(GUIDE_LINK('privacy-settings'))],
+  ),
+  'privacy-settings/overview': doc(
+    'Overview',
+    'Open Profile, then Privacy. Each control saves on its own.',
+    [
+      p('You can limit messages, group invites, calls, links, files, and stories. Last seen can be shown to everyone or hidden. Blocking is stronger than those settings: a blocked person cannot message you, call you, or send files and links.'),
+      p('The legal Privacy Policy is a separate page at nebulaapp.space/privacy.'),
+    ],
+  ),
+  'privacy-settings/contact': doc(
+    'Manage contact privacy',
+    'Profile, then Privacy, sets who can contact you.',
+    [
+      list([
+        { lead: 'Last seen.', text: 'Everyone, or Nobody. People you hide it from see recently, within a week, or within a month. You see the same kind of time for them.' },
+        { lead: 'Messages.', text: 'Everyone, people in your servers and friends, or friends. Friends can always message you. Blocked people never can.' },
+        { lead: 'Group chats.', text: 'Everyone, friends of friends, friends, or nobody. Nobody blocks friends too. You can still make your own groups.' },
+        { lead: 'Calls.', text: 'Everyone, people in your servers and friends, friends, or nobody. Friends can call unless you pick Nobody.' },
+        { lead: 'Links and media.', text: 'Everyone, people in your servers and friends, friends, or nobody. Friends can send them unless you pick Nobody.' },
+        { lead: 'Stories.', text: 'The same choices. Stories stay on your profile for 24 hours.' },
+      ]),
+    ],
+  ),
+  'privacy-settings/block': doc(
+    'Block and unblock users',
+    'Open someone’s profile menu and choose Block. Unblock is on that same menu, and on the Blocked tab in Friends.',
+    [
+      p('A blocked person cannot message you, add you to a group, call you, or send links and files. You can still see them in a server you both belong to. Unblock returns them to normal privacy.'),
+    ],
+  ),
+  'privacy-settings/report-message': doc(
+    'Report a message',
+    'Open the message menu on someone else’s message and choose Report Message.',
+    [
+      p('Pick a reason: harassment, hate, sexual content, child safety, threats, self-harm, spam, something illegal, or something else. You can add a note. Send report goes to Nebula’s admins. They will not know it was you. The report includes the message.'),
+    ],
+  ),
+  'privacy-settings/report-user': doc(
+    'Report a user',
+    'Open their profile menu and choose Report.',
+    [
+      p('It uses the same reasons as a message report. Only Nebula’s admins see it, and they will not know who sent it. Inside a server, moderators can also review message reports from that server’s settings.'),
+    ],
+  ),
+  'privacy-settings/links': doc(
+    'Open external links',
+    'A link in a message opens after you confirm it. Nebula asks: This link will make you leave Nebula.',
+    [
+      p('Yes opens it in a new tab. No stays in the app. Invite links for a Nebula server stay inside Nebula and join that server. Who can send you links is under Profile, then Privacy.'),
+    ],
+  ),
 };
+
+function GUIDE_LINK(id) {
+  const group = GUIDE_NAV.find((row) => row.id === id);
+  return group ? group.items : [];
+}
+
+const ALIAS = {
+  start: 'get-started',
+  account: 'get-started/create-account',
+  servers: 'communities',
+  chat: 'text',
+  badges: 'profile/badges',
+  privacy: 'privacy-settings',
+};
+
+export function guideHref(id) {
+  if (!id || id === 'home') return '/docs';
+  return '/docs/' + id;
+}
+
+export function guideSection(id) {
+  const group = GUIDE_NAV.find((row) => row.id === id || (row.items || []).some((item) => item.id === id));
+  return group ? group.label : 'Docs';
+}
 
 export function guidePage(id) {
   const page = pages[id] || pages.home;
@@ -190,6 +788,7 @@ export function guidePage(id) {
 export function guideIdFromPath(pathname) {
   const parts = String(pathname || '').split('/').filter(Boolean);
   if (parts[0] !== 'docs') return '';
-  const id = parts[1] || 'home';
+  const raw = parts.slice(1).join('/') || 'home';
+  const id = ALIAS[raw] || raw;
   return pages[id] ? id : 'home';
 }
