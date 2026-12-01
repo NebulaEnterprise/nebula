@@ -1,7 +1,7 @@
 {
   "name": "nebula",
   "productName": "Nebula",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "Nebula desktop app. On startup it reads the site and server link from GitHub.",
   "main": "main.js",
   "author": "Nebula",
@@ -21,6 +21,9 @@
     "directories": {
       "output": "dist"
     },
+    "extraResources": [
+      { "from": "build/icon.ico", "to": "icon.ico" }
+    ],
     "files": [
       "main.js",
       "link.js",

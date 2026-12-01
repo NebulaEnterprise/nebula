@@ -6,6 +6,33 @@ const { resolveLink, pageUrl, DEFAULT_URL } = require('./link');
 
 const BAR = 40;
 const ICON = path.join(__dirname, 'build', 'icon.png');
+
+function iconFile() {
+  const packed = path.join(process.resourcesPath || '', 'icon.ico');
+  try { if (fs.existsSync(packed)) return packed; } catch (_) {}
+  const local = path.join(__dirname, 'build', 'icon.ico');
+  try { if (fs.existsSync(local)) return local; } catch (_) {}
+  return ICON;
+}
+
+function applyWindowIcon(win) {
+  if (!win || (typeof win.isDestroyed === 'function' && win.isDestroyed())) return;
+  const file = iconFile();
+  try {
+    const image = nativeImage.createFromPath(file);
+    if (!image.isEmpty()) win.setIcon(image);
+    else win.setIcon(ICON);
+  } catch (_) {}
+  if (process.platform !== 'win32' || !String(file).toLowerCase().endsWith('.ico')) return;
+  try {
+    win.setAppDetails({
+      appId: 'lol.nebulaspace.desktop',
+      appIconPath: file,
+      appIconIndex: 0,
+      relaunchDisplayName: 'Nebula',
+    });
+  } catch (_) {}
+}
 const GAMES = [
   [/roblox/i, 'Roblox'],
   [/minecraft/i, 'Minecraft'],
@@ -194,7 +221,7 @@ function createWindow() {
     minHeight: 640,
     title: 'Nebula',
     backgroundColor: '#14081f',
-    icon: ICON,
+    icon: iconFile(),
     frame: false,
     thickFrame: true,
     roundedCorners: true,
@@ -202,6 +229,7 @@ function createWindow() {
     autoHideMenuBar: true,
     show: false,
   });
+  applyWindowIcon(mainWindow);
 
   const shared = {
     contextIsolation: true,
@@ -337,7 +365,7 @@ function chooseSource(sources) {
       resizable: false,
       title: 'Share your screen',
       backgroundColor: '#121318',
-      icon: ICON,
+      icon: iconFile(),
       autoHideMenuBar: true,
       webPreferences: {
         preload: path.join(__dirname, 'preload.js'),
@@ -346,6 +374,7 @@ function chooseSource(sources) {
         sandbox: true,
       },
     });
+    applyWindowIcon(pickerWindow);
     const finish = (id) => {
       if (!picking) return;
       const done = picking;
@@ -465,8 +494,8 @@ function ensureTray() {
     return;
   }
   if (tray) return;
-  let image = nativeImage.createFromPath(ICON);
-  if (image.isEmpty()) image = nativeImage.createFromPath(path.join(__dirname, 'build', 'icon.ico'));
+  let image = nativeImage.createFromPath(iconFile());
+  if (image.isEmpty()) image = nativeImage.createFromPath(ICON);
   image = image.resize({ width: 16, height: 16 });
   tray = new Tray(image);
   tray.setToolTip('Nebula');
@@ -614,6 +643,7 @@ function showSlide(payload) {
       show: false,
       hasShadow: false,
       backgroundColor: '#00000000',
+      icon: iconFile(),
       webPreferences: {
         preload: path.join(__dirname, 'toast-preload.js'),
         contextIsolation: true,
@@ -624,6 +654,7 @@ function showSlide(payload) {
   } catch (_) {
     return false;
   }
+  applyWindowIcon(win);
   let contentsId = 0;
   try { contentsId = win.webContents.id; } catch (_) {}
   try { win.setAlwaysOnTop(true, 'floating'); } catch (_) {}
@@ -655,6 +686,7 @@ function showSlide(payload) {
     const idx = toastWins.indexOf(win);
     if (idx >= 0) toastWins.splice(idx, 1);
     layoutToasts();
+    applyWindowIcon(mainWindow);
   });
   win.loadFile(path.join(__dirname, 'toast.html')).catch(() => closeToast(win));
   return true;
