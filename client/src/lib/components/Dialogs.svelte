@@ -173,7 +173,7 @@
 {#if kind === 'start-call'}
   {@const person = ui.dialog.user}
   {@const rel = relation(person?.id)}
-  <div class="overlay" role="presentation" onclick={close}>
+  <div class="overlay modal" role="presentation" onclick={close}>
     <div class="call-gate" role="dialog" aria-labelledby="start-call-title" onclick={(e) => e.stopPropagation()}>
       <div class="call-gate-h">
         <h3 id="start-call-title">Start Call</h3>
@@ -192,7 +192,7 @@
     </div>
   </div>
 {:else}
-<div class="overlay" role="presentation" onclick={close}>
+<div class="overlay modal" role="presentation" onclick={close}>
   <div class="sheet" class:wide-sheet={kind === 'group'} class:channel-sheet={kind === 'edit-channel'} class:create-channel={kind === 'channel' || kind === 'discussion'} class:report-sheet={kind === 'user-report'} class:confirm-sheet={kind === 'delete-channel'} role="dialog" onclick={(e) => e.stopPropagation()}>
     <div class="sheet-h">
       <h3>

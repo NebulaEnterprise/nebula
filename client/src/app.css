@@ -2057,6 +2057,7 @@ html.paint-mention .mention {
   position: fixed; inset: 0; background: rgba(6, 7, 10, 0.72); z-index: 30;
   display: flex; align-items: center; justify-content: center; padding: 24px;
 }
+.overlay.modal { z-index: 70; }
 .sheet {
   width: min(480px, 100%); background: #16171e; border: 1px solid var(--line);
   border-radius: 18px; box-shadow: var(--shadow); max-height: min(86vh, 760px); display: flex; flex-direction: column;
