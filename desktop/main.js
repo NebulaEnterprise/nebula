@@ -7,6 +7,8 @@ const { resolveLink, pageUrl, DEFAULT_URL } = require('./link');
 const BAR = 40;
 const ICON = path.join(__dirname, 'build', 'icon.png');
 
+const APP_ID = 'lol.nebulaspace.desktop';
+
 function iconFile() {
   const packed = path.join(process.resourcesPath || '', 'icon.ico');
   try { if (fs.existsSync(packed)) return packed; } catch (_) {}
@@ -15,23 +17,131 @@ function iconFile() {
   return ICON;
 }
 
+function iconImage() {
+  const files = [ICON, iconFile()];
+  for (const file of files) {
+    try {
+      const image = nativeImage.createFromBuffer(fs.readFileSync(file));
+      if (!image.isEmpty()) return image;
+    } catch (_) {}
+    try {
+      const image = nativeImage.createFromPath(file);
+      if (!image.isEmpty()) return image;
+    } catch (_) {}
+  }
+  return null;
+}
+
 function applyWindowIcon(win) {
   if (!win || (typeof win.isDestroyed === 'function' && win.isDestroyed())) return;
-  const file = iconFile();
+  const image = iconImage();
+  if (!image) return;
+  try { win.setIcon(image); } catch (_) {}
+}
+
+function psQuote(value) {
+  return "'" + String(value || '').replace(/'/g, "''") + "'";
+}
+
+function ensureTaskbarIcon() {
+  if (process.platform !== 'win32') return Promise.resolve();
+  const exe = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
+  let ico = iconFile();
   try {
-    const image = nativeImage.createFromPath(file);
-    if (!image.isEmpty()) win.setIcon(image);
-    else win.setIcon(ICON);
+    const stable = path.join(app.getPath('userData'), 'icon.ico');
+    fs.mkdirSync(path.dirname(stable), { recursive: true });
+    if (ico !== stable) fs.copyFileSync(ico, stable);
+    ico = stable;
   } catch (_) {}
-  if (process.platform !== 'win32' || !String(file).toLowerCase().endsWith('.ico')) return;
+  const programs = path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Nebula.lnk');
+  const stampFile = path.join(app.getPath('userData'), 'taskbar-icon.txt');
+  const stamp = [app.getVersion(), exe, ico].join('|');
   try {
-    win.setAppDetails({
-      appId: 'lol.nebulaspace.desktop',
-      appIconPath: file,
-      appIconIndex: 0,
-      relaunchDisplayName: 'Nebula',
+    if (fs.readFileSync(stampFile, 'utf8') === stamp) return Promise.resolve();
+  } catch (_) {}
+  const script = `
+$ErrorActionPreference = 'Stop'
+$exe = ${psQuote(exe)}
+$ico = ${psQuote(ico)}
+$lnk = ${psQuote(programs)}
+New-Item -ItemType Directory -Force -Path (Split-Path $lnk) | Out-Null
+$w = New-Object -ComObject WScript.Shell
+$s = $w.CreateShortcut($lnk)
+$s.TargetPath = $exe
+$s.WorkingDirectory = (Split-Path $exe)
+$s.WindowStyle = 1
+$s.Description = 'Nebula'
+$s.IconLocation = ($ico + ',0')
+$s.Save()
+$extra = @()
+$desktop = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Nebula.lnk'
+if (Test-Path -LiteralPath $desktop) { $extra += $desktop }
+$pinDir = Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar'
+if (Test-Path -LiteralPath $pinDir) {
+  foreach ($item in (Get-ChildItem -LiteralPath $pinDir -Filter *.lnk)) {
+    $row = $w.CreateShortcut($item.FullName)
+    if ($row.TargetPath -like '*Nebula*') { $extra += $item.FullName }
+  }
+}
+foreach ($path in $extra) {
+  $row = $w.CreateShortcut($path)
+  $row.IconLocation = ($ico + ',0')
+  $row.Save()
+}
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class NebulaShortcut {
+  [StructLayout(LayoutKind.Sequential)]
+  struct PropertyKey { public Guid fmtid; public uint pid; }
+  [StructLayout(LayoutKind.Explicit)]
+  struct PropVariant {
+    [FieldOffset(0)] public ushort vt;
+    [FieldOffset(8)] public IntPtr pointer;
+  }
+  [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface IPropertyStore {
+    void GetCount(out uint c);
+    void GetAt(uint i, out PropertyKey k);
+    void GetValue(ref PropertyKey k, out PropVariant v);
+    void SetValue(ref PropertyKey k, ref PropVariant v);
+    void Commit();
+  }
+  [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+  static extern int SHGetPropertyStoreFromParsingName(string path, IntPtr bc, uint flags, ref Guid iid, out IPropertyStore store);
+  [DllImport("shell32.dll")]
+  public static extern void SHChangeNotify(int ev, uint flags, IntPtr a, IntPtr b);
+  public static void SetAppId(string path, string appId) {
+    var iid = new Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99");
+    IPropertyStore store;
+    int hr = SHGetPropertyStoreFromParsingName(path, IntPtr.Zero, 2, ref iid, out store);
+    if (hr != 0) throw new System.ComponentModel.Win32Exception(hr);
+    var key = new PropertyKey();
+    key.fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3");
+    key.pid = 5;
+    var value = new PropVariant();
+    value.vt = 31;
+    value.pointer = Marshal.StringToCoTaskMemUni(appId);
+    store.SetValue(ref key, ref value);
+    store.Commit();
+    Marshal.FreeCoTaskMem(value.pointer);
+  }
+}
+'@
+[NebulaShortcut]::SetAppId($lnk, ${psQuote(APP_ID)})
+foreach ($path in $extra) {
+  if (Test-Path -LiteralPath $path) { [NebulaShortcut]::SetAppId($path, ${psQuote(APP_ID)}) }
+}
+[NebulaShortcut]::SHChangeNotify(0x08000000, 0x1000, [IntPtr]::Zero, [IntPtr]::Zero)
+`;
+  return new Promise((resolve) => {
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], { windowsHide: true, timeout: 25000 }, (err) => {
+      if (!err) {
+        try { fs.writeFileSync(stampFile, stamp); } catch (_) {}
+      }
+      resolve();
     });
-  } catch (_) {}
+  });
 }
 const GAMES = [
   [/roblox/i, 'Roblox'],
@@ -90,7 +200,7 @@ const settings = readSettings();
 if (!settings.hardwareAcceleration) app.disableHardwareAcceleration();
 
 app.setName('Nebula');
-app.setAppUserModelId('lol.nebulaspace.desktop');
+app.setAppUserModelId(APP_ID);
 
 let mainWindow = null;
 let contentView = null;
@@ -221,7 +331,7 @@ function createWindow() {
     minHeight: 640,
     title: 'Nebula',
     backgroundColor: '#14081f',
-    icon: iconFile(),
+    icon: iconImage() || iconFile(),
     frame: false,
     thickFrame: true,
     roundedCorners: true,
@@ -365,7 +475,7 @@ function chooseSource(sources) {
       resizable: false,
       title: 'Share your screen',
       backgroundColor: '#121318',
-      icon: iconFile(),
+      icon: iconImage() || iconFile(),
       autoHideMenuBar: true,
       webPreferences: {
         preload: path.join(__dirname, 'preload.js'),
@@ -643,7 +753,7 @@ function showSlide(payload) {
       show: false,
       hasShadow: false,
       backgroundColor: '#00000000',
-      icon: iconFile(),
+      icon: iconImage() || iconFile(),
       webPreferences: {
         preload: path.join(__dirname, 'toast-preload.js'),
         contextIsolation: true,
@@ -781,7 +891,9 @@ if (gotLock) {
     buildMenu();
     applyLogin();
     ensureTray();
-    createWindow();
+    ensureTaskbarIcon().then(() => {
+      if (!mainWindow) createWindow();
+    });
     armPlaying();
   });
 }
