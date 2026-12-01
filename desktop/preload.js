@@ -41,4 +41,9 @@ contextBridge.exposeInMainWorld('nebulaDesktop', {
   slideNotice(payload) {
     return ipcRenderer.invoke('slide-notice', payload || {});
   },
+  onToastGo(fn) {
+    const listener = (_event, go) => fn(go && typeof go === 'object' ? go : null);
+    ipcRenderer.on('toast-go', listener);
+    return () => ipcRenderer.removeListener('toast-go', listener);
+  },
 });

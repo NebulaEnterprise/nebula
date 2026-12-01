@@ -273,6 +273,7 @@ async function enterApp() {
     await consumeInvite();
   await openSharedLink();
   wirePlaying();
+  wireToastGo();
   if (pollTimer) clearInterval(pollTimer);
   let dmPollBusy = false;
   let quietSkips = 0;
@@ -997,7 +998,7 @@ export async function loadDms() {
         unread[id] = { unread: count };
         if (inboxReady && stamp && heardDm[id] !== stamp) {
           const who = (row.other && (row.other.displayName || row.other.username)) || 'Someone';
-          if (!roomMuted('dm:' + id)) noteArrival(stamp || key, who, 'New direct message', 'dm');
+          if (!roomMuted('dm:' + id)) noteArrival(stamp || key, who, 'New direct message', 'dm', { go: { kind: 'dm', userId: String(id), messageId: stamp || '' } });
         }
       }
       if (stamp) heardDm[id] = stamp;
@@ -1850,7 +1851,7 @@ function pingDm(roomId, author, messageId) {
   ui.activity = { ...ui.activity, dms: { ...ui.activity.dms, [otherId]: { unread } } };
   if (stamp && heardDm[otherId] !== stamp && !roomMuted(channel)) {
     const who = (author && (author.displayName || author.username)) || 'Someone';
-    noteArrival(stamp, who, 'New direct message', 'dm');
+    noteArrival(stamp, who, 'New direct message', 'dm', { go: { kind: 'dm', userId: String(otherId), messageId: stamp } });
     heardDm[otherId] = stamp;
   }
   warmDm(otherId);
@@ -3586,13 +3587,14 @@ function flashTitle() {
   }, 4000);
 }
 
-function osNotice(title, body) {
+function osNotice(title, body, go) {
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
   try {
     const note = new Notification(title || 'Nebula', { body: String(body || 'New message').slice(0, 140), silent: false });
     note.onclick = () => {
       window.focus();
       note.close();
+      openNotice(go);
     };
   } catch (_) {}
 }
@@ -3602,13 +3604,49 @@ function deskNotice(title, body, opts) {
   flashTitle();
   const desk = window.nebulaDesktop;
   const text = String(body || 'New message').slice(0, 180);
+  const go = opts && opts.go;
   if (desk && typeof desk.slideNotice === 'function') {
-    desk.slideNotice({ title: title || 'Nebula', body: text }).then((shown) => {
-      if (!shown) osNotice(title, text);
-    }).catch(() => osNotice(title, text));
+    desk.slideNotice({ title: title || 'Nebula', body: text, go }).then((shown) => {
+      if (!shown) osNotice(title, text, go);
+    }).catch(() => osNotice(title, text, go));
     return;
   }
-  osNotice(title, text);
+  osNotice(title, text, go);
+}
+
+function noticePlace() {
+  if (ui.mode === 'dm' && ui.dmUser && ui.dmUser.id) return { kind: 'dm', userId: String(ui.dmUser.id) };
+  if (ui.mode === 'group' && ui.group && ui.group.id) return { kind: 'group', groupId: String(ui.group.id) };
+  if (ui.mode === 'thread' && ui.thread && ui.thread.id) return { kind: 'thread', threadId: String(ui.thread.id) };
+  if (ui.channelId) return { kind: 'channel', channelId: String(ui.channelId), serverId: String(ui.serverId || '') };
+  return null;
+}
+
+async function openNotice(go) {
+  if (!go || typeof go !== 'object' || !ui.me) return;
+  ui.userSettings = false;
+  ui.serverSettings = false;
+  ui.popout = null;
+  const messageId = String(go.messageId || '');
+  try {
+    if (go.kind === 'dm' && go.userId) {
+      const known = (ui.dms || []).find((row) => row.other && String(row.other.id) === String(go.userId));
+      await openDm((known && known.other) || { id: String(go.userId), username: 'user', displayName: 'User' });
+    } else if (go.kind === 'group' && go.groupId) {
+      const group = (ui.groups || []).find((row) => String(row.id) === String(go.groupId));
+      await openGroup(group || { id: String(go.groupId), name: 'Group' });
+    } else if (go.kind === 'thread' && go.threadId) {
+      const thread = ui.thread && String(ui.thread.id) === String(go.threadId) ? ui.thread : { id: String(go.threadId) };
+      await openThread(thread);
+    } else if (go.kind === 'channel' && go.channelId) {
+      const sameServer = ui.mode === 'chat' && go.serverId && String(ui.serverId) === String(go.serverId);
+      if (go.serverId && !sameServer) await openServer(String(go.serverId));
+      const channel = (ui.channels || []).find((row) => String(row.id) === String(go.channelId));
+      if (channel) pickChannel(channel);
+      else pickChannel({ id: String(go.channelId), type: 'text' });
+    }
+  } catch (_) {}
+  if (messageId && messageId.indexOf(':') < 0) ui.jumpTo = messageId;
 }
 
 function noteArrival(id, title, body, kind, opts) {
@@ -3658,7 +3696,8 @@ function announceFresh(list, roomKey) {
       .replace(/\[\[sticker:[^\]]+\]\]/g, 'Sticker')
       .trim() || ((msg.files && msg.files.length) ? 'Sent a file' : 'New message');
     const kind = mentioned ? 'mention' : (ui.mode === 'dm' ? 'dm' : ui.mode === 'group' ? 'group' : 'message');
-    noteArrival(msg.id, mentioned ? who + ' mentioned you' : who, text, kind, chatInFront() ? { here: true } : null);
+    const place = noticePlace();
+    noteArrival(msg.id, mentioned ? who + ' mentioned you' : who, text, kind, { here: chatInFront(), go: place ? { ...place, messageId: String(msg.id || '') } : null });
   }
   roomHeard[roomKey] = newest.id;
 }
@@ -4096,7 +4135,7 @@ export async function pollActivity() {
         dms[userId] = { ...(note || {}), unread: count };
         if (activityReady && heardDm[userId] !== head) {
           const who = (row && row.other && (row.other.displayName || row.other.username)) || 'Someone';
-          if (!roomMuted('dm:' + userId)) noteArrival(head, who, 'New direct message', 'dm');
+          if (!roomMuted('dm:' + userId)) noteArrival(head, who, 'New direct message', 'dm', { go: { kind: 'dm', userId: String(userId), messageId: head } });
         }
         heardDm[userId] = head;
       }
@@ -4134,7 +4173,12 @@ export async function pollActivity() {
         if (speaker && ui.me && String(speaker) === String(ui.me.id)) continue;
         const note = (data.channels || {})[id];
         const watching = chatInFront() && ((ui.mode === 'chat' && String(ui.channelId) === String(id)) || (ui.mode === 'thread' && String(ui.thread && ui.thread.id || '') === String(id)));
-        noteArrival(messageId, 'Nebula', note && note.mentions ? 'You were mentioned' : 'New message', note && note.mentions ? 'mention' : 'message', watching ? { here: true } : null);
+        const where = String(id).startsWith('thread:')
+          ? { kind: 'thread', threadId: String(id).slice(7), messageId: String(messageId) }
+          : String(id).startsWith('group:')
+            ? { kind: 'group', groupId: String(id).slice(6), messageId: String(messageId) }
+            : { kind: 'channel', channelId: String(id), serverId: String((note && note.serverId) || ''), messageId: String(messageId) };
+        noteArrival(messageId, 'Nebula', note && note.mentions ? 'You were mentioned' : 'New message', note && note.mentions ? 'mention' : 'message', { here: watching, go: where });
       }
     }
     activityReady = true;
@@ -4341,6 +4385,14 @@ function wirePlaying() {
   playingWired = true;
   desk.onPlaying((name) => { syncActivity(name); });
   if (typeof desk.currentPlaying === 'function') desk.currentPlaying().then((name) => syncActivity(name)).catch(() => {});
+}
+
+let toastGoWired = false;
+function wireToastGo() {
+  const desk = typeof window !== 'undefined' ? window.nebulaDesktop : null;
+  if (!desk || toastGoWired || typeof desk.onToastGo !== 'function') return;
+  toastGoWired = true;
+  desk.onToastGo((go) => { openNotice(go); });
 }
 
 export async function saveMe(body) {

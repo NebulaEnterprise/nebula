@@ -534,6 +534,24 @@ const TOAST_W = 344;
 const TOAST_H = 96;
 const toastWins = [];
 const toastData = new Map();
+const toastGo = new Map();
+
+function noticeGo(payload) {
+  const go = payload && payload.go;
+  if (!go || typeof go !== 'object') return null;
+  const kind = go.kind === 'dm' || go.kind === 'group' || go.kind === 'thread' || go.kind === 'channel' ? go.kind : '';
+  if (!kind) return null;
+  const cut = (value) => String(value || '').replace(/[^\w:.-]/g, '').slice(0, 80);
+  return {
+    kind,
+    userId: cut(go.userId),
+    groupId: cut(go.groupId),
+    threadId: cut(go.threadId),
+    channelId: cut(go.channelId),
+    serverId: cut(go.serverId),
+    messageId: cut(go.messageId),
+  };
+}
 
 function toastArea() {
   const bounds = mainWindow && !mainWindow.isDestroyed() ? mainWindow.getBounds() : null;
@@ -567,7 +585,9 @@ function closeToast(win) {
   if (idx >= 0) toastWins.splice(idx, 1);
   try {
     if (!win.isDestroyed()) {
-      toastData.delete(win.webContents.id);
+      const id = win.webContents.id;
+      toastData.delete(id);
+      toastGo.delete(id);
       win.close();
     }
   } catch (_) {}
@@ -614,6 +634,8 @@ function showSlide(payload) {
       title: String((payload && payload.title) || 'Nebula').slice(0, 80),
       body: String((payload && payload.body) || 'New message').slice(0, 180),
     });
+    const go = noticeGo(payload);
+    if (go) toastGo.set(contentsId, go);
   }
   win.once('ready-to-show', () => {
     if (win.isDestroyed()) return;
@@ -621,7 +643,10 @@ function showSlide(payload) {
     try { win.showInactive(); } catch (_) {}
   });
   win.on('closed', () => {
-    if (contentsId) toastData.delete(contentsId);
+    if (contentsId) {
+      toastData.delete(contentsId);
+      toastGo.delete(contentsId);
+    }
     const idx = toastWins.indexOf(win);
     if (idx >= 0) toastWins.splice(idx, 1);
     layoutToasts();
@@ -638,7 +663,13 @@ ipcMain.handle('toast-data', (event) => {
 });
 ipcMain.on('toast-open', (event) => {
   const win = toastFromEvent(event);
+  let go = null;
+  try { go = toastGo.get(event.sender.id) || null; } catch (_) {}
   showMain();
+  const contents = page();
+  if (go && contents && !contents.isDestroyed()) {
+    try { contents.send('toast-go', go); } catch (_) {}
+  }
   if (win) closeToast(win);
 });
 ipcMain.on('toast-dismiss', (event) => {
