@@ -17,7 +17,7 @@
   const TAG_COLORS = ['#5865f2', '#57f287', '#fee75c', '#eb459e', '#ed4245', '#f47b67', '#9b59b6', '#3498db', '#e67e22', '#1abc9c'];
   const NAV = [
     { label: 'Overview', pages: [
-      { id: 'overview', label: 'Overview', icon: Image, keys: 'profile icon banner name tag discovery description invite vanity template links rules tickets clips transfer delete hide server list encryption cloudflare' },
+      { id: 'overview', label: 'Overview', icon: Image, keys: 'profile icon banner name tag discovery description invite vanity template links rules tickets clips transfer delete hide server list' },
       { id: 'theme', label: 'Theme', icon: Palette, keys: 'accent colour color tint background' },
       { id: 'channels', label: 'Channels', icon: Hash, keys: 'category reorder text voice' },
     ]},
@@ -308,14 +308,6 @@
       toast(err.message);
       return false;
     }
-  }
-
-  async function setEncryption(channel) {
-    const on = channel.encrypted === false;
-    await run(() => api('/api/servers/' + (s.id || ui.serverId) + '/channels/' + channel.id, {
-      method: 'PATCH',
-      body: { encrypted: on },
-    }));
   }
 
   async function saveProfile() {
@@ -640,21 +632,6 @@
       </div>
       <div class="gset-body">
         {#if ui.settingsPage === 'overview'}
-          <section class="gset-card">
-            <h3>Channel encryption</h3>
-            <p class="hint">On, messages are encrypted on this device before they are sent. Off, that channel’s messages are not encrypted and are stored on Cloudflare.</p>
-            {#each textChannels as channel (channel.id)}
-              <div class="gset-line">
-                <div>
-                  <strong>#{channel.name}</strong>
-                  <p class="hint">{channel.encrypted === false ? 'Stored on Cloudflare' : 'Encrypted on this device'}</p>
-                </div>
-                <button type="button" class="switch" class:on={channel.encrypted !== false} role="switch" aria-checked={channel.encrypted !== false} aria-label={'Encryption for #' + channel.name} onclick={() => setEncryption(channel)}><i></i></button>
-              </div>
-            {:else}
-              <p class="hint">This server has no text channels.</p>
-            {/each}
-          </section>
           <section class="gset-card">
             <h3>Server profile</h3>
             <p class="hint">How your server looks in invites and Discovery.</p>
