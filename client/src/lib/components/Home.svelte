@@ -19,7 +19,7 @@
   let onlineState = $state('loading');
 
   const desktop = typeof window !== 'undefined' && (!!window.nebulaDesktop || /Electron/i.test(navigator.userAgent));
-  const downloadUrl = 'https://github.com/NebulaEnterprise/nebula/releases/latest/download/Nebula.exe';
+  const downloadUrl = 'https://github.com/NebulaEnterprise/nebula/releases/latest/download/Nebula.exe?v=104';
   const features = $derived([
     { icon: Zap, title: t('Blazing Fast'), text: t('Messages show up as soon as they are sent, wherever you are.') },
     { icon: Lock, title: t('Private rooms'), text: t('Servers and chats stay with the people you let in.') },

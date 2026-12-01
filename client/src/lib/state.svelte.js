@@ -3597,8 +3597,8 @@ function osNotice(title, body) {
   } catch (_) {}
 }
 
-function deskNotice(title, body) {
-  if (!document.hidden) return;
+function deskNotice(title, body, opts) {
+  if (opts && opts.here) return;
   flashTitle();
   const desk = window.nebulaDesktop;
   const text = String(body || 'New message').slice(0, 180);
@@ -3611,7 +3611,7 @@ function deskNotice(title, body) {
   osNotice(title, text);
 }
 
-function noteArrival(id, title, body, kind) {
+function noteArrival(id, title, body, kind, opts) {
   const key = String(id || '');
   if (!key || heardIds.has(key)) return;
   heardIds.add(key);
@@ -3622,7 +3622,7 @@ function noteArrival(id, title, body, kind) {
   const event = kind || 'message';
   if (burstTimes.length >= 4) playEvent('message');
   else playEvent(event);
-  deskNotice(title, body);
+  deskNotice(title, body, opts);
 }
 
 const roomHeard = {};
@@ -3658,7 +3658,7 @@ function announceFresh(list, roomKey) {
       .replace(/\[\[sticker:[^\]]+\]\]/g, 'Sticker')
       .trim() || ((msg.files && msg.files.length) ? 'Sent a file' : 'New message');
     const kind = mentioned ? 'mention' : (ui.mode === 'dm' ? 'dm' : ui.mode === 'group' ? 'group' : 'message');
-    noteArrival(msg.id, mentioned ? who + ' mentioned you' : who, text, kind);
+    noteArrival(msg.id, mentioned ? who + ' mentioned you' : who, text, kind, chatInFront() ? { here: true } : null);
   }
   roomHeard[roomKey] = newest.id;
 }
@@ -4133,7 +4133,8 @@ export async function pollActivity() {
         const speaker = (data.speakers || {})[id];
         if (speaker && ui.me && String(speaker) === String(ui.me.id)) continue;
         const note = (data.channels || {})[id];
-        noteArrival(messageId, 'Nebula', note && note.mentions ? 'You were mentioned' : 'New message', note && note.mentions ? 'mention' : 'message');
+        const watching = chatInFront() && ((ui.mode === 'chat' && String(ui.channelId) === String(id)) || (ui.mode === 'thread' && String(ui.thread && ui.thread.id || '') === String(id)));
+        noteArrival(messageId, 'Nebula', note && note.mentions ? 'You were mentioned' : 'New message', note && note.mentions ? 'mention' : 'message', watching ? { here: true } : null);
       }
     }
     activityReady = true;
