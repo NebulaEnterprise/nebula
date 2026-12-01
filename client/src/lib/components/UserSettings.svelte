@@ -229,8 +229,8 @@
   let portalOpen = $state(false);
   let profilePart = $state(ui.profileFocus === 'connections' ? 'connections' : 'identity');
   ui.profileFocus = '';
-  let connectService = $state(SOCIALS.find((row) => !cleanConnections(ui.me?.connections).some((have) => have.service === row.id))?.id || 'epic');
-  let connectName = $state('');
+  let connectUrl = $state('');
+  let connectBusy = $state(false);
   const page = $derived(ui.userPage === 'look' || ui.userPage === 'privacy' || !ui.userPage ? 'profile' : ui.userPage === 'advanced' ? 'developer' : ui.userPage === 'notify' ? 'sounds' : ui.userPage);
   $effect(() => {
     if (page !== 'account') {
@@ -307,7 +307,6 @@
     timezone: ui.me?.timezone || '',
     connections: cleanConnections(ui.me?.connections),
   });
-  const openSocials = $derived(SOCIALS.filter((row) => !form.connections.some((have) => have.service === row.id)));
 
   const fonts = [
     ['', 'Default', 'Outfit, sans-serif'],
@@ -761,25 +760,46 @@
     form.aliases = form.aliases.filter((_, i) => i !== index);
   }
 
-  function addConnection() {
-    const name = connectName.replace(/\s+/g, ' ').trim().slice(0, 40);
-    if (!SOCIALS.some((row) => row.id === connectService)) return;
-    if (!name) {
-      toast('Type the display name for that social');
-      return;
+  function applyConnections(list) {
+    const next = cleanConnections(list);
+    form.connections = next;
+    ui.me = { ...ui.me, connections: next };
+    if (ui.popout?.user?.id === ui.me.id) {
+      ui.popout = { ...ui.popout, user: { ...ui.popout.user, connections: next, roles: ui.popout.user.roles || [] } };
     }
-    if (form.connections.some((row) => row.service === connectService)) {
-      toast('That social is already connected');
-      return;
-    }
-    form.connections = [...form.connections, { service: connectService, name }];
-    connectName = '';
-    const left = SOCIALS.find((row) => !form.connections.some((have) => have.service === row.id));
-    if (left) connectService = left.id;
   }
 
-  function removeConnection(service) {
-    form.connections = form.connections.filter((row) => row.service !== service);
+  function openSocial(social) {
+    window.open(social.open, '_blank', 'noopener');
+  }
+
+  async function connectProfile() {
+    const url = connectUrl.trim();
+    if (connectBusy) return;
+    if (!url) {
+      toast('Paste the profile link from the page you opened');
+      return;
+    }
+    connectBusy = true;
+    try {
+      const data = await api('/api/me/connections', { method: 'POST', body: { url } });
+      applyConnections(data.user?.connections);
+      connectUrl = '';
+      toast(data.connection ? 'Connected ' + (data.connection.name || socialName(data.connection.service)) : 'Connected');
+    } catch (err) {
+      toast(err.message);
+    } finally {
+      connectBusy = false;
+    }
+  }
+
+  async function removeConnection(service) {
+    try {
+      const data = await api('/api/me/connections/' + encodeURIComponent(service), { method: 'DELETE' });
+      applyConnections(data.user?.connections);
+    } catch (err) {
+      toast(err.message);
+    }
   }
 
   async function save() {
@@ -1200,40 +1220,29 @@
             {:else if profilePart === 'connections'}
             <section class="look-sec">
               <h3><Link size={16} class="sec-ico" /> Connections</h3>
-              <p class="look-note">Pick a social and the display name people should see beside your profile. Save changes when you are done.</p>
-              {#if form.connections.length}
-                <div class="connect-list">
-                  {#each form.connections as row (row.service)}
-                    <div class="connect-row">
-                      <ConnectionIcon id={row.service} />
-                      <div>
-                        <strong>{socialName(row.service)}</strong>
-                        <span>{row.name}</span>
-                      </div>
-                      <button type="button" onclick={() => removeConnection(row.service)}>Remove</button>
+              <p class="look-note">Open a social, go to your profile, and paste that link. Nebula reads the display name from the profile.</p>
+              <div class="connect-list">
+                {#each SOCIALS as social (social.id)}
+                  {@const linked = form.connections.find((row) => row.service === social.id)}
+                  <div class="connect-row">
+                    <ConnectionIcon id={social.id} />
+                    <div>
+                      <strong>{social.name}</strong>
+                      {#if linked}<a href={linked.url} target="_blank" rel="noopener noreferrer">{linked.name}</a>{:else}<span>Not connected</span>{/if}
                     </div>
-                  {/each}
-                </div>
-              {:else}
-                <p class="look-note">Nothing connected yet.</p>
-              {/if}
-              {#if openSocials.length}
-                <div class="connect-add">
-                  <div class="field">
-                    <label>Social</label>
-                    <select bind:value={connectService}>
-                      {#each openSocials as social (social.id)}
-                        <option value={social.id}>{social.name}</option>
-                      {/each}
-                    </select>
+                    {#if linked}
+                      <button type="button" onclick={() => removeConnection(social.id)}>Remove</button>
+                    {:else}
+                      <button type="button" onclick={() => openSocial(social)}>Connect</button>
+                    {/if}
                   </div>
-                  <div class="field">
-                    <label>Display name</label>
-                    <input bind:value={connectName} maxlength="40" placeholder="Name on that social" onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addConnection(); } }} />
-                  </div>
-                  <button type="button" class="btn brand" onclick={addConnection}>Connect</button>
-                </div>
-              {/if}
+                {/each}
+              </div>
+              <div class="field">
+                <label>Profile link</label>
+                <input bind:value={connectUrl} maxlength="300" placeholder="https://anilist.co/user/your-name" onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); connectProfile(); } }} />
+              </div>
+              <button type="button" class="btn brand" disabled={connectBusy} onclick={connectProfile}>{connectBusy ? 'Reading profile…' : 'Connect profile'}</button>
             </section>
             {:else if profilePart === 'looks'}
             <section class="look-sec">

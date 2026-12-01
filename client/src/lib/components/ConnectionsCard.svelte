@@ -21,16 +21,18 @@
       <ul>
         {#each shown as row (row.service)}
           <li>
-            <ConnectionIcon id={row.service} />
-            <div>
-              <strong>{socialName(row.service)}</strong>
-              <span>{row.name}</span>
-            </div>
+            <a href={row.url} target="_blank" rel="noopener noreferrer">
+              <ConnectionIcon id={row.service} />
+              <div>
+                <strong>{socialName(row.service)}</strong>
+                <span>{row.name}</span>
+              </div>
+            </a>
           </li>
         {/each}
       </ul>
     {:else}
-      <p class="pop-links-empty">Connect a social and its display name shows here.</p>
+      <p class="pop-links-empty">Open a social, copy your profile link, and connect it.</p>
     {/if}
     {#if mine && onmanage}
       <button type="button" class="btn brand" onclick={onmanage}>Manage</button>

@@ -3034,7 +3034,117 @@ function cleanBannerPos(value) {
   return { x: axis(src.x), y: axis(src.y) };
 }
 
-const SOCIAL_IDS = new Set(['epic', 'anilist', 'spotify', 'steam', 'xbox', 'playstation', 'twitch', 'youtube', 'github', 'x', 'instagram', 'tiktok', 'reddit', 'roblox', 'soundcloud']);
+const SOCIAL_BLOCK = new Set(['settings', 'login', 'signup', 'explore', 'search', 'about', 'help', 'account', 'home', 'intent', 'share', 'privacy', 'jobs', 'download', 'downloads', 'directory', 'reel', 'stories', 'direct', 'live', 'following', 'discover', 'charts', 'pages', 'upload', 'stream', 'topics', 'trending', 'marketplace', 'notifications', 'features', 'pricing', 'organizations', 'sponsors', 'codespaces', 'security', 'issues', 'www']);
+
+function readSocial(value) {
+  let url;
+  try { url = new URL(String(value || '').trim()); }
+  catch { return null; }
+  if (url.protocol !== 'https:') return null;
+  const host = url.hostname.toLowerCase().replace(/^www\./, '');
+  const parts = url.pathname.split('/').filter(Boolean).map((part) => {
+    try { return decodeURIComponent(part); }
+    catch { return part; }
+  });
+  const take = (service, raw, canonical, pattern) => {
+    const handle = String(raw || '').replace(/^@/, '').trim();
+    if (!(pattern || /^[\w.\-]{2,40}$/).test(handle)) return null;
+    if (SOCIAL_BLOCK.has(handle.toLowerCase())) return null;
+    return { service, handle, url: canonical };
+  };
+  if ((host === 'anilist.co') && parts[0] === 'user' && parts[1]) return take('anilist', parts[1], 'https://anilist.co/user/' + encodeURIComponent(parts[1]));
+  if (host === 'open.spotify.com' && parts[0] === 'user' && parts[1]) return take('spotify', parts[1], 'https://open.spotify.com/user/' + encodeURIComponent(parts[1]), /^[\w.\-]{2,64}$/);
+  if (host === 'steamcommunity.com' && (parts[0] === 'id' || parts[0] === 'profiles') && parts[1]) return take('steam', parts[1], 'https://steamcommunity.com/' + parts[0] + '/' + encodeURIComponent(parts[1]));
+  if (host.endsWith('xbox.com')) {
+    const at = parts.findIndex((part) => part.toLowerCase() === 'user');
+    if (at > 0 && String(parts[at - 1]).toLowerCase() === 'play' && parts[at + 1]) {
+      return take('xbox', parts[at + 1], url.origin + url.pathname, /^[\w .\-]{2,16}$/);
+    }
+  }
+  if (host === 'psnprofiles.com' && parts[0]) return take('playstation', parts[0], 'https://psnprofiles.com/' + encodeURIComponent(parts[0]));
+  if (host === 'twitch.tv' && parts[0]) return take('twitch', parts[0], 'https://www.twitch.tv/' + encodeURIComponent(parts[0]));
+  if (host === 'youtube.com' || host === 'm.youtube.com') {
+    if (parts[0] && parts[0].startsWith('@')) return take('youtube', parts[0].slice(1), 'https://www.youtube.com/@' + encodeURIComponent(parts[0].slice(1)));
+    if ((parts[0] === 'channel' || parts[0] === 'c' || parts[0] === 'user') && parts[1]) return take('youtube', parts[1], 'https://www.youtube.com/' + parts[0] + '/' + encodeURIComponent(parts[1]), /^[\w.\-]{2,64}$/);
+  }
+  if (host === 'github.com' && parts.length === 1) return take('github', parts[0], 'https://github.com/' + encodeURIComponent(parts[0]));
+  if ((host === 'x.com' || host === 'twitter.com') && parts.length === 1) return take('x', parts[0], 'https://x.com/' + encodeURIComponent(parts[0]));
+  if (host === 'instagram.com' && parts.length === 1) return take('instagram', parts[0], 'https://www.instagram.com/' + encodeURIComponent(parts[0]));
+  if (host === 'tiktok.com' && parts[0] && parts[0].startsWith('@')) return take('tiktok', parts[0].slice(1), 'https://www.tiktok.com/@' + encodeURIComponent(parts[0].slice(1)));
+  if ((host === 'reddit.com' || host === 'old.reddit.com') && (parts[0] === 'user' || parts[0] === 'u') && parts[1]) return take('reddit', parts[1], 'https://www.reddit.com/user/' + encodeURIComponent(parts[1]));
+  if (host === 'roblox.com' && parts[0] === 'users' && /^\d+$/.test(parts[1] || '') && parts[2] === 'profile') return take('roblox', parts[1], 'https://www.roblox.com/users/' + parts[1] + '/profile', /^\d{1,15}$/);
+  if (host === 'soundcloud.com' && parts.length === 1) return take('soundcloud', parts[0], 'https://soundcloud.com/' + encodeURIComponent(parts[0]));
+  if ((host === 'epicgames.com' || host === 'store.epicgames.com' || host === 'fortnite.com') && parts.length) return take('epic', parts[parts.length - 1], url.origin + url.pathname);
+  return null;
+}
+
+function prettyHandle(handle) {
+  return String(handle || '').replace(/[._-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+}
+
+async function pullSocial(url, options = {}) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 4500);
+  try {
+    return await fetch(url, {
+      redirect: 'follow',
+      signal: ctrl.signal,
+      headers: { 'user-agent': 'Mozilla/5.0', accept: 'text/html,application/json', ...(options.headers || {}) },
+      method: options.method || 'GET',
+      body: options.body,
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function lookupSocialName(parsed) {
+  const { service, handle, url } = parsed;
+  try {
+    if (service === 'github') {
+      const res = await pullSocial('https://api.github.com/users/' + encodeURIComponent(handle), { headers: { 'user-agent': 'Nebula', accept: 'application/json' } });
+      if (res.status === 404) throw Object.assign(new Error('That GitHub profile was not found'), { missing: true });
+      if (!res.ok) return prettyHandle(handle);
+      const data = await res.json();
+      return String(data.name || data.login || handle).replace(/\s+/g, ' ').trim().slice(0, 40);
+    }
+    if (service === 'anilist') {
+      const res = await pullSocial('https://graphql.anilist.co', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ query: 'query($name:String){User(name:$name){name}}', variables: { name: handle } }),
+      });
+      if (!res.ok) return prettyHandle(handle);
+      const data = await res.json();
+      if (!data.data || !data.data.User) throw Object.assign(new Error('That AniList profile was not found'), { missing: true });
+      return String(data.data.User.name || handle).replace(/\s+/g, ' ').trim().slice(0, 40);
+    }
+    if (service === 'roblox') {
+      const res = await pullSocial('https://users.roblox.com/v1/users/' + encodeURIComponent(handle), { headers: { accept: 'application/json' } });
+      if (res.status === 404) throw Object.assign(new Error('That Roblox profile was not found'), { missing: true });
+      if (!res.ok) return handle;
+      const data = await res.json();
+      return String(data.displayName || data.name || handle).replace(/\s+/g, ' ').trim().slice(0, 40);
+    }
+    if (service === 'soundcloud') {
+      const res = await pullSocial('https://soundcloud.com/oembed?format=json&url=' + encodeURIComponent(url), { headers: { accept: 'application/json' } });
+      if (!res.ok) return prettyHandle(handle);
+      const data = await res.json();
+      return String(data.title || handle).replace(/\s+/g, ' ').trim().slice(0, 40);
+    }
+    if (service === 'twitch' || service === 'youtube') {
+      const res = await pullSocial(url);
+      if (res.ok) {
+        const html = await res.text();
+        const title = ((html.match(/<title>([^<]+)<\/title>/i) || [])[1] || '').split(/\s[-|–]\s/)[0].replace(/\s+/g, ' ').trim();
+        if (title && !/^(twitch|youtube)$/i.test(title)) return title.slice(0, 40);
+      }
+    }
+  } catch (err) {
+    if (err && err.missing) throw err;
+  }
+  return prettyHandle(handle) || handle;
+}
 
 function cleanConnections(list) {
   if (!Array.isArray(list)) return [];
@@ -3042,12 +3152,13 @@ function cleanConnections(list) {
   const seen = new Set();
   for (const row of list) {
     if (!row || typeof row !== 'object') continue;
-    const service = String(row.service || '').toLowerCase();
-    if (!SOCIAL_IDS.has(service) || seen.has(service)) continue;
-    const name = String(row.name || '').replace(/[\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    const parsed = readSocial(row.url);
+    if (!parsed || seen.has(parsed.service)) continue;
+    if (row.service && String(row.service).toLowerCase() !== parsed.service) continue;
+    const name = String(row.name || parsed.handle).replace(/[\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
     if (!name) continue;
-    seen.add(service);
-    out.push({ service, name });
+    seen.add(parsed.service);
+    out.push({ service: parsed.service, name, url: parsed.url });
     if (out.length >= 12) break;
   }
   return out;
@@ -4965,6 +5076,28 @@ function addProfileMedia(user, key, url, limit) {
   user[key] = [...current, row];
   return '';
 }
+
+app.post('/api/me/connections', auth, async (req, res) => {
+  const parsed = readSocial(req.body && req.body.url);
+  if (!parsed) return res.status(400).json({ error: 'Paste a profile link, like your AniList, Spotify, or GitHub page' });
+  let name = '';
+  try { name = await lookupSocialName(parsed); }
+  catch (err) { return res.status(400).json({ error: err.message || 'Could not read that profile' }); }
+  const kept = cleanConnections(req.user.connections).filter((row) => row.service !== parsed.service);
+  req.user.connections = cleanConnections([...kept, { service: parsed.service, name: name || parsed.handle, url: parsed.url }]);
+  save(USERS_FILE, users);
+  touchProfiles();
+  const connection = req.user.connections.find((row) => row.service === parsed.service);
+  res.json({ ok: true, connection, user: publicUser(req.user) });
+});
+
+app.delete('/api/me/connections/:service', auth, (req, res) => {
+  const service = String(req.params.service || '').toLowerCase();
+  req.user.connections = cleanConnections(req.user.connections).filter((row) => row.service !== service);
+  save(USERS_FILE, users);
+  touchProfiles();
+  res.json({ ok: true, user: publicUser(req.user) });
+});
 
 app.post('/api/me/gallery', auth, (req, res) => {
   const problem = addProfileMedia(req.user, 'gallery', String(req.body?.url || ''), 18);

@@ -2602,7 +2602,8 @@ html.paint-mention .mention {
 .pop-links header strong { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; }
 .pop-links header button { color: #b5b8c5; font-size: 13px; font-weight: 650; }
 .pop-links ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
-.pop-links li { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pop-links li { min-width: 0; }
+.pop-links li a { display: flex; align-items: center; gap: 10px; min-width: 0; color: inherit; text-decoration: none; }
 .pop-links li div { min-width: 0; }
 .pop-links li strong, .connect-row strong { display: block; font-size: 14px; }
 .pop-links li span { display: block; margin-top: 1px; color: #3ecf8e; font-size: 12px; font-weight: 700; }
@@ -2629,7 +2630,8 @@ html.paint-mention .mention {
   display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: #101117;
 }
 .connect-row div { flex: 1; min-width: 0; }
-.connect-row span { display: block; color: #3ecf8e; font-size: 12px; font-weight: 700; }
+.connect-row span, .connect-row a { display: block; color: #3ecf8e; font-size: 12px; font-weight: 700; text-decoration: none; }
+.connect-row span { color: var(--muted); font-weight: 650; }
 .connect-row > button { color: var(--muted); font-size: 13px; font-weight: 650; }
 .connect-add { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: end; }
 .connect-add .field { margin-bottom: 0; }
