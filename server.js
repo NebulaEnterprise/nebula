@@ -3078,6 +3078,9 @@ function readSocial(value) {
   if ((host === 'reddit.com' || host === 'old.reddit.com') && (parts[0] === 'user' || parts[0] === 'u') && parts[1]) return take('reddit', parts[1], 'https://www.reddit.com/user/' + encodeURIComponent(parts[1]));
   if (host === 'roblox.com' && parts[0] === 'users' && /^\d+$/.test(parts[1] || '') && parts[2] === 'profile') return take('roblox', parts[1], 'https://www.roblox.com/users/' + parts[1] + '/profile', /^\d{1,15}$/);
   if (host === 'soundcloud.com' && parts.length === 1) return take('soundcloud', parts[0], 'https://soundcloud.com/' + encodeURIComponent(parts[0]));
+  if (host === 'epicgames.com' && parts[0] === 'id' && parts[1] === 'account' && /^[a-f0-9]{32}$/i.test(parts[2] || '')) {
+    return take('epic', parts[2].toLowerCase(), 'https://www.epicgames.com/id/account/' + parts[2].toLowerCase(), /^[a-f0-9]{32}$/);
+  }
   if ((host === 'epicgames.com' || host === 'store.epicgames.com' || host === 'fortnite.com') && parts.length) return take('epic', parts[parts.length - 1], url.origin + url.pathname);
   return null;
 }
@@ -5089,7 +5092,7 @@ function connectOrigin(req) {
 
 function socialLinkError(value) {
   const raw = String(value || '');
-  if (/epicgames\.com\/account/i.test(raw)) return 'That is the Epic account page. Paste a public profile link, not the settings page.';
+  if (/epicgames\.com\/account/i.test(raw)) return 'That is the Epic settings page. Use Connect on Epic and sign in there.';
   if (/steamcommunity\.com\/my(?:\/|$)/i.test(raw)) return 'That Steam shortcut is not your profile. Use Connect on Steam and sign in there.';
   if (/open\.spotify\.com\/?(?:$|\?)/i.test(raw)) return 'Open your Spotify profile. The link looks like open.spotify.com/user/your-id.';
   if (/anilist\.co\/?(?:$|\?)/i.test(raw)) return 'Open your AniList profile. The link looks like anilist.co/user/your-name.';
@@ -5169,6 +5172,114 @@ app.get('/api/connect/steam/callback', async (req, res) => {
   } catch (_) {
     save(USERS_FILE, users);
     return back('Could not connect Steam.');
+  }
+});
+
+function epicApp() {
+  const clientId = String(process.env.EPIC_CLIENT_ID || '').trim();
+  const clientSecret = String(process.env.EPIC_CLIENT_SECRET || '').trim();
+  if (!clientId || !clientSecret) return null;
+  return { clientId, clientSecret };
+}
+
+function epicRedirect(req) {
+  const configured = String(process.env.EPIC_REDIRECT_URI || '').trim();
+  if (configured) return configured;
+  return connectOrigin(req) + '/api/connect/epic/callback';
+}
+
+function jwtPayload(token) {
+  const part = String(token || '').split('.')[1];
+  if (!part) return null;
+  try { return JSON.parse(Buffer.from(part.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8')); }
+  catch { return null; }
+}
+
+app.post('/api/connect/epic/start', auth, (req, res) => {
+  const redirect = epicRedirect(req);
+  const appCreds = epicApp();
+  if (!appCreds) {
+    return res.status(400).json({ error: 'Epic sign-in is not set up yet. Add EPIC_CLIENT_ID and EPIC_CLIENT_SECRET on the server, and register this redirect in the Epic developer portal: ' + redirect });
+  }
+  const nonce = crypto.randomBytes(18).toString('hex');
+  req.user.connectTicket = { nonce, service: 'epic', exp: Date.now() + 10 * 60 * 1000, redirect };
+  save(USERS_FILE, users);
+  const params = new URLSearchParams({
+    response_type: 'code',
+    client_id: appCreds.clientId,
+    redirect_uri: redirect,
+    scope: 'basic_profile',
+    state: nonce,
+  });
+  res.json({ ok: true, url: 'https://www.epicgames.com/id/login?' + params.toString() });
+});
+
+app.get('/api/connect/epic/callback', async (req, res) => {
+  const query = new URL(req.originalUrl, 'https://nebula.local').searchParams;
+  const nonce = String(query.get('state') || '');
+  const origin = connectOrigin(req);
+  const back = (error) => {
+    const target = new URL(origin + '/');
+    target.searchParams.set('connect', 'epic');
+    if (error) target.searchParams.set('error', error);
+    else target.searchParams.set('connected', 'epic');
+    res.redirect(target.toString());
+  };
+  const user = Object.values(users).find((row) => row && row.connectTicket && row.connectTicket.nonce === nonce && row.connectTicket.service === 'epic');
+  if (!user || user.connectTicket.exp < Date.now()) return back('That Epic connection expired. Click Connect and try again.');
+  const redirect = user.connectTicket.redirect || epicRedirect(req);
+  delete user.connectTicket;
+  const code = String(query.get('code') || '');
+  if (!code) {
+    save(USERS_FILE, users);
+    return back(query.get('error') === 'access_denied' ? 'Epic sign-in was canceled.' : 'Epic did not return an account.');
+  }
+  const appCreds = epicApp();
+  if (!appCreds) {
+    save(USERS_FILE, users);
+    return back('Epic sign-in is not set up on the server.');
+  }
+  try {
+    const tokenRes = await fetch('https://api.epicgames.dev/epic/oauth/v2/token', {
+      method: 'POST',
+      headers: {
+        authorization: 'Basic ' + Buffer.from(appCreds.clientId + ':' + appCreds.clientSecret).toString('base64'),
+        'content-type': 'application/x-www-form-urlencoded',
+        accept: 'application/json',
+      },
+      body: new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: redirect }),
+    });
+    const token = await tokenRes.json().catch(() => ({}));
+    if (!tokenRes.ok || !token.access_token) {
+      save(USERS_FILE, users);
+      return back('Epic could not confirm that account.');
+    }
+    const payload = jwtPayload(token.access_token) || {};
+    const accountId = String(token.account_id || payload.sub || '').toLowerCase().replace(/[^a-f0-9]/g, '');
+    let name = String(payload.dn || token.displayName || '').replace(/[\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (!name && accountId) {
+      try {
+        const infoRes = await fetch('https://api.epicgames.dev/epic/id/v2/accounts?accountId=' + accountId, {
+          headers: { authorization: 'Bearer ' + token.access_token, accept: 'application/json' },
+        });
+        const rows = await infoRes.json().catch(() => []);
+        const row = Array.isArray(rows) ? rows[0] : null;
+        if (row && row.displayName) name = String(row.displayName).replace(/\s+/g, ' ').trim().slice(0, 40);
+      } catch (_) {}
+    }
+    if (!/^[a-f0-9]{32}$/.test(accountId) || !name) {
+      save(USERS_FILE, users);
+      return back('Epic did not return a display name.');
+    }
+    const url = 'https://www.epicgames.com/id/account/' + accountId;
+    const kept = cleanConnections(user.connections).filter((row) => row.service !== 'epic');
+    user.connections = cleanConnections([...kept, { service: 'epic', name, url }]);
+    save(USERS_FILE, users);
+    touchProfiles();
+    return back('');
+  } catch (_) {
+    save(USERS_FILE, users);
+    return back('Could not connect Epic Games.');
   }
 });
 

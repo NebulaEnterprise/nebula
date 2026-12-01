@@ -801,13 +801,13 @@
 
   async function openSocial(social) {
     connectError = '';
-    if (social.id === 'steam') {
+    if (social.id === 'steam' || social.id === 'epic') {
       try {
-        const data = await api('/api/connect/steam/start', { method: 'POST', body: {} });
-        if (!data.url) throw new Error('Could not open Steam');
+        const data = await api('/api/connect/' + social.id + '/start', { method: 'POST', body: {} });
+        if (!data.url) throw new Error('Could not open ' + social.name);
         window.location.href = data.url;
       } catch (err) {
-        connectError = err.message || 'Could not open Steam';
+        connectError = err.message || ('Could not open ' + social.name);
         toast(connectError);
       }
       return;
@@ -1271,7 +1271,7 @@
             {:else if profilePart === 'connections'}
             <section class="look-sec">
               <h3><Link size={16} class="sec-ico" /> Connections</h3>
-              <p class="look-note">Steam connects when you sign in on Steam. For the others, open the site, copy your profile address, and paste it here. The display name comes from that profile.</p>
+              <p class="look-note">Epic and Steam open a sign-in link and come back with the name on that account. For the others, copy your profile address and paste it here.</p>
               {#if connectError}<p class="hint">{connectError}</p>{/if}
               <div class="connect-list">
                 {#each SOCIALS as social (social.id)}
