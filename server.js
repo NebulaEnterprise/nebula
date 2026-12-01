@@ -1073,23 +1073,31 @@ function load(file, fallback) {
 const dirtyFiles = new Map();
 let saveSoon = false;
 let saveTimer = null;
+let saveDelayMs = null;
+function saveDelay() {
+  for (const file of dirtyFiles.keys()) {
+    if (file !== USERS_FILE) return 250;
+  }
+  return 500;
+}
 function queueSave(delay) {
   if (saveTimer) {
-    if (delay === 0) {
+    if (saveDelayMs == null || delay < saveDelayMs) {
       clearTimeout(saveTimer);
       saveTimer = null;
     } else return;
   }
+  saveDelayMs = delay;
   saveTimer = setTimeout(() => {
     saveTimer = null;
+    saveDelayMs = null;
     flushSaves();
   }, delay);
 }
 function save(file, data) {
   dirtyFiles.set(file, data);
-  const presenceOnly = dirtyFiles.size === 1 && dirtyFiles.has(USERS_FILE);
   if (saveSoon) return;
-  queueSave(presenceOnly ? 500 : 0);
+  queueSave(saveDelay());
 }
 function saveNow(file, data) {
   dirtyFiles.set(file, data);
@@ -1119,7 +1127,7 @@ async function flushSaves() {
     } catch (_) {}
   }
   saveSoon = false;
-  if (dirtyFiles.size) queueSave(dirtyFiles.size === 1 && dirtyFiles.has(USERS_FILE) ? 500 : 0);
+  if (dirtyFiles.size) queueSave(saveDelay());
 }
 
 let users = load(USERS_FILE, {});
@@ -1152,14 +1160,28 @@ function wakePulse(roomId) {
     if (waiter.roomId === roomId) waiter.finish();
   }
 }
+function roomGuild(roomId) {
+  const id = String(roomId || '');
+  if (!id || id.startsWith('dm:') || id.startsWith('group:')) return null;
+  if (id.startsWith('thread:')) {
+    const thread = threads[id.slice('thread:'.length)];
+    if (!thread) return null;
+    const found = findChannel(thread.channelId, thread.serverId);
+    return found && found.guild;
+  }
+  const found = findChannel(id, '');
+  return found && found.guild;
+}
 function publishCreate(roomId, msg) {
   wakePulse(roomId);
-  if (hub) hub.room(roomId, 'MESSAGE_CREATE', (user) => ({ roomId, message: presentMessage(msg, user.id) }));
+  const guild = roomGuild(roomId);
+  if (hub) hub.room(roomId, 'MESSAGE_CREATE', (user) => ({ roomId, message: presentMessage(msg, user.id, guild) }));
   noteBotMessage(msg);
 }
 function publishUpdate(roomId, msg) {
   wakePulse(roomId);
-  if (hub) hub.room(roomId, 'MESSAGE_UPDATE', (user) => ({ roomId, message: presentMessage(msg, user.id) }));
+  const guild = roomGuild(roomId);
+  if (hub) hub.room(roomId, 'MESSAGE_UPDATE', (user) => ({ roomId, message: presentMessage(msg, user.id, guild) }));
 }
 function publishDelete(roomId, id) {
   wakePulse(roomId);
@@ -1238,7 +1260,7 @@ for (const u of Object.values(users)) {
       u.email = clean;
       accountsChanged = true;
     }
-    if (!emailMatches(clean, u.emailSalt, u.emailHash)) {
+    if (!u.emailSalt || !u.emailHash) {
       const sealed = emailRecord(clean);
       u.emailSalt = sealed.emailSalt;
       u.emailHash = sealed.emailHash;
@@ -1310,13 +1332,16 @@ function dmKey(a, b) {
   return [a, b].sort().join(':');
 }
 
+let uidCursor = 0;
 function nextUid() {
-  let max = 0;
-  for (const u of Object.values(users)) {
-    const n = Number(u.uid) || 0;
-    if (n > max) max = n;
+  if (!uidCursor) {
+    for (const u of Object.values(users)) {
+      const n = Number(u && u.uid) || 0;
+      if (n > uidCursor) uidCursor = n;
+    }
   }
-  return max + 1;
+  uidCursor += 1;
+  return uidCursor;
 }
 
 const SERVER_NAME = 'Nebula Official';
@@ -2059,9 +2084,21 @@ const transporter = nodemailer.createTransport({
   auth: { user: GMAIL_USER, pass: GMAIL_APP_PASSWORD },
 });
 
+function scryptAsync(value, salt, keylen, options) {
+  return new Promise((resolve, reject) => {
+    crypto.scrypt(String(value), salt, keylen, options, (err, hash) => (err ? reject(err) : resolve(hash)));
+  });
+}
+
 function hashPassword(pw) {
   const salt = crypto.randomBytes(16);
   const hash = crypto.scryptSync(String(pw), salt, 32, { N: 16384, r: 8, p: 1 });
+  return 'scrypt$' + salt.toString('base64') + '$' + hash.toString('base64');
+}
+
+async function hashPasswordAsync(pw) {
+  const salt = crypto.randomBytes(16);
+  const hash = await scryptAsync(pw, salt, 32, { N: 16384, r: 8, p: 1 });
   return 'scrypt$' + salt.toString('base64') + '$' + hash.toString('base64');
 }
 
@@ -2080,6 +2117,20 @@ function checkPassword(pw, stored) {
   }
   const old = crypto.createHash('sha256').update(String(pw) + 'discord-salt-v1').digest('hex');
   return text.length === old.length && crypto.timingSafeEqual(Buffer.from(text), Buffer.from(old));
+}
+
+async function checkPasswordAsync(pw, stored) {
+  const text = String(stored || '');
+  if (!text.startsWith('scrypt$')) return checkPassword(pw, stored);
+  const parts = text.split('$');
+  try {
+    const salt = Buffer.from(parts[1], 'base64');
+    const expected = Buffer.from(parts[2], 'base64');
+    const hash = await scryptAsync(pw, salt, expected.length, { N: 16384, r: 8, p: 1 });
+    return expected.length === hash.length && crypto.timingSafeEqual(hash, expected);
+  } catch (_) {
+    return false;
+  }
 }
 
 function hashEmail(email, salt) {
@@ -2101,6 +2152,22 @@ function emailMatches(email, saltB64, hashB64) {
   } catch (_) {
     return false;
   }
+}
+
+function emailTaken(email, exceptId) {
+  const key = String(email || '').trim().toLowerCase();
+  if (!key) return false;
+  for (const user of Object.values(users)) {
+    if (!user || (exceptId && user.id === exceptId) || user.deleted) continue;
+    if (String(user.email || '').trim().toLowerCase() === key) return true;
+  }
+  return false;
+}
+
+async function emailRecordAsync(email) {
+  const salt = crypto.randomBytes(16);
+  const hash = await scryptAsync(String(email).trim().toLowerCase(), salt, 32, { N: 4096, r: 8, p: 1 });
+  return { emailSalt: salt.toString('base64'), emailHash: hash.toString('base64') };
 }
 
 function makeToken() {
@@ -2610,13 +2677,29 @@ async function r2Get(cfg, key) {
   return Buffer.from(await res.arrayBuffer());
 }
 
+let shipTimer = null;
+let shipPending = null;
+let shipBusy = false;
 function shipMessages(body) {
+  if (!body || !r2Config()) return;
+  shipPending = Buffer.isBuffer(body) ? body : Buffer.from(body);
+  if (shipTimer || shipBusy) return;
+  shipTimer = setTimeout(flushShip, 5000);
+}
+function flushShip() {
+  shipTimer = null;
   const cfg = r2Config();
-  if (!cfg || !body) return;
-  const bytes = Buffer.isBuffer(body) ? body : Buffer.from(body);
+  const bytes = shipPending;
+  shipPending = null;
+  if (!cfg || !bytes) return;
+  shipBusy = true;
   r2Put(cfg, 'sealed/messages.bin', bytes, 'application/octet-stream')
     .then(() => { try { fs.unlinkSync(MESSAGES_FILE); } catch (_) {} })
-    .catch((err) => console.log('Could not store messages in the cloud. ' + (err.message || err)));
+    .catch((err) => console.log('Could not store messages in the cloud. ' + (err.message || err)))
+    .finally(() => {
+      shipBusy = false;
+      if (shipPending) shipMessages(shipPending);
+    });
 }
 
 const PLAIN_FILE = path.join(DATA_DIR, 'plain-channels.json');
@@ -3701,31 +3784,35 @@ function usernameKey(name) {
   return normalizeUsername(name);
 }
 
-function findLoginUser(raw, password) {
+async function findLoginUser(raw, password) {
   const typed = String(raw || '').trim();
   const folded = typed.toLowerCase();
   const named = usernameKey(typed);
   const emailish = folded.includes('@');
   const ranked = { email: null, exact: null, loose: null, past: null, deleted: null };
   const take = (slot, user) => { if (!ranked[slot]) ranked[slot] = user; };
+  const candidates = [];
   for (const user of Object.values(users)) {
     if (!user || user.bot) continue;
-    if (!checkPassword(password || '', user.passwordHash)) continue;
     const key = usernameKey(user.username);
     const nameHit = !!(named && key === named);
     const exact = nameHit && String(user.username || '') === named;
     const past = !nameHit && named && Array.isArray(user.nameHistory) && user.nameHistory.some((row) => row && usernameKey(row.name) === named);
     const legacy = !named && String(user.username || '').toLowerCase() === folded;
-    const emailHit = emailish && emailMatches(folded, user.emailSalt, user.emailHash);
+    const emailHit = emailish && String(user.email || '').trim().toLowerCase() === folded;
     if (!nameHit && !past && !legacy && !emailHit) continue;
-    if (user.deleted) {
-      take('deleted', user);
+    candidates.push({ user, exact, nameHit, legacy, past, emailHit });
+  }
+  for (const row of candidates) {
+    if (!(await checkPasswordAsync(password || '', row.user.passwordHash))) continue;
+    if (row.user.deleted) {
+      take('deleted', row.user);
       continue;
     }
-    if (emailHit) take('email', user);
-    if (exact) take('exact', user);
-    else if (nameHit || legacy) take('loose', user);
-    else if (past) take('past', user);
+    if (row.emailHit) take('email', row.user);
+    if (row.exact) take('exact', row.user);
+    else if (row.nameHit || row.legacy) take('loose', row.user);
+    else if (row.past) take('past', row.user);
   }
   if (emailish) return ranked.email || ranked.exact || ranked.loose || ranked.past || ranked.deleted;
   return ranked.exact || ranked.loose || ranked.past || ranked.deleted;
@@ -3833,7 +3920,7 @@ app.post('/api/auth/request-code', async (req, res) => {
   if (!cleanEmail.includes('@')) return res.status(400).json({ error: 'Invalid email' });
   if (String(password).length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters' });
 
-  if (Object.values(users).some((u) => emailMatches(cleanEmail, u.emailSalt, u.emailHash))) {
+  if (emailTaken(cleanEmail)) {
     return res.status(409).json({ error: 'Email already registered' });
   }
   if (usernameTaken(cleanUser)) {
@@ -3842,11 +3929,15 @@ app.post('/api/auth/request-code', async (req, res) => {
 
   const vault = cleanVault(req.body || {});
   if (!vault) return res.status(400).json({ error: 'Choose a recovery code or a passphrase' });
+  const [passwordHash, sealedEmail] = await Promise.all([
+    hashPasswordAsync(password),
+    emailRecordAsync(cleanEmail),
+  ]);
   const entry = {
     username: cleanUser,
     email: cleanEmail,
-    passwordHash: hashPassword(password),
-    ...emailRecord(cleanEmail),
+    passwordHash,
+    ...sealedEmail,
     vault,
     view: cleanView(req.body || {}),
   };
@@ -3934,7 +4025,7 @@ function vaultGate(user) {
 
 function sessionFor(user, req) {
   const session = security.openSession(user, req);
-  saveNow(USERS_FILE, users);
+  save(USERS_FILE, users);
   return { ok: true, token: session.token, user: publicUser(user) };
 }
 
@@ -3976,7 +4067,7 @@ function createAccount(entry, req) {
   if (entry.view) users[id].recoveryView = entry.view;
   if (entry.codeId) delete codes[entry.codeId];
   const session = security.openSession(users[id], req);
-  saveNow(USERS_FILE, users);
+  save(USERS_FILE, users);
   save(CODES_FILE, codes);
   ensureFriendNode(id);
   save(FRIENDS_FILE, friendGraph);
@@ -3987,7 +4078,7 @@ function createAccount(entry, req) {
 app.post('/api/auth/verify', (req, res) => {
   const { email, code } = req.body || {};
   const cleanEmail = String(email || '').trim().toLowerCase();
-  const found = Object.entries(codes).find(([, row]) => row && emailMatches(cleanEmail, row.emailSalt, row.emailHash));
+  const found = Object.entries(codes).find(([, row]) => row && String(row.email || '').trim().toLowerCase() === cleanEmail);
   const entry = found && found[1];
   if (!entry) return res.status(400).json({ error: 'No pending verification' });
   if (Date.now() > entry.expiresAt) {
@@ -4004,10 +4095,10 @@ app.post('/api/auth/verify', (req, res) => {
   res.json(made);
 });
 
-app.post('/api/auth/login', (req, res) => {
+app.post('/api/auth/login', async (req, res) => {
   const raw = String((req.body && (req.body.email || req.body.username)) || '');
   const password = req.body && req.body.password;
-  const user = findLoginUser(raw, password);
+  const user = await findLoginUser(raw, password);
   if (!user) {
     return res.status(400).json({ error: 'That email, username, or password is wrong' });
   }
@@ -4022,7 +4113,7 @@ app.post('/api/auth/login', (req, res) => {
     save(USERS_FILE, users);
   }
   if (!String(user.passwordHash).startsWith('scrypt$')) {
-    user.passwordHash = hashPassword(password || '');
+    user.passwordHash = await hashPasswordAsync(password || '');
     save(USERS_FILE, users);
   }
   if (user.totp && user.totp.enabled) {
@@ -4037,11 +4128,11 @@ app.post('/api/auth/login', (req, res) => {
   res.json(vaultGate(user));
 });
 
-app.post('/api/auth/appeal', (req, res) => {
+app.post('/api/auth/appeal', async (req, res) => {
   const raw = String((req.body && (req.body.email || req.body.username)) || '');
   const password = req.body && req.body.password;
   const text = String((req.body && req.body.text) || '').trim().slice(0, 500);
-  const user = findLoginUser(raw, password);
+  const user = await findLoginUser(raw, password);
   if (!user) {
     return res.status(400).json({ error: 'That email, username, or password is wrong' });
   }
@@ -5184,7 +5275,7 @@ app.post('/api/me/email', auth, (req, res) => {
     return res.status(400).json({ error: 'Password is wrong' });
   }
   if (!email.includes('@') || email.length > 120) return res.status(400).json({ error: 'Invalid email' });
-  if (Object.values(users).some((u) => u.id !== req.user.id && emailMatches(email, u.emailSalt, u.emailHash))) {
+  if (emailTaken(email, req.user.id)) {
     return res.status(409).json({ error: 'Email already registered' });
   }
   const sealedEmail = emailRecord(email);
@@ -8618,7 +8709,7 @@ app.post('/api/staff/users/:id', auth, (req, res) => {
   } else if (action === 'email') {
     const email = String(req.body?.email || '').trim().toLowerCase();
     if (!email.includes('@') || email.length > 120) return res.status(400).json({ error: 'Invalid email' });
-    if (Object.values(users).some((user) => user && user.id !== target.id && emailMatches(email, user.emailSalt, user.emailHash))) {
+    if (emailTaken(email, target.id)) {
       return res.status(409).json({ error: 'Email already registered' });
     }
     const sealed = emailRecord(email);
