@@ -1,7 +1,7 @@
 {
   "name": "nebula",
   "productName": "Nebula",
-  "version": "1.0.10",
+  "version": "1.0.11",
   "description": "Nebula desktop app. On startup it reads the site and server link from GitHub.",
   "main": "main.js",
   "author": "Nebula",
@@ -35,6 +35,8 @@
       "picker.html",
       "toast.html",
       "toast-preload.js",
+      "overlay.html",
+      "overlay-preload.js",
       "build/icon.png",
       "build/icon.ico"
     ],

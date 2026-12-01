@@ -1,4 +1,4 @@
-const { app, BaseWindow, BrowserWindow, WebContentsView, Menu, Tray, nativeImage, shell, session, desktopCapturer, ipcMain, screen } = require('electron');
+const { app, BaseWindow, BrowserWindow, WebContentsView, Menu, Tray, nativeImage, shell, session, desktopCapturer, ipcMain, screen, globalShortcut } = require('electron');
 const { spawn, execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -185,6 +185,7 @@ function readSettings() {
     hardwareAcceleration: true,
     showPlaying: false,
     slideNotifications: true,
+    gameOverlay: true,
   };
   try {
     const file = settingsPath();
@@ -668,7 +669,160 @@ function armPlaying() {
   playTimer = setInterval(scanPlaying, 20000);
 }
 
-const SETTING_KEYS = new Set(['startWithWindows', 'startInTray', 'closeToTray', 'hardwareAcceleration', 'showPlaying', 'slideNotifications']);
+let overlayWin = null;
+let overlayGame = '';
+let overlayInteractive = false;
+let overlayPreview = false;
+let overlayHidden = false;
+let overlayPayload = null;
+let overlayScan = null;
+
+function overlayWanted() {
+  return !!settings.gameOverlay && !overlayHidden && (!!overlayGame || overlayPreview);
+}
+
+function placeOverlay() {
+  if (!overlayWin || overlayWin.isDestroyed()) return;
+  let area = { x: 0, y: 0, width: 1280, height: 720 };
+  try { area = screen.getPrimaryDisplay().bounds; } catch (_) {}
+  try { overlayWin.setBounds({ x: area.x, y: area.y, width: area.width, height: area.height }); } catch (_) {}
+}
+
+function cleanOverlay(payload) {
+  const src = payload && typeof payload === 'object' ? payload : {};
+  const people = Array.isArray(src.people) ? src.people.slice(0, 8).map((person) => ({
+    name: String((person && person.name) || 'Someone').slice(0, 32),
+    speaking: !!(person && person.speaking),
+    muted: !!(person && person.muted),
+    deafened: !!(person && person.deafened),
+    color: /^#[0-9a-fA-F]{3,8}$/.test(String(person && person.color || '')) ? String(person.color) : '#7c4dff',
+  })) : [];
+  const messages = Array.isArray(src.messages) ? src.messages.slice(-6).map((row) => ({
+    author: String((row && row.author) || 'Someone').slice(0, 32),
+    text: String((row && row.text) || '').slice(0, 180),
+    time: String((row && row.time) || '').slice(0, 24),
+    color: /^#[0-9a-fA-F]{3,8}$/.test(String(row && row.color || '')) ? String(row.color) : '#7c4dff',
+  })) : [];
+  const friends = Array.isArray(src.friends) ? src.friends.slice(0, 6).map((person) => ({
+    name: String((person && person.name) || 'Someone').slice(0, 32),
+    detail: String((person && person.detail) || 'Online').slice(0, 48),
+    away: !!(person && person.away),
+    color: /^#[0-9a-fA-F]{3,8}$/.test(String(person && person.color || '')) ? String(person.color) : '#7c4dff',
+  })) : [];
+  return {
+    game: String(overlayGame || '').slice(0, 40),
+    voiceName: String(src.voiceName || '').slice(0, 40),
+    inVoice: !!src.inVoice,
+    muted: !!src.muted,
+    deafened: !!src.deafened,
+    people,
+    friends,
+    messages,
+    interactive: overlayInteractive,
+  };
+}
+
+function pushOverlay() {
+  if (!overlayWin || overlayWin.isDestroyed()) return;
+  try { overlayWin.webContents.send('overlay-data', cleanOverlay(overlayPayload)); } catch (_) {}
+}
+
+function setOverlayInteractive(on) {
+  overlayInteractive = !!on;
+  if (!overlayInteractive && !overlayGame) overlayPreview = false;
+  if (overlayWin && !overlayWin.isDestroyed()) {
+    try { overlayWin.setIgnoreMouseEvents(!overlayInteractive, { forward: true }); } catch (_) {}
+  }
+  refreshOverlay();
+}
+
+function createOverlay() {
+  let area = { width: 1280, height: 720 };
+  try { area = screen.getPrimaryDisplay().bounds; } catch (_) {}
+  overlayWin = new BrowserWindow({
+    width: area.width,
+    height: area.height,
+    frame: false,
+    transparent: true,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    focusable: true,
+    show: false,
+    hasShadow: false,
+    backgroundColor: '#00000000',
+    webPreferences: {
+      preload: path.join(__dirname, 'overlay-preload.js'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+    },
+  });
+  try { overlayWin.setAlwaysOnTop(true, 'screen-saver'); } catch (_) {}
+  try { overlayWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch (_) {}
+  try { overlayWin.setIgnoreMouseEvents(!overlayInteractive, { forward: true }); } catch (_) {}
+  overlayWin.on('closed', () => { overlayWin = null; });
+  overlayWin.loadFile(path.join(__dirname, 'overlay.html')).then(() => pushOverlay()).catch(() => {});
+  placeOverlay();
+}
+
+function refreshOverlay() {
+  if (!overlayWanted()) {
+    if (overlayWin && !overlayWin.isDestroyed() && overlayWin.isVisible()) overlayWin.hide();
+    return;
+  }
+  if (!overlayWin || overlayWin.isDestroyed()) createOverlay();
+  pushOverlay();
+  if (overlayWin && !overlayWin.isDestroyed() && !overlayWin.isVisible()) {
+    placeOverlay();
+    try { overlayWin.showInactive(); } catch (_) {}
+  }
+}
+
+function armOverlayScan() {
+  if (overlayScan) clearInterval(overlayScan);
+  overlayScan = null;
+  if (!settings.gameOverlay) {
+    overlayGame = '';
+    overlayPreview = false;
+    refreshOverlay();
+    return;
+  }
+  const tick = async () => {
+    let name = '';
+    try { name = gameFromProcesses(await listProcesses()); } catch (_) {}
+    if (name === overlayGame) return;
+    if (name && !overlayGame) overlayHidden = false;
+    overlayGame = name;
+    refreshOverlay();
+  };
+  tick();
+  overlayScan = setInterval(tick, 4000);
+}
+
+function bindOverlayKey() {
+  try { globalShortcut.unregister('Shift+F1'); } catch (_) {}
+  if (!settings.gameOverlay) return;
+  try {
+    globalShortcut.register('Shift+F1', () => {
+      if (overlayWin && !overlayWin.isDestroyed() && overlayWin.isVisible()) {
+        overlayHidden = true;
+        overlayPreview = false;
+        overlayWin.hide();
+        return;
+      }
+      overlayHidden = false;
+      if (!overlayGame) overlayPreview = true;
+      refreshOverlay();
+    });
+  } catch (_) {}
+}
+
+const SETTING_KEYS = new Set(['startWithWindows', 'startInTray', 'closeToTray', 'hardwareAcceleration', 'showPlaying', 'slideNotifications', 'gameOverlay']);
 const TOAST_W = 344;
 const TOAST_H = 96;
 const toastWins = [];
@@ -840,9 +994,47 @@ ipcMain.handle('desktop-setting', (_event, payload) => {
   if (key === 'startWithWindows' || key === 'startInTray') applyLogin();
   if (key === 'closeToTray' || key === 'startInTray') ensureTray();
   if (key === 'showPlaying') armPlaying();
+  if (key === 'gameOverlay') {
+    if (settings.gameOverlay) overlayHidden = false;
+    armOverlayScan();
+    bindOverlayKey();
+    refreshOverlay();
+  }
   return { ...settings };
 });
 ipcMain.handle('desktop-playing', () => scanPlaying());
+ipcMain.on('overlay-state', (_event, payload) => {
+  overlayPayload = payload && typeof payload === 'object' ? payload : null;
+  if (overlayWin && !overlayWin.isDestroyed() && overlayWin.isVisible()) pushOverlay();
+});
+ipcMain.on('overlay-action', (_event, name) => {
+  const action = String(name || '');
+  if (action === 'hide') {
+    overlayHidden = true;
+    overlayPreview = false;
+    if (overlayWin && !overlayWin.isDestroyed()) overlayWin.hide();
+    return;
+  }
+  const contents = page();
+  if (!contents || contents.isDestroyed()) return;
+  if (action === 'mute' || action === 'deafen' || action === 'leave') contents.send('overlay-action', action);
+});
+ipcMain.on('overlay-send', (_event, text) => {
+  const body = String(text || '').trim().slice(0, 2000);
+  const contents = page();
+  if (!body || !contents || contents.isDestroyed()) return;
+  contents.send('overlay-send', body);
+});
+ipcMain.on('overlay-hit', (_event, on) => {
+  if (!overlayWin || overlayWin.isDestroyed()) return;
+  try { overlayWin.setIgnoreMouseEvents(!on, { forward: true }); } catch (_) {}
+});
+ipcMain.handle('overlay-preview', () => {
+  overlayHidden = false;
+  overlayPreview = true;
+  refreshOverlay();
+  return true;
+});
 
 app.on('second-instance', () => {
   if (!mainWindow || mainWindow.isDestroyed()) return;
@@ -895,10 +1087,15 @@ if (gotLock) {
       if (!mainWindow) createWindow();
     });
     armPlaying();
+    armOverlayScan();
+    bindOverlayKey();
   });
 }
 
-app.on('before-quit', () => { quitting = true; });
+app.on('before-quit', () => {
+  quitting = true;
+  try { globalShortcut.unregisterAll(); } catch (_) {}
+});
 app.on('window-all-closed', () => {
   if (mainWindow && !mainWindow.isDestroyed()) return;
   if (quitting || !settings.closeToTray) {

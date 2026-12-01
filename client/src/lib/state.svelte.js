@@ -274,6 +274,7 @@ async function enterApp() {
   await openSharedLink();
   wirePlaying();
   wireToastGo();
+  wireOverlay();
   if (pollTimer) clearInterval(pollTimer);
   let dmPollBusy = false;
   let quietSkips = 0;
@@ -4465,6 +4466,103 @@ function wireToastGo() {
   if (!desk || toastGoWired || typeof desk.onToastGo !== 'function') return;
   toastGoWired = true;
   desk.onToastGo((go) => { openNotice(go); });
+}
+
+function overlayClock(iso) {
+  const at = Date.parse(iso || '');
+  if (!Number.isFinite(at)) return '';
+  try { return new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } catch (_) { return ''; }
+}
+
+function overlaySnapshot() {
+  const voice = ui.voice;
+  const room = voice && voice.channelId ? (ui.voiceRooms[voice.channelId] || []) : [];
+  const people = (Array.isArray(room) ? room : []).slice(0, 8).map((person) => ({
+    name: person.displayName || person.username || 'Someone',
+    speaking: !!person.speaking,
+    muted: !!person.muted,
+    deafened: !!person.deafened,
+    color: person.avatarColor || '#7c5cfc',
+  }));
+  const messages = [];
+  for (const msg of ui.messages || []) {
+    if (!msg || msg.pending || msg.sealed || msg.locked) continue;
+    const text = String(msg.content || '').trim();
+    if (!text || isSealedText(text)) continue;
+    messages.push({
+      author: msg.author?.displayName || msg.author?.username || 'Someone',
+      text,
+      time: overlayClock(msg.createdAt),
+      color: msg.author?.avatarColor || '#7c5cfc',
+    });
+  }
+  const friends = [];
+  for (const person of ui.friends || []) {
+    const status = String(person.status || 'online');
+    if (status !== 'online' && status !== 'idle' && status !== 'dnd') continue;
+    const activity = String(person.activity || '').trim();
+    friends.push({
+      name: person.displayName || person.username || 'Someone',
+      detail: activity ? 'Playing ' + activity : (status === 'idle' ? 'Away' : status === 'dnd' ? 'Do not disturb' : 'Online'),
+      away: status === 'idle',
+      color: person.avatarColor || '#7c5cfc',
+    });
+    if (friends.length >= 6) break;
+  }
+  return {
+    inVoice: !!voice,
+    voiceName: voice ? (voice.name || 'Voice') : '',
+    muted: !!(voice && voice.muted),
+    deafened: !!(voice && voice.deafened),
+    people,
+    friends,
+    messages: messages.slice(-6),
+  };
+}
+
+async function sendOverlayMessage(text) {
+  const content = String(text || '').trim().slice(0, 2000);
+  if (!content || !ui.me) return;
+  if (!['chat', 'dm', 'group', 'thread'].includes(ui.mode)) return;
+  const tempId = 'local-' + Math.random().toString(36).slice(2, 10);
+  ui.messages = [...ui.messages, {
+    id: tempId,
+    clientKey: tempId,
+    pending: true,
+    roomKey: currentRoom() || ui.channelId,
+    createdAt: new Date().toISOString(),
+    author: messageAuthor(ui.me),
+    content,
+  }];
+  noteOpenDm(ui.messages);
+  try {
+    await postMessage({ content, replaceId: tempId });
+  } catch (err) {
+    ui.messages = ui.messages.map((msg) => msg && msg.id === tempId ? { ...msg, pending: false, failed: true, error: err.message || 'Could not send' } : msg);
+    toast(err.message || 'Could not send');
+  }
+}
+
+let overlayWired = false;
+function wireOverlay() {
+  const desk = typeof window !== 'undefined' ? window.nebulaDesktop : null;
+  if (!desk || overlayWired || typeof desk.overlayState !== 'function') return;
+  overlayWired = true;
+  const push = () => {
+    try { desk.overlayState(overlaySnapshot()); } catch (_) {}
+  };
+  push();
+  setInterval(push, 500);
+  if (typeof desk.onOverlayAction === 'function') {
+    desk.onOverlayAction((name) => {
+      import('./voice.js').then((mod) => {
+        if (name === 'mute') mod.toggleMute();
+        else if (name === 'deafen') mod.toggleDeafen();
+        else if (name === 'leave') mod.leaveVoice();
+      }).catch(() => {});
+    });
+  }
+  if (typeof desk.onOverlaySend === 'function') desk.onOverlaySend((text) => { sendOverlayMessage(text); });
 }
 
 export async function saveMe(body) {

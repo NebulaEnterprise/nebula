@@ -49,4 +49,20 @@ contextBridge.exposeInMainWorld('nebulaDesktop', {
     ipcRenderer.on('toast-go', listener);
     return () => ipcRenderer.removeListener('toast-go', listener);
   },
+  overlayState(payload) {
+    ipcRenderer.send('overlay-state', payload && typeof payload === 'object' ? payload : {});
+  },
+  onOverlayAction(fn) {
+    const listener = (_event, name) => fn(String(name || ''));
+    ipcRenderer.on('overlay-action', listener);
+    return () => ipcRenderer.removeListener('overlay-action', listener);
+  },
+  onOverlaySend(fn) {
+    const listener = (_event, text) => fn(String(text || ''));
+    ipcRenderer.on('overlay-send', listener);
+    return () => ipcRenderer.removeListener('overlay-send', listener);
+  },
+  previewOverlay() {
+    return ipcRenderer.invoke('overlay-preview');
+  },
 });
