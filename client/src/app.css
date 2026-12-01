@@ -3553,6 +3553,8 @@ html.paint-mention .mention {
   width: 8px; height: 8px; border-radius: 50%; background: #8d849c; display: inline-block;
 }
 .dm-status i.online, .pal-block h2 i.on { background: #3ecf8e; }
+.pal-block h2 i.idle { background: #f0b429; }
+.pal-block h2 i.dnd { background: #f06a6a; }
 .dm-status i.idle { background: #f0b429; }
 .dm-status i.dnd { background: #f06a6a; }
 .dm-body dl { margin: 12px 0; display: flex; flex-direction: column; gap: 8px; }

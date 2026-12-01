@@ -6,12 +6,13 @@
   } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Select from './Select.svelte';
-  import { ui, guildAction, reloadSettings, toast, loadMembers, keepServerKey, serverInvite, openServer, hasPerm, placeChannel, orderedSections } from '../state.svelte.js';
+  import { ui, nowClock, guildAction, reloadSettings, toast, loadMembers, keepServerKey, serverInvite, openServer, hasPerm, placeChannel, orderedSections } from '../state.svelte.js';
   import Events from './Events.svelte';
   import { newRoomKey } from '../vault.js';
   import { PERM, PERM_GROUPS, TAG_ICONS, hasBit, setBit, initial } from '../format.js';
   import { readSmallImage } from '../image.js';
   import { api, webhookUrl } from '../api.js';
+  import { countsAsOnline } from '../seen.js';
 
   const SWATCHES = ['#f23f43', '#f97316', '#23a559', '#1abc9c', '#3b82f6', '#8b5cf6', '#ec4899', '#eab308'];
   const TAG_COLORS = ['#5865f2', '#57f287', '#fee75c', '#eb459e', '#ed4245', '#f47b67', '#9b59b6', '#3498db', '#e67e22', '#1abc9c'];
@@ -659,7 +660,7 @@
                   {#if iconUrl || s.iconUrl}<img src={iconUrl || s.iconUrl} alt="" />{:else}<span>{initial(name || s.name)}</span>{/if}
                 </div>
                 <strong>{name || s.name || 'Server'}</strong>
-                <p><i></i> {people.filter((member) => member.online || member.status === 'online').length} online · {s.memberCount || people.length} Members</p>
+                <p><i></i> {people.filter((member) => countsAsOnline(member, nowClock.t)).length} online · {s.memberCount || people.length} Members</p>
                 {#if established()}<p>Est. {established()}</p>{/if}
               </div>
             </div>

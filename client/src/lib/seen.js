@@ -6,6 +6,10 @@ export function presenceDot(user, now = Date.now()) {
   return 'offline';
 }
 
+export function countsAsOnline(user, now = Date.now()) {
+  return presenceDot(user, now) === 'online';
+}
+
 function seenAt(user) {
   const raw = user && user.lastSeen;
   if (raw == null || raw === '') return 0;

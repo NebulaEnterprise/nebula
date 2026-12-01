@@ -2887,6 +2887,10 @@ function effectiveStatus(u) {
   return chosen === 'online' ? 'online' : chosen;
 }
 
+function countsAsOnline(user) {
+  return effectiveStatus(user) === 'online';
+}
+
 function seenBucket(at) {
   if (!at) return 'long';
   const age = Date.now() - at;
@@ -5816,8 +5820,7 @@ app.get('/api/invites/:code', auth, (req, res) => {
   const ids = Object.keys(found.members || {});
   let online = 0;
   for (const id of ids) {
-    const status = effectiveStatus(users[id]);
-    if (status === 'online' || status === 'idle' || status === 'dnd') online += 1;
+    if (countsAsOnline(users[id])) online += 1;
   }
   const member = !!(found.members && found.members[req.user.id]);
   res.json({
@@ -8551,7 +8554,7 @@ app.post('/api/staff/reports/:id', auth, (req, res) => {
 app.get('/api/online', (req, res) => {
   let online = 0;
   for (const user of Object.values(users)) {
-    if (user && effectiveStatus(user) === 'online') online += 1;
+    if (countsAsOnline(user)) online += 1;
   }
   res.set('Cache-Control', 'no-store');
   res.json({ online });

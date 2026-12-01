@@ -5,7 +5,7 @@
   import NameExtras from './NameExtras.svelte';
   import { shortBio, playingName } from '../format.js';
   import { ui, nowClock, openPopout, peekProfile, openMemberMenu } from '../state.svelte.js';
-  import { presenceDot } from '../seen.js';
+  import { presenceDot, countsAsOnline } from '../seen.js';
   import { t } from '../i18n.svelte.js';
   function shown(m) {
     if (m.id === ui.me?.id && ui.me) {
@@ -48,23 +48,29 @@
   }
   const grouped = $derived.by(() => {
     const online = [];
+    const idle = [];
+    const dnd = [];
     const offline = [];
     const buckets = new Map();
     for (const member of ui.members || []) {
-      if (presenceDot(member, nowClock.t) === 'offline') {
+      const dot = presenceDot(member, nowClock.t);
+      if (dot === 'offline') {
         offline.push(member);
         continue;
       }
       const role = hoistOf(member);
-      if (!role) {
-        online.push(member);
+      if (role) {
+        if (!buckets.has(role.id)) buckets.set(role.id, { role, members: [] });
+        buckets.get(role.id).members.push(member);
         continue;
       }
-      if (!buckets.has(role.id)) buckets.set(role.id, { role, members: [] });
-      buckets.get(role.id).members.push(member);
+      if (dot === 'idle') idle.push(member);
+      else if (dot === 'dnd') dnd.push(member);
+      else if (countsAsOnline(member, nowClock.t)) online.push(member);
+      else offline.push(member);
     }
     const roles = [...buckets.values()].sort((a, b) => (b.role.position || 0) - (a.role.position || 0));
-    return { roles, online, offline };
+    return { roles, online, idle, dnd, offline };
   });
 </script>
 
@@ -84,7 +90,7 @@
 
 <aside class="members">
   <button type="button" class="phone-people-back" onclick={() => (ui.phone = 'chat')}><ChevronLeft size={18} /> Back to chat</button>
-  {#if !grouped.roles.length && !grouped.online.length && !grouped.offline.length}
+  {#if !grouped.roles.length && !grouped.online.length && !grouped.idle.length && !grouped.dnd.length && !grouped.offline.length}
     <div class="cat">{t('Online')} — 0</div>
   {/if}
   {#each grouped.roles as group (group.role.id)}
@@ -96,6 +102,18 @@
   {#if grouped.online.length}
     <div class="cat">{t('Online')} — {grouped.online.length}</div>
     {#each grouped.online as m (m.id)}
+      {@render person(m)}
+    {/each}
+  {/if}
+  {#if grouped.idle.length}
+    <div class="cat">{t('Idle')} — {grouped.idle.length}</div>
+    {#each grouped.idle as m (m.id)}
+      {@render person(m)}
+    {/each}
+  {/if}
+  {#if grouped.dnd.length}
+    <div class="cat">{t('Do not disturb')} — {grouped.dnd.length}</div>
+    {#each grouped.dnd as m (m.id)}
       {@render person(m)}
     {/each}
   {/if}
