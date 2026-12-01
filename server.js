@@ -1121,9 +1121,15 @@ async function flushSaves() {
     const tmp = file + '.tmp';
     try {
       const body = fileBody(file, payload);
+      const journalAt = file === MESSAGES_FILE ? journalSeq : 0;
       await fs.promises.writeFile(tmp, body);
       await fs.promises.rename(tmp, file);
-      if (file === MESSAGES_FILE) shipMessages(body);
+      if (file === MESSAGES_FILE) {
+        shipMessages(body);
+        if (journalSeq === journalAt) {
+          try { fs.truncateSync(MESSAGE_JOURNAL, 0); } catch (_) {}
+        }
+      }
     } catch (_) {}
   }
   saveSoon = false;
@@ -1131,7 +1137,52 @@ async function flushSaves() {
 }
 
 let users = load(USERS_FILE, {});
+const MESSAGE_JOURNAL = path.join(DATA_DIR, 'messages.journal');
+let journalSeq = 0;
+let compactTimer = null;
 let messages = load(MESSAGES_FILE, {});
+(function replayMessageJournal() {
+  if (!fs.existsSync(MESSAGE_JOURNAL)) return;
+  let text = '';
+  try { text = fs.readFileSync(MESSAGE_JOURNAL, 'utf8'); } catch (_) { return; }
+  for (const line of text.split('\n')) {
+    if (!line) continue;
+    let row;
+    try { row = JSON.parse(line); } catch (_) { continue; }
+    if (!row || !row.roomId || !row.msg || !row.msg.id) continue;
+    const list = messages[row.roomId] || (messages[row.roomId] = []);
+    const idx = list.findIndex((msg) => msg && msg.id === row.msg.id);
+    if (idx >= 0) list[idx] = row.msg;
+    else list.push(row.msg);
+    if (list.length > 500) messages[row.roomId] = list.slice(-500);
+  }
+})();
+function rememberMessage(roomId, msg) {
+  if (!messages[roomId]) messages[roomId] = [];
+  messages[roomId].push(msg);
+  if (messages[roomId].length > 500) messages[roomId] = messages[roomId].slice(-500);
+  try {
+    fs.appendFileSync(MESSAGE_JOURNAL, JSON.stringify({ roomId, msg }) + '\n');
+    journalSeq += 1;
+  } catch (_) {}
+  if (compactTimer) return;
+  compactTimer = setTimeout(() => {
+    compactTimer = null;
+    save(MESSAGES_FILE, messages);
+  }, 1500);
+}
+function spreadMessage(roomId, msg, user, typingKey, typingToken, peers) {
+  setImmediate(() => {
+    try {
+      if (typingKey) silenceTyping(typingKey, user && user.id, typingToken);
+      publishCreate(roomId, msg);
+      if (peers && peers.length) noteBrief(user, peers);
+      touchAlerts();
+    } catch (err) {
+      console.log('Message fanout failed. ' + (err && err.message || err));
+    }
+  });
+}
 const pulseWaiters = new Set();
 let profileRev = 1;
 let alertRev = 1;
@@ -1173,9 +1224,9 @@ function roomGuild(roomId) {
   return found && found.guild;
 }
 function publishCreate(roomId, msg) {
-  wakePulse(roomId);
   const guild = roomGuild(roomId);
   if (hub) hub.room(roomId, 'MESSAGE_CREATE', (user) => ({ roomId, message: presentMessage(msg, user.id, guild) }));
+  wakePulse(roomId);
   noteBotMessage(msg);
 }
 function publishUpdate(roomId, msg) {
@@ -6263,13 +6314,9 @@ app.post('/api/channels/:id/messages', auth, (req, res) => {
     reply: readReply(req.body, found.channel.id),
     createdAt: new Date().toISOString(),
   };
-  messages[found.channel.id].push(msg);
-  if (messages[found.channel.id].length > 500) messages[found.channel.id] = messages[found.channel.id].slice(-500);
-  save(MESSAGES_FILE, messages);
-  silenceTyping('ch:' + found.guild.id + ':' + found.channel.id, req.user.id, req.body && req.body.typingToken);
-  publishCreate(found.channel.id, msg);
-  touchAlerts();
-  res.json({ ok: true, message: presentMessage(msg, req.user.id) });
+  rememberMessage(found.channel.id, msg);
+  res.json({ ok: true, message: presentMessage(msg, req.user.id, found.guild) });
+  spreadMessage(found.channel.id, msg, req.user, 'ch:' + found.guild.id + ':' + found.channel.id, req.body && req.body.typingToken, null);
 });
 
 const typingRooms = new Map();
@@ -7077,14 +7124,9 @@ app.post('/api/dms/:userId/messages', auth, (req, res) => {
     reply: readReply(req.body, channelId),
     createdAt: new Date().toISOString(),
   };
-  messages[channelId].push(msg);
-  if (messages[channelId].length > 500) messages[channelId] = messages[channelId].slice(-500);
-  save(MESSAGES_FILE, messages);
-  silenceTyping(channelId, req.user.id, req.body && req.body.typingToken);
-  publishCreate(channelId, msg);
-  noteBrief(req.user, [otherId]);
-  touchAlerts();
+  rememberMessage(channelId, msg);
   res.json({ ok: true, message: presentMessage(msg, req.user.id) });
+  spreadMessage(channelId, msg, req.user, channelId, req.body && req.body.typingToken, [otherId]);
 });
 
 function appendRoomMessage(roomId, req) {
@@ -7104,13 +7146,8 @@ function appendRoomMessage(roomId, req) {
     reply: readReply(req.body, roomId),
     createdAt: new Date().toISOString(),
   };
-  messages[roomId].push(msg);
-  if (messages[roomId].length > 500) messages[roomId] = messages[roomId].slice(-500);
-  save(MESSAGES_FILE, messages);
-  silenceTyping(roomId, req.user.id, req.body && req.body.typingToken);
-  publishCreate(roomId, msg);
-  noteBrief(req.user, peersOfRoom(roomId, req.user.id));
-  touchAlerts();
+  rememberMessage(roomId, msg);
+  spreadMessage(roomId, msg, req.user, roomId, req.body && req.body.typingToken, peersOfRoom(roomId, req.user.id));
   return { message: msg };
 }
 

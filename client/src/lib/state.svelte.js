@@ -2886,9 +2886,25 @@ function repairReplies(list) {
   });
 }
 
+function liveSig(msg) {
+  const reacts = (msg.reactions || []).map((row) => [row.emoji, row.count || (row.users || []).length, row.me ? 1 : 0].join(':')).join(',');
+  const poll = msg.poll ? [(msg.poll.counts || []).join('.'), msg.poll.total || 0, (msg.poll.mine || []).join('.')].join(':') : '';
+  return [msg.editedAt || '', msg.pinned ? 1 : 0, reacts, poll, (msg.files || []).length].join('|');
+}
+
 export async function revealList(list, whereHint) {
+  const known = new Map();
+  for (const msg of ui.messages || []) {
+    if (!msg || !msg.id || msg.pending || msg.locked || isSealedText(msg.content)) continue;
+    known.set(msg.id, msg);
+  }
   const opened = [];
   for (const msg of list || []) {
+    const have = msg && known.get(msg.id);
+    if (have && liveSig(have) === liveSig(msg)) {
+      opened.push(have);
+      continue;
+    }
     const next = await revealMessage(msg, whereHint);
     if (next) opened.push(next);
   }

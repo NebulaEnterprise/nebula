@@ -23,7 +23,7 @@ export function gatewayReady() {
 }
 
 export function gatewayStale() {
-  return !alive && !!downSince && Date.now() - downSince > 4000;
+  return !alive && !!downSince && Date.now() - downSince > 600;
 }
 
 function emit(packet) {
