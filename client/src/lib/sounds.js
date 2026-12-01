@@ -4,6 +4,9 @@ const PINGS = 'nebula-sound-pings';
 
 let ctx = null;
 let lastAt = 0;
+let warmed = false;
+let pendingTone = null;
+let waitingTone = false;
 
 const MESSAGE_EVENTS = new Set(['message', 'dm', 'mention', 'group', 'friend']);
 
@@ -203,6 +206,16 @@ function recipe(name, context, at, gain) {
   (tone[name] || tone.pulse)();
 }
 
+function warmOutput(context) {
+  try {
+    const buffer = context.createBuffer(1, 1, context.sampleRate);
+    const src = context.createBufferSource();
+    src.buffer = buffer;
+    src.connect(context.destination);
+    src.start();
+  } catch (_) {}
+}
+
 export function playEvent(id, opts = {}) {
   const preview = !!opts.preview;
   const volume = soundVolume();
@@ -221,10 +234,30 @@ export function playEvent(id, opts = {}) {
     if (pick === 'off') return;
     if (pick && pick !== 'default') name = pick;
   }
-  try {
-    const context = audio();
-    const start = () => recipe(name, context, context.currentTime + 0.01, volume);
-    if (context.state === 'running') start();
-    else context.resume().then(() => { if (context.state === 'running') start(); }).catch(() => {});
-  } catch (_) {}
+  let context;
+  try { context = audio(); } catch (_) { return; }
+  const start = () => {
+    if (context.state !== 'running') return false;
+    if (!warmed) {
+      warmed = true;
+      warmOutput(context);
+    }
+    try { recipe(name, context, context.currentTime + 0.03, volume); } catch (_) {}
+    return true;
+  };
+  if (start()) return;
+  pendingTone = start;
+  if (waitingTone) return;
+  waitingTone = true;
+  const wake = () => {
+    if (!pendingTone || context.state !== 'running') return;
+    const play = pendingTone;
+    pendingTone = null;
+    waitingTone = false;
+    context.removeEventListener('statechange', wake);
+    play();
+  };
+  context.addEventListener('statechange', wake);
+  context.resume().then(wake).catch(() => {});
+  setTimeout(wake, 180);
 }

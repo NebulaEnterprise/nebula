@@ -622,7 +622,7 @@ function showSlide(payload) {
       },
     });
   } catch (_) {
-    return;
+    return false;
   }
   let contentsId = 0;
   try { contentsId = win.webContents.id; } catch (_) {}
@@ -637,11 +637,16 @@ function showSlide(payload) {
     const go = noticeGo(payload);
     if (go) toastGo.set(contentsId, go);
   }
-  win.once('ready-to-show', () => {
-    if (win.isDestroyed()) return;
+  let shown = false;
+  const reveal = () => {
+    if (shown || win.isDestroyed()) return;
+    shown = true;
     layoutToasts();
     try { win.showInactive(); } catch (_) {}
-  });
+  };
+  win.once('ready-to-show', reveal);
+  try { win.webContents.once('did-finish-load', () => setTimeout(reveal, 30)); } catch (_) {}
+  setTimeout(reveal, 400);
   win.on('closed', () => {
     if (contentsId) {
       toastData.delete(contentsId);
@@ -652,6 +657,7 @@ function showSlide(payload) {
     layoutToasts();
   });
   win.loadFile(path.join(__dirname, 'toast.html')).catch(() => closeToast(win));
+  return true;
 }
 
 function toastFromEvent(event) {
@@ -679,8 +685,7 @@ ipcMain.on('toast-dismiss', (event) => {
 ipcMain.handle('slide-notice', (_event, payload) => {
   const preview = !!(payload && payload.preview);
   if (!preview && !settings.slideNotifications) return false;
-  showSlide(payload || {});
-  return true;
+  return showSlide(payload || {}) !== false;
 });
 
 ipcMain.handle('desktop-settings', () => ({ ...settings }));

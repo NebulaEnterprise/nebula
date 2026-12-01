@@ -1858,6 +1858,53 @@ function pingDm(roomId, author, messageId) {
   refreshDmCounts();
 }
 
+function arrivalText(message) {
+  const text = previewText(message && message.content);
+  if (text) return text.slice(0, 180);
+  if (message && message.files && message.files.length) return 'Sent a file';
+  return 'New message';
+}
+
+function pingIncoming(roomId, message) {
+  const channel = String(roomId || (message && message.channelId) || '');
+  if (!channel || !message || !ui.me) return;
+  if (viewingRoom(channel)) return;
+  const author = message.author;
+  if (author && String(author.id) === String(ui.me.id)) return;
+  if (channel.startsWith('dm:')) {
+    pingDm(channel, author, message.id);
+    return;
+  }
+  if (roomMuted(channel)) return;
+  const id = String(message.id || '');
+  if (!id) return;
+  const mentioned = mentionsMessage(message);
+  let kind = 'message';
+  let go = null;
+  if (channel.startsWith('group:')) {
+    kind = 'group';
+    go = { kind: 'group', groupId: channel.slice(6), messageId: id };
+  } else if (channel.startsWith('thread:')) {
+    if (mentioned) kind = 'mention';
+    go = { kind: 'thread', threadId: channel.slice(7), messageId: id };
+  } else {
+    const level = channelNotify(channel);
+    if (level === 'nothing') return;
+    if (level === 'mentions' && !mentioned) return;
+    if (mentioned) kind = 'mention';
+    const known = (ui.channels || []).find((row) => String(row.id) === channel);
+    go = {
+      kind: 'channel',
+      channelId: channel,
+      serverId: String((known && (known.serverId || known.guildId)) || message.serverId || message.guildId || ''),
+      messageId: id,
+    };
+  }
+  const who = (author && (author.displayName || author.username)) || 'Someone';
+  noteArrival(id, kind === 'mention' ? who + ' mentioned you' : who, arrivalText(message), kind, { go });
+  heardHeads[channel] = id;
+}
+
 async function applySocketMessage(type, data) {
   if (type === 'TYPING') {
     noteTypingEvent(data);
@@ -1877,7 +1924,7 @@ async function applySocketMessage(type, data) {
   }
   if (data && data.message) revealMessage(data.message).catch(() => {});
   if (!viewingRoom(data && data.roomId)) {
-    if (type === 'MESSAGE_CREATE') pingDm(data && (data.roomId || data.message?.channelId), data && data.message && data.message.author, data && data.message && data.message.id);
+    if (type === 'MESSAGE_CREATE') pingIncoming(data && (data.roomId || data.message?.channelId), data && data.message);
     return;
   }
   const roomKey = currentRoom().replace(/^ch:/, '') || ui.channelId;
@@ -3681,6 +3728,30 @@ function noteArrival(id, title, body, kind, opts) {
 
 const roomHeard = {};
 
+function messageIsLive(msg) {
+  const at = Date.parse(msg && msg.createdAt || '');
+  return Number.isFinite(at) && Date.now() - at < 20000;
+}
+
+function alertOpen(msg, roomKey) {
+  if (!msg || isMine(msg)) return;
+  if (roomMuted(roomKey) || (ui.mode === 'chat' && serverMuted())) return;
+  if (ui.mode === 'chat') {
+    const level = channelNotify(ui.channelId);
+    if (level === 'nothing') return;
+    if (level === 'mentions' && !mentionsMessage(msg)) return;
+  }
+  const who = (msg.author && (msg.author.displayName || msg.author.username)) || 'Someone';
+  const mentioned = mentionsMessage(msg);
+  const text = String(msg.content || '')
+    .replace(/\[\[gif:[^\]]+\]\]/g, 'GIF')
+    .replace(/\[\[sticker:[^\]]+\]\]/g, 'Sticker')
+    .trim() || ((msg.files && msg.files.length) ? 'Sent a file' : 'New message');
+  const kind = mentioned ? 'mention' : (ui.mode === 'dm' ? 'dm' : ui.mode === 'group' ? 'group' : 'message');
+  const place = noticePlace();
+  noteArrival(msg.id, mentioned ? who + ' mentioned you' : who, text, kind, { here: chatInFront(), go: place ? { ...place, messageId: String(msg.id || '') } : null });
+}
+
 function announceFresh(list, roomKey) {
   if (!roomKey) return;
   const rows = list || [];
@@ -3688,33 +3759,18 @@ function announceFresh(list, roomKey) {
   const prev = roomHeard[roomKey];
   if (!prev) {
     if (newest && newest.id) roomHeard[roomKey] = newest.id;
+    if (newest && messageIsLive(newest) && !chatInFront()) alertOpen(newest, roomKey);
     return;
   }
   if (!newest || newest.id === prev) return;
   const start = rows.findIndex((msg) => msg.id === prev);
   if (start < 0) {
     roomHeard[roomKey] = newest.id;
+    if (messageIsLive(newest) && !chatInFront()) alertOpen(newest, roomKey);
     return;
   }
   const fresh = rows.slice(start + 1);
-  for (const msg of fresh) {
-    if (!msg || isMine(msg)) continue;
-    if (roomMuted(roomKey) || (ui.mode === 'chat' && serverMuted())) continue;
-    if (ui.mode === 'chat') {
-      const level = channelNotify(ui.channelId);
-      if (level === 'nothing') continue;
-      if (level === 'mentions' && !mentionsMessage(msg)) continue;
-    }
-    const who = (msg.author && (msg.author.displayName || msg.author.username)) || 'Someone';
-    const mentioned = mentionsMessage(msg);
-    const text = String(msg.content || '')
-      .replace(/\[\[gif:[^\]]+\]\]/g, 'GIF')
-      .replace(/\[\[sticker:[^\]]+\]\]/g, 'Sticker')
-      .trim() || ((msg.files && msg.files.length) ? 'Sent a file' : 'New message');
-    const kind = mentioned ? 'mention' : (ui.mode === 'dm' ? 'dm' : ui.mode === 'group' ? 'group' : 'message');
-    const place = noticePlace();
-    noteArrival(msg.id, mentioned ? who + ' mentioned you' : who, text, kind, { here: chatInFront(), go: place ? { ...place, messageId: String(msg.id || '') } : null });
-  }
+  for (const msg of fresh) alertOpen(msg, roomKey);
   roomHeard[roomKey] = newest.id;
 }
 
@@ -4179,7 +4235,7 @@ export async function pollActivity() {
     if (data.heads) {
       for (const [id, messageId] of Object.entries(data.heads)) {
         if (!messageId || String(id).startsWith('dm:')) continue;
-        if (!activityReady || heardHeads[id] === undefined) {
+        if (!activityReady) {
           heardHeads[id] = messageId;
           continue;
         }
