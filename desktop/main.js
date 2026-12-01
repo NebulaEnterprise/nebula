@@ -1,4 +1,4 @@
-const { app, BaseWindow, BrowserWindow, WebContentsView, Menu, Tray, nativeImage, shell, session, desktopCapturer, ipcMain } = require('electron');
+const { app, BaseWindow, BrowserWindow, WebContentsView, Menu, Tray, nativeImage, shell, session, desktopCapturer, ipcMain, screen } = require('electron');
 const { spawn, execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -47,6 +47,7 @@ function readSettings() {
     closeToTray: true,
     hardwareAcceleration: true,
     showPlaying: false,
+    slideNotifications: true,
   };
   try {
     const file = settingsPath();
@@ -528,7 +529,104 @@ function armPlaying() {
   playTimer = setInterval(scanPlaying, 20000);
 }
 
-const SETTING_KEYS = new Set(['startWithWindows', 'startInTray', 'closeToTray', 'hardwareAcceleration', 'showPlaying']);
+const SETTING_KEYS = new Set(['startWithWindows', 'startInTray', 'closeToTray', 'hardwareAcceleration', 'showPlaying', 'slideNotifications']);
+const TOAST_W = 344;
+const TOAST_H = 96;
+const toastWins = [];
+const toastData = new Map();
+
+function toastArea() {
+  const bounds = mainWindow && !mainWindow.isDestroyed() ? mainWindow.getBounds() : null;
+  const display = bounds ? screen.getDisplayMatching(bounds) : screen.getPrimaryDisplay();
+  return display.workArea;
+}
+
+function layoutToasts() {
+  const area = toastArea();
+  let y = area.y + area.height - 12;
+  for (let i = toastWins.length - 1; i >= 0; i -= 1) {
+    const win = toastWins[i];
+    if (!win || win.isDestroyed()) {
+      toastWins.splice(i, 1);
+      continue;
+    }
+    y -= TOAST_H;
+    win.setBounds({ x: area.x + area.width - TOAST_W - 12, y, width: TOAST_W, height: TOAST_H });
+    y -= 8;
+  }
+}
+
+function closeToast(win) {
+  if (!win) return;
+  const idx = toastWins.indexOf(win);
+  if (idx >= 0) toastWins.splice(idx, 1);
+  try { toastData.delete(win.webContents.id); } catch (_) {}
+  if (!win.isDestroyed()) win.close();
+  layoutToasts();
+}
+
+function showSlide(payload) {
+  while (toastWins.length >= 4) closeToast(toastWins[0]);
+  const win = new BrowserWindow({
+    width: TOAST_W,
+    height: TOAST_H,
+    frame: false,
+    transparent: true,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    focusable: false,
+    show: false,
+    hasShadow: false,
+    backgroundColor: '#00000000',
+    webPreferences: {
+      preload: path.join(__dirname, 'toast-preload.js'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+    },
+  });
+  try { win.setAlwaysOnTop(true, 'floating'); } catch (_) {}
+  try { win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch (_) {}
+  toastWins.push(win);
+  toastData.set(win.webContents.id, {
+    title: String((payload && payload.title) || 'Nebula').slice(0, 80),
+    body: String((payload && payload.body) || 'New message').slice(0, 180),
+  });
+  win.once('ready-to-show', () => {
+    if (win.isDestroyed()) return;
+    layoutToasts();
+    win.showInactive();
+  });
+  win.on('closed', () => {
+    toastData.delete(win.webContents.id);
+    const idx = toastWins.indexOf(win);
+    if (idx >= 0) toastWins.splice(idx, 1);
+    layoutToasts();
+  });
+  win.loadFile(path.join(__dirname, 'toast.html'));
+}
+
+ipcMain.handle('toast-data', (event) => toastData.get(event.sender.id) || { title: 'Nebula', body: '' });
+ipcMain.on('toast-open', (event) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  showMain();
+  if (win) closeToast(win);
+});
+ipcMain.on('toast-dismiss', (event) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (win) closeToast(win);
+});
+ipcMain.handle('slide-notice', (_event, payload) => {
+  const preview = !!(payload && payload.preview);
+  if (!preview && !settings.slideNotifications) return false;
+  showSlide(payload || {});
+  return true;
+});
 
 ipcMain.handle('desktop-settings', () => ({ ...settings }));
 ipcMain.handle('desktop-setting', (_event, payload) => {

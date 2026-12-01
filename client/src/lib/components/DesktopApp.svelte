@@ -8,6 +8,7 @@
     closeToTray: true,
     hardwareAcceleration: true,
     showPlaying: false,
+    slideNotifications: true,
   });
   let ready = $state(false);
 
@@ -17,6 +18,7 @@
     { id: 'closeToTray', title: 'Keep running in the tray when I close the window', text: 'Calls and notifications keep working. Off: closing the window quits Nebula.' },
     { group: 'Performance', id: 'hardwareAcceleration', title: 'Hardware acceleration', text: 'Uses your graphics card to draw Nebula. Turn off if you see black boxes or stutter in a game. Takes effect after you quit and open Nebula again.' },
     { group: 'Playing', id: 'showPlaying', title: 'Show what I’m playing', text: 'Off unless you turn it on. When on, the app checks which programs are running every 20 seconds to spot games, and friends and servers see “Playing …”. Only the game’s name leaves this computer.' },
+    { group: 'Notifications', id: 'slideNotifications', title: 'Slide-in notifications', text: 'A card slides in from the corner with the person’s name and the message, like Telegram. Turn this off to use the Windows notification instead.' },
   ];
 
   onMount(async () => {
@@ -37,6 +39,11 @@
       settings = { ...settings, [id]: !next };
     }
   }
+
+  function previewSlide() {
+    if (!desk || typeof desk.slideNotice !== 'function') return;
+    desk.slideNotice({ title: 'Alex', body: 'The card slides in like this when someone messages you.', preview: true });
+  }
 </script>
 
 <div class="sound-page">
@@ -50,8 +57,20 @@
       <div class="copy">
         <strong>{row.title}</strong>
         <em>{row.text}</em>
+        {#if row.id === 'slideNotifications'}
+          {#if desk && typeof desk.slideNotice === 'function'}
+            <button type="button" class="slide-preview" onclick={previewSlide}>Preview</button>
+          {:else if desk}
+            <em>Update the Nebula desktop app to use this.</em>
+          {/if}
+        {/if}
       </div>
-      <button type="button" class="switch green" class:on={!!settings[row.id]} aria-pressed={!!settings[row.id]} disabled={!!desk && typeof desk.settings === 'function' && !ready} onclick={() => toggle(row.id)}><i></i></button>
+      <button type="button" class="switch green" class:on={!!settings[row.id]} aria-pressed={!!settings[row.id]} disabled={(!!desk && typeof desk.settings === 'function' && !ready) || (row.id === 'slideNotifications' && !!desk && typeof desk.slideNotice !== 'function')} onclick={() => toggle(row.id)}><i></i></button>
     </div>
   {/each}
 </div>
+
+<style>
+  .slide-preview { margin-top: 8px; border: 0; background: #7c4dff; color: #fff; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .slide-preview:hover { filter: brightness(1.08); }
+</style>

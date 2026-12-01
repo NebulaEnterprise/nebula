@@ -543,6 +543,7 @@ const pages = {
       p('The server menu has Notification settings and a mute for the whole server, from 15 minutes up to until you turn it back on.'),
       h2('Inbox'),
       p('The inbox icon collects mentions and friend requests. Sounds, in settings, chooses which events make a noise. Do not disturb is a status: @here skips you, and you are not counted as online.'),
+      p('The desktop app can slide a card in from the corner with the person’s name and the message. That switch is in Settings, under Desktop app. Turn it off to use the Windows notification instead.'),
     ],
   ),
   apps: doc(

@@ -38,4 +38,7 @@ contextBridge.exposeInMainWorld('nebulaDesktop', {
   currentPlaying() {
     return ipcRenderer.invoke('desktop-playing');
   },
+  slideNotice(payload) {
+    return ipcRenderer.invoke('slide-notice', payload || {});
+  },
 });

@@ -3586,9 +3586,7 @@ function flashTitle() {
   }, 4000);
 }
 
-function deskNotice(title, body) {
-  if (!document.hidden) return;
-  flashTitle();
+function osNotice(title, body) {
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
   try {
     const note = new Notification(title || 'Nebula', { body: String(body || 'New message').slice(0, 140), silent: false });
@@ -3597,6 +3595,20 @@ function deskNotice(title, body) {
       note.close();
     };
   } catch (_) {}
+}
+
+function deskNotice(title, body) {
+  if (!document.hidden) return;
+  flashTitle();
+  const desk = window.nebulaDesktop;
+  const text = String(body || 'New message').slice(0, 180);
+  if (desk && typeof desk.slideNotice === 'function') {
+    desk.slideNotice({ title: title || 'Nebula', body: text }).then((shown) => {
+      if (!shown) osNotice(title, text);
+    }).catch(() => osNotice(title, text));
+    return;
+  }
+  osNotice(title, text);
 }
 
 function noteArrival(id, title, body, kind) {
