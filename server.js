@@ -3110,6 +3110,7 @@ function publicUser(u, viewer) {
     aboutMe: u.aboutMe || '',
     pronouns: u.pronouns || '',
     birthday: cleanBirthday(u.birthday),
+    showZodiac: u.showZodiac !== false,
     location: cleanDetail(u.location, 40),
     languages: cleanLanguages(u.languages),
     website: cleanWebsite(u.website),
@@ -4912,6 +4913,7 @@ app.patch('/api/me', auth, (req, res) => {
     if (nextRelationship && !RELATIONSHIP_CHOICES.has(nextRelationship)) return res.status(400).json({ error: 'Pick a relationship' });
   }
   if (nextBirthday !== undefined) req.user.birthday = nextBirthday;
+  if (detailBody.showZodiac !== undefined) req.user.showZodiac = !!detailBody.showZodiac;
   if (detailBody.location !== undefined) req.user.location = cleanDetail(detailBody.location, 40);
   if (detailBody.languages !== undefined) req.user.languages = cleanLanguages(detailBody.languages);
   if (nextWebsite !== undefined) req.user.website = nextWebsite;

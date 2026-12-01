@@ -15,7 +15,7 @@
   import TagPill from './TagPill.svelte';
   import SongButton from './SongButton.svelte';
   import { parseSong, parseStamp, formatStamp } from '../song.svelte.js';
-  import { ownedBadges, shortBio, bannerFocus, parseBirthday, birthdayLabel, RELATIONSHIP_OPTIONS } from '../format.js';
+  import { ownedBadges, shortBio, bannerFocus, parseBirthday, birthdayLabel, birthdayParts, RELATIONSHIP_OPTIONS } from '../format.js';
   import ProfileFacts from './ProfileFacts.svelte';
   import { openLegalLink } from '../site.js';
   import { EMOJI } from '../emoji.js';
@@ -279,6 +279,7 @@
     displayName: ui.me?.displayName || '',
     pronouns: ui.me?.pronouns || '',
     birthday: ui.me?.birthday || '',
+    showZodiac: ui.me?.showZodiac !== false,
     location: ui.me?.location || '',
     languages: Array.isArray(ui.me?.languages) ? ui.me.languages.join(', ') : (ui.me?.languages || ''),
     website: ui.me?.website || '',
@@ -379,6 +380,7 @@
     if (Number(birthDay) > dayLimit(birthMonth, birthYear)) birthDay = '';
     syncBirthday();
   }
+  const birthPreview = $derived(birthdayParts(form.birthday));
   const statusName = { online: 'Online', idle: 'Idle', dnd: 'Do not disturb', offline: 'Invisible' };
   const statusColor = { online: '#3ecf8e', idle: '#f0b429', dnd: '#f06a6a', offline: '#8b8e98' };
   let bioEmojiOpen = $state(false);
@@ -1391,7 +1393,14 @@
                   <Select value={birthDay} placeholder="Day" options={dayOptions} onpick={setBirthDay} />
                   <Select value={birthYear} placeholder="Year" options={yearOptions} onpick={setBirthYear} />
                 </div>
-                <p class="hint">{birthdayLabel(form.birthday) || (birthYear && birthMonth && birthDay ? 'Pick a birthday that has already happened.' : 'Shown on your profile with the year, age, and zodiac sign.')}</p>
+                <p class="hint">{birthdayLabel(form.birthday) || (birthYear && birthMonth && birthDay ? 'Pick a birthday that has already happened.' : 'Shown on your profile with the year and age.')}</p>
+                <div class="look-line">
+                  <div class="copy">
+                    <strong>Zodiac sign</strong>
+                    <em>{form.showZodiac ? (birthPreview?.sign || 'Shown under your birthday.') : 'Hidden on your profile.'}</em>
+                  </div>
+                  <button type="button" class="switch" class:on={form.showZodiac} aria-pressed={form.showZodiac} onclick={() => (form.showZodiac = !form.showZodiac)}><i></i></button>
+                </div>
               </div>
               <div class="field"><label class="with-icon"><MapPin size={14} /> Location</label><input bind:value={form.location} maxlength="40" placeholder="Belgium BE" /></div>
               <div class="field"><label class="with-icon"><Languages size={14} /> Languages</label><input bind:value={form.languages} maxlength="80" placeholder="EN, NL, AR" /><p class="hint">Separate languages with commas.</p></div>
@@ -1588,7 +1597,7 @@
                   <div class="profile-row"><span><Smile size={14} /> Pronouns</span><strong>{form.pronouns}</strong></div>
                 {/if}
               </section>
-              <ProfileFacts birthday={form.birthday} location={form.location} languages={form.languages} website={form.website} occupation={form.occupation} relationship={form.relationship} />
+              <ProfileFacts birthday={form.birthday} showZodiac={form.showZodiac} location={form.location} languages={form.languages} website={form.website} occupation={form.occupation} relationship={form.relationship} />
               <section class="profile-panel">
                 <div class="profile-row"><span><Clock size={14} /> Last seen</span><strong>{profileSeen(ui.me, nowClock.t)}</strong></div>
                 <div class="profile-row"><span><Circle size={14} /> Online status</span><strong><i style="background:{statusColor[form.status] || statusColor.offline}"></i>{statusName[form.status] || 'Offline'}</strong></div>

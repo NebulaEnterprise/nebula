@@ -2136,6 +2136,7 @@ function adoptMe(members) {
     && (mine.bio || '') === (ui.me.bio || '')
     && (mine.aboutMe || '') === (ui.me.aboutMe || '')
     && (mine.birthday || '') === (ui.me.birthday || '')
+    && (mine.showZodiac !== false) === (ui.me.showZodiac !== false)
     && (mine.location || '') === (ui.me.location || '')
     && JSON.stringify(mine.languages || []) === JSON.stringify(ui.me.languages || [])
     && (mine.website || '') === (ui.me.website || '')
@@ -2164,6 +2165,7 @@ function adoptMe(members) {
     bio: mine.bio ?? ui.me.bio,
     aboutMe: mine.aboutMe ?? ui.me.aboutMe,
     birthday: mine.birthday ?? ui.me.birthday,
+    showZodiac: mine.showZodiac !== false,
     location: mine.location ?? ui.me.location,
     languages: mine.languages ?? ui.me.languages,
     website: mine.website ?? ui.me.website,
@@ -4330,7 +4332,7 @@ function wirePlaying() {
 export async function saveMe(body) {
   const previous = ui.me;
   const pending = { ...ui.me };
-  for (const key of ['displayName', 'username', 'aliases', 'pronouns', 'bio', 'aboutMe', 'birthday', 'location', 'languages', 'website', 'occupation', 'relationship', 'customStatus', 'status', 'nameEffect', 'nameFont', 'profileStyle', 'avatarColor', 'accentColor', 'showcaseServerId', 'showcaseBadge', 'songUrl', 'songStart', 'songAutoplay', 'timezone']) {
+  for (const key of ['displayName', 'username', 'aliases', 'pronouns', 'bio', 'aboutMe', 'birthday', 'showZodiac', 'location', 'languages', 'website', 'occupation', 'relationship', 'customStatus', 'status', 'nameEffect', 'nameFont', 'profileStyle', 'avatarColor', 'accentColor', 'showcaseServerId', 'showcaseBadge', 'songUrl', 'songStart', 'songAutoplay', 'timezone']) {
     if (body[key] !== undefined) pending[key] = body[key];
   }
   if (Array.isArray(body.shownBadges)) pending.shownBadges = body.shownBadges;

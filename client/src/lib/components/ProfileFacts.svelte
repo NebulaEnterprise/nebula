@@ -4,6 +4,7 @@
 
   let {
     birthday = '',
+    showZodiac = true,
     location = '',
     languages = '',
     website = '',
@@ -15,7 +16,7 @@
   const rows = $derived.by(() => {
     const site = websiteHref(website);
     return [
-      { icon: Cake, label: 'Birthday', value: birth?.line || '', sign: birth?.sign || '' },
+      { icon: Cake, label: 'Birthday', value: birth?.line || '', sign: showZodiac ? (birth?.sign || '') : '' },
       { icon: MapPin, label: 'Location', value: String(location || '').trim() },
       { icon: Languages, label: 'Languages', value: languageLabel(languages) },
       { icon: Link, label: 'Website', value: websiteLabel(website), href: site },
