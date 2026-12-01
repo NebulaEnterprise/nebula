@@ -28,18 +28,15 @@
   <section class="profile-panel profile-facts">
     {#each rows as row (row.label)}
       {@const Icon = row.icon}
-      <div class="fact">
-        <h4>{row.label}</h4>
-        <div class="profile-row">
-          <span><Icon size={14} /> {row.label}</span>
-          <strong>
-            {#if row.href}
-              <a href={row.href} target="_blank" rel="noopener noreferrer">{row.value}</a>
-            {:else}
-              {row.value}
-            {/if}
-          </strong>
-        </div>
+      <div class="profile-row">
+        <span><Icon size={14} /> {row.label}</span>
+        <strong>
+          {#if row.href}
+            <a href={row.href} target="_blank" rel="noopener noreferrer">{row.value}</a>
+          {:else}
+            {row.value}
+          {/if}
+        </strong>
       </div>
     {/each}
   </section>
