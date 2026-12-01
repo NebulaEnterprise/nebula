@@ -91,6 +91,12 @@
 
   function onVoice(ch) {
     ui.voiceStage = { id: ch.id, name: ch.name };
+    if (ch.stage) {
+      ui.streamUi = { ...(ui.streamUi || {}), view: 'wide', hideChat: ui.streamUi?.hideChat !== false };
+      const room = (ui.channels || []).find((row) => row.type === 'text' && row.topic === 'voice-chat:' + ch.id);
+      if (room) openVoiceRoom(ch).catch((err) => toast(err.message));
+      return;
+    }
     joinVoice(ch);
   }
 
@@ -313,10 +319,13 @@
             </div>
           {/if}
             {#each voices as ch}
+              {@const roomPeople = ui.voiceRooms[ch.id] || []}
+              {@const stageLive = !!(ch.stage && ui.stages?.[ch.id]?.live)}
               <div class="channel" class:on={ui.voiceStage ? ui.voiceStage.id === ch.id : ui.voice?.channelId === ch.id} class:drop-target={dropId === ch.id} class:dragging={dragId === ch.id} draggable={canServer} ondragstart={(e) => dragStart(e, ch)} ondragover={(e) => dragOver(e, ch)} ondrop={(e) => dragDrop(e, ch)} ondragend={dragEnd} oncontextmenu={(e) => openChannelMenu(e, { channel: ch })}>
                 <button class="channel-hit" onclick={() => onVoice(ch)}>
-                  <Volume2 size={16} />
+                  {#if ch.stage}<Megaphone size={16} />{:else}<Volume2 size={16} />{/if}
                   <span class="ch-name">{ch.name}</span>
+                  {#if stageLive}<em class="live-pill">LIVE</em>{/if}
                 </button>
                 <span class="row-actions">
                   <button class="row-act" title="Open chat" onclick={(e) => { e.stopPropagation(); openVoiceChat(ch); }}><MessageSquare size={15} /></button>
@@ -326,7 +335,19 @@
                   {/if}
                 </span>
               </div>
-              {#each ui.voiceRooms[ch.id] || [] as person (person.id)}
+              {#if ch.stage}
+                {#each roomPeople.filter((person) => person.role === 'speaker') as person (person.id)}
+                  <div class="voice-person" class:speaking={person.speaking}>
+                    <Avatar user={person} size={22} dot={false} />
+                    <span>{person.displayName || person.username}</span>
+                    {#if person.muted}<MicOff size={12} />{/if}
+                  </div>
+                {/each}
+                {#if roomPeople.some((person) => person.role !== 'speaker')}
+                  <div class="voice-person stage-listen">{roomPeople.filter((person) => person.role !== 'speaker').length} listening</div>
+                {/if}
+              {:else}
+              {#each roomPeople as person (person.id)}
                 <div class="voice-person" class:speaking={person.speaking}>
                   <Avatar user={person} size={22} dot={false} />
                   <span>{person.displayName || person.username}</span>
@@ -334,6 +355,7 @@
                   {#if person.muted || person.deafened}<MicOff size={12} />{/if}
                 </div>
               {/each}
+              {/if}
             {/each}
         </div>
       {/each}

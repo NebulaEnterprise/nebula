@@ -1,5 +1,5 @@
 <script>
-  import { Hash, Lock, MessageSquare, Volume2, VolumeX, X } from '@lucide/svelte';
+  import { Hash, Lock, Megaphone, MessageSquare, Volume2, VolumeX, X } from '@lucide/svelte';
   import ChannelEditor from './ChannelEditor.svelte';
   import { ui, guildAction, openServer, reloadSettings, toast, notifyMode, serverMuted, loadMembers, openDm, openGroup, relation, friendAct, keepServerKey, serverInvite, openThread, channelNotify, setChannelNotify } from '../state.svelte.js';
   import { api, uploadFile } from '../api.js';
@@ -26,7 +26,6 @@
   let channelPrivate = $state(false);
   let channelReadOnly = $state(false);
   let channelSlow = $state(0);
-  let channelStage = $state(false);
   const SLOW = [
     [0, 'Off'],
     [5, '5 seconds'],
@@ -93,7 +92,6 @@
         channelPrivate = false;
         channelReadOnly = false;
         channelSlow = 0;
-        channelStage = false;
       }
     }
     if (kind === 'user-report') {
@@ -130,7 +128,6 @@
     channelKind = next;
     channelReadOnly = false;
     channelSlow = 0;
-    channelStage = false;
     if (next !== 'discussion') name = name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9_-]/g, '').slice(0, 32);
   }
 
@@ -323,12 +320,13 @@
         <div class="create-types">
           <button type="button" class:on={channelKind === 'text'} onclick={() => pickChannelKind('text')}><Hash size={16} /> Text</button>
           <button type="button" class:on={channelKind === 'voice'} onclick={() => pickChannelKind('voice')}><Volume2 size={16} /> Voice</button>
+          <button type="button" class:on={channelKind === 'stage'} onclick={() => pickChannelKind('stage')}><Megaphone size={16} /> Stage</button>
           <button type="button" class:on={channelKind === 'discussion'} onclick={() => pickChannelKind('discussion')}><MessageSquare size={16} /> Discussion</button>
         </div>
         <p class="create-label">Channel name</p>
         <label class="create-name">
-          <span aria-hidden="true">{#if channelKind === 'voice'}<Volume2 size={18} />{:else}<Hash size={18} />{/if}</span>
-          <input value={name} maxlength={channelKind === 'discussion' ? 100 : 32} placeholder={channelKind === 'voice' ? 'Gaming Lounge' : channelKind === 'discussion' ? 'A short title' : 'new-channel'} oninput={onChannelName} />
+          <span aria-hidden="true">{#if channelKind === 'stage'}<Megaphone size={18} />{:else if channelKind === 'voice'}<Volume2 size={18} />{:else}<Hash size={18} />{/if}</span>
+          <input value={name} maxlength={channelKind === 'discussion' ? 100 : 32} placeholder={channelKind === 'stage' ? 'Town Hall' : channelKind === 'voice' ? 'Gaming Lounge' : channelKind === 'discussion' ? 'A short title' : 'new-channel'} oninput={onChannelName} />
         </label>
         {#if channelKind === 'discussion'}
           <p class="create-label">First message</p>
@@ -363,15 +361,8 @@
               {#each SLOW as [value, label]}<option value={String(value)}>{label}</option>{/each}
             </select>
           </div>
-        {:else if channelKind === 'voice'}
-          <div class="create-rule"></div>
-          <div class="create-row">
-            <div>
-              <strong>Stage</strong>
-              <p>For Q&amp;As and events. People join as listeners and can’t unmute. People with Mute Members can always talk.</p>
-            </div>
-            <button type="button" class="switch" class:on={channelStage} role="switch" aria-checked={channelStage} onclick={() => (channelStage = !channelStage)}><i></i></button>
-          </div>
+        {:else if channelKind === 'stage'}
+          <p class="hint">People join as listeners with their microphone off. A moderator starts the stage, then brings people up to speak.</p>
         {/if}
         <div class="create-foot">
           <button type="button" class="create-cancel" onclick={close}>Cancel</button>
@@ -396,11 +387,11 @@
               method: 'POST',
               body: {
                 name,
-                type: channelKind === 'voice' ? 'voice' : 'text',
+                type: channelKind === 'voice' || channelKind === 'stage' ? 'voice' : 'text',
                 private: channelPrivate,
                 readOnly: channelKind === 'text' && channelReadOnly,
                 slowmode: channelKind === 'text' ? channelSlow : 0,
-                stage: channelKind === 'voice' && channelStage,
+                stage: channelKind === 'stage',
               },
             });
             if (ui.dialog.categoryId && data.channel?.id && hasPerm(PERM.MANAGE_CHANNELS)) {

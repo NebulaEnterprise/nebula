@@ -41,8 +41,28 @@ module.exports = function mountVoice(app, ctx) {
       avatarColor: user.avatarColor || '#7c5cff',
       muted: !!member.muted,
       deafened: !!member.deafened,
-      speaking: !!member.speaking && !member.muted && !member.deafened,
+      speaking: !!member.speaking && !member.muted && !member.deafened && member.role !== 'audience',
+      role: member.role || '',
+      hand: !!member.hand,
+      invited: !!member.invited,
     };
+  }
+
+  function stageMod(found, user) {
+    return can(found.guild, user, PERM.MUTE_MEMBERS)
+      || can(found.guild, user, PERM.MANAGE_CHANNELS)
+      || can(found.guild, user, PERM.ADMIN);
+  }
+
+  function stageView(room) {
+    return { live: !!(room && room.live), topic: (room && room.topic) || '' };
+  }
+
+  function quietStage(room) {
+    if (!room) return;
+    if (room.members.size) return;
+    room.live = false;
+    room.topic = '';
   }
 
   function locate(req, res) {
@@ -77,15 +97,17 @@ module.exports = function mountVoice(app, ctx) {
       return res.status(403).json({ error: 'You are not in this server' });
     }
     const out = {};
+    const stages = {};
     for (const channel of guild.channels || []) {
       if (channel.type !== 'voice') continue;
       const room = rooms.get(key(serverId, channel.id));
       if (!room) continue;
       prune(room);
-      if (!room.members.size) continue;
-      out[channel.id] = [...room.members.values()].map(present);
+      quietStage(room);
+      if (room.members.size) out[channel.id] = [...room.members.values()].map(present);
+      if (channel.stage) stages[channel.id] = stageView(room);
     }
-    res.json({ ok: true, rooms: out });
+    res.json({ ok: true, rooms: out, stages });
   });
 
   app.post('/api/voice/:channelId/join', auth, (req, res) => {
@@ -95,21 +117,38 @@ module.exports = function mountVoice(app, ctx) {
     dropUser(req.user.id, id);
     const room = roomFor(found.guild.id, found.channel.id);
     const prev = room.members.get(req.user.id);
+    const stage = !!found.channel.stage;
+    const asSpeaker = stage && String(req.body?.as || '') === 'speaker' && stageMod(found, req.user);
+    if (stage && !room.live && !asSpeaker) {
+      return res.status(400).json({ error: 'This stage has not started' });
+    }
+    if (stage && asSpeaker) {
+      room.live = true;
+      const topic = String(req.body?.topic || '').trim().slice(0, 120);
+      if (topic) room.topic = topic;
+    }
+    const speaker = !stage || asSpeaker || (prev && prev.role === 'speaker');
     room.members.set(req.user.id, {
       userId: req.user.id,
-      muted: prev ? prev.muted : false,
+      muted: stage ? !speaker : (prev ? prev.muted : false),
       deafened: prev ? prev.deafened : false,
       speaking: false,
+      role: stage ? (speaker ? 'speaker' : 'audience') : '',
+      hand: prev && !speaker ? !!prev.hand : false,
+      invited: false,
       seen: Date.now(),
     });
-    res.json({ ok: true, members: [...room.members.values()].map(present) });
+    res.json({ ok: true, members: [...room.members.values()].map(present), stage: stageView(room) });
   });
 
   app.post('/api/voice/:channelId/leave', auth, (req, res) => {
     const serverId = String((req.body && req.body.serverId) || '');
     const room = rooms.get(key(serverId, req.params.channelId));
-    if (room) room.members.delete(req.user.id);
-    res.json({ ok: true });
+    if (room) {
+      room.members.delete(req.user.id);
+      quietStage(room);
+    }
+    res.json({ ok: true, stage: stageView(room) });
   });
 
   app.post('/api/voice/:channelId/state', auth, (req, res) => {
@@ -117,9 +156,9 @@ module.exports = function mountVoice(app, ctx) {
     const room = rooms.get(key(serverId, req.params.channelId));
     const member = room && room.members.get(req.user.id);
     if (!member) return res.status(404).json({ error: 'You are not in this call' });
-    if (req.body.muted != null) member.muted = !!req.body.muted;
+    if (req.body.muted != null) member.muted = member.role === 'audience' ? true : !!req.body.muted;
     if (req.body.deafened != null) member.deafened = !!req.body.deafened;
-    if (req.body.speaking != null) member.speaking = !!req.body.speaking;
+    if (req.body.speaking != null) member.speaking = member.role === 'audience' ? false : !!req.body.speaking;
     member.seen = Date.now();
     res.json({ ok: true });
   });
@@ -167,7 +206,73 @@ module.exports = function mountVoice(app, ctx) {
       ok: true,
       joined: !!member,
       members: [...room.members.values()].map(present),
+      stage: found.channel.stage ? stageView(room) : null,
       signals: mine.map((signal) => ({ from: signal.from, kind: signal.kind, payload: signal.payload })),
+    });
+  });
+
+  app.post('/api/voice/:channelId/stage', auth, (req, res) => {
+    const found = locate(req, res);
+    if (!found) return;
+    if (!found.channel.stage) return res.status(400).json({ error: 'This is not a stage' });
+    const room = roomFor(found.guild.id, found.channel.id);
+    const action = String(req.body?.action || '');
+    const mod = stageMod(found, req.user);
+    const me = room.members.get(req.user.id);
+    const targetId = String(req.body?.userId || '');
+    const target = targetId ? room.members.get(targetId) : null;
+
+    if (action === 'start') {
+      if (!mod) return res.status(403).json({ error: 'Only a moderator can start the stage' });
+      room.live = true;
+      room.topic = String(req.body?.topic || '').trim().slice(0, 120);
+    } else if (action === 'end') {
+      if (!mod) return res.status(403).json({ error: 'Only a moderator can end the stage' });
+      room.members.clear();
+      room.signals = [];
+      room.live = false;
+      room.topic = '';
+    } else if (action === 'hand') {
+      if (!me || me.role === 'speaker') return res.status(400).json({ error: 'Speakers do not raise a hand' });
+      me.hand = !!req.body?.up;
+      me.seen = Date.now();
+    } else if (action === 'answer') {
+      if (!me || !me.invited) return res.status(400).json({ error: 'You were not invited to speak' });
+      me.invited = false;
+      if (req.body?.accept) {
+        me.role = 'speaker';
+        me.hand = false;
+        me.muted = true;
+      }
+      me.seen = Date.now();
+    } else if (action === 'invite' || action === 'speak' || action === 'audience' || action === 'disconnect') {
+      if (!mod) return res.status(403).json({ error: 'Only a moderator can do that' });
+      const person = action === 'speak' && !targetId ? me : target;
+      if (!person) return res.status(404).json({ error: 'That person is not in the stage' });
+      if (action === 'invite') person.invited = person.role !== 'speaker';
+      if (action === 'speak') {
+        person.role = 'speaker';
+        person.hand = false;
+        person.invited = false;
+        person.muted = true;
+      }
+      if (action === 'audience') {
+        person.role = 'audience';
+        person.muted = true;
+        person.speaking = false;
+        person.hand = false;
+        person.invited = false;
+      }
+      if (action === 'disconnect') room.members.delete(person.userId);
+      if (person.seen) person.seen = Date.now();
+      quietStage(room);
+    } else {
+      return res.status(400).json({ error: 'Unknown stage action' });
+    }
+    res.json({
+      ok: true,
+      stage: stageView(room),
+      members: [...room.members.values()].map(present),
     });
   });
 };

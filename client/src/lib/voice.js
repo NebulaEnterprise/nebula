@@ -540,6 +540,19 @@ async function sync() {
   }
   const members = fresh ? paintList(voice.channelId, data.members || []) : (ui.voiceRooms[voice.channelId] || []);
   if (fresh) publishRoom(voice.channelId, members);
+  if (fresh && data.stage) ui.stages = { ...ui.stages, [voice.channelId]: data.stage };
+  if (fresh && ui.voice) {
+    const mine = (data.members || []).find((member) => String(member.id) === String(ui.me?.id));
+    if (mine) {
+      ui.voice.role = mine.role || '';
+      ui.voice.hand = !!mine.hand;
+      ui.voice.invited = !!mine.invited;
+      if (ui.voice.stage && mine.role !== 'speaker') {
+        ui.voice.muted = true;
+        if (stream) stream.getAudioTracks().forEach((track) => { track.enabled = false; });
+      }
+    }
+  }
   const others = members.filter((member) => String(member.id) !== String(ui.me?.id));
   if (others.length && ui.voice) ui.voice.answered = true;
   const live = new Set(others.map((member) => String(member.id)));
@@ -746,14 +759,28 @@ export async function declineCall() {
 }
 
 function canSpeakOnStage() {
+  return ui.voice?.role === 'speaker';
+}
+
+export function canRunStage() {
   return hasPerm(PERM.MUTE_MEMBERS) || hasPerm(PERM.MANAGE_CHANNELS) || hasPerm(PERM.ADMIN);
+}
+
+export async function stageAct(channelId, body) {
+  const data = await api('/api/voice/' + encodeURIComponent(channelId) + '/stage', {
+    method: 'POST',
+    body: { serverId: ui.serverId, ...body },
+  });
+  if (data.stage) ui.stages = { ...ui.stages, [channelId]: data.stage };
+  if (Array.isArray(data.members)) publishRoom(channelId, paintList(channelId, data.members));
+  return data;
 }
 
 export async function joinVoice(channel, opts = {}) {
   if (!channel || channel.type !== 'voice') return;
   const stage = !!channel.stage;
-  if (stage && !opts.deafened && !canSpeakOnStage()) opts = { ...opts, muted: true };
-  if (!opts.muted && (localStorage.getItem('nebula-join-muted') === '1' || localStorage.getItem('nebula-input') === 'ptt')) opts = { ...opts, muted: true };
+  if (stage && !opts.speaker) opts = { ...opts, muted: true };
+  if (!stage && !opts.muted && (localStorage.getItem('nebula-join-muted') === '1' || localStorage.getItem('nebula-input') === 'ptt')) opts = { ...opts, muted: true };
   const same = ui.voice && ui.voice.channelId === channel.id && ui.voice.serverId === ui.serverId;
   if (same && stream) {
     ui.streamUi = { view: 'wide', watching: !!ui.streamUi?.watching, hideChat: ui.streamUi?.hideChat !== false };
@@ -769,13 +796,20 @@ export async function joinVoice(channel, opts = {}) {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints(), video: false });
   } catch (_) {
-    toast('Allow the microphone to join the call');
-    return;
+    if (!(stage && !opts.speaker)) {
+      toast('Allow the microphone to join the call');
+      return;
+    }
+    stream = null;
   }
   try {
     await api('/api/voice/' + encodeURIComponent(channel.id) + '/join', {
       method: 'POST',
-      body: { serverId: ui.serverId },
+      body: {
+        serverId: ui.serverId,
+        as: stage ? (opts.speaker ? 'speaker' : 'audience') : '',
+        topic: opts.topic || '',
+      },
     });
   } catch (err) {
     stopLocal();
@@ -788,18 +822,23 @@ export async function joinVoice(channel, opts = {}) {
     channelId: channel.id,
     name: channel.name,
     stage,
-    muted: !!(opts.muted || opts.deafened),
+    role: stage ? (opts.speaker ? 'speaker' : 'audience') : '',
+    hand: false,
+    invited: false,
+    muted: !!(opts.muted || opts.deafened || (stage && !opts.speaker)),
     deafened: !!opts.deafened,
     speakingSent: false,
     sharing: false,
     screenTick: 0,
     joinedAt: Date.now(),
   };
-  if (ui.voice.muted) stream.getAudioTracks().forEach((track) => { track.enabled = false; });
+  if (ui.voice.muted && stream) stream.getAudioTracks().forEach((track) => { track.enabled = false; });
   if (ui.voice.deafened) applyDeaf();
   ui.streamUi = { view: 'wide', watching: false, hideChat: true };
-  watchMic();
-  startClip();
+  if (stream) {
+    watchMic();
+    startClip();
+  }
   if (ui.voice.muted || ui.voice.deafened) {
     api('/api/voice/' + encodeURIComponent(channel.id) + '/state', {
       method: 'POST',
@@ -808,12 +847,12 @@ export async function joinVoice(channel, opts = {}) {
   }
   try { await sync(); } catch (_) {}
   poll = setInterval(() => { sync().catch(() => {}); }, 500);
-  playEvent('voice-join');
+  if (!stage) playEvent('voice-join');
 }
 
 export async function leaveVoice(silent = false) {
   if (leaving) return;
-  if (!silent && ui.voice) playEvent('voice-leave');
+  if (!silent && ui.voice && !ui.voice.stage) playEvent('voice-leave');
   leaving = true;
   roomTicket += 1;
   syncTicket += 1;
@@ -963,8 +1002,8 @@ export async function setWatching(on) {
 
 export async function toggleMute() {
   if (!ui.voice || !stream) return;
-  if (ui.voice.stage && ui.voice.muted && !canSpeakOnStage()) {
-    toast('A moderator has to bring you up before you can talk');
+  if (ui.voice.stage && ui.voice.role !== 'speaker' && ui.voice.muted) {
+    toast('Raise your hand and wait for a moderator to bring you up');
     return;
   }
   ui.voice.muted = !ui.voice.muted;
@@ -983,7 +1022,7 @@ export async function toggleDeafen() {
   if (!ui.voice || !stream) return;
   ui.voice.deafened = !ui.voice.deafened;
   playEvent(ui.voice.deafened ? 'deafen' : 'undeafen');
-  ui.voice.muted = ui.voice.deafened || (ui.voice.stage && !canSpeakOnStage());
+  ui.voice.muted = ui.voice.deafened || (ui.voice.stage && ui.voice.role !== 'speaker');
   stream.getAudioTracks().forEach((track) => { track.enabled = !ui.voice.muted; });
   applyDeaf();
   if (ui.voice.deafened) speaking = false;
@@ -1043,6 +1082,7 @@ export async function refreshVoiceRooms() {
     next[channel.id] = paintList(channel.id, (data.rooms && data.rooms[channel.id]) || []);
   }
   ui.voiceRooms = next;
+  if (data.stages && typeof data.stages === 'object') ui.stages = data.stages;
   if (ui.voice && ui.voice.serverId !== 'call') ui.voice.name = channelName();
   return data;
 }

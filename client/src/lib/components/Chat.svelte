@@ -1,6 +1,6 @@
 <script>
   import { onMount } from 'svelte';
-  import { AtSign, Hash, Plus, Smile, Sticker, FileUp, BarChart3, Trash2, MoreHorizontal, Reply, Pencil, Forward, SmilePlus, Eye, EyeOff, Search, Phone, PhoneOff, Bell, Pin, Image as ImageIcon, MessagesSquare, UserRound, ChevronLeft, Mic, MicOff, Headphones, HeadphoneOff, Monitor, Link, Flag, Mail, X, Maximize2, PictureInPicture2, Settings, Video, AudioLines, Scissors, Volume2, Square } from '@lucide/svelte';
+  import { AtSign, Hash, Plus, Smile, Sticker, FileUp, BarChart3, Trash2, MoreHorizontal, Reply, Pencil, Forward, SmilePlus, Eye, EyeOff, Search, Phone, PhoneOff, Bell, Pin, Image as ImageIcon, MessagesSquare, UserRound, ChevronLeft, Mic, MicOff, Headphones, HeadphoneOff, Monitor, Link, Flag, Mail, X, Maximize2, PictureInPicture2, Settings, Video, AudioLines, Scissors, Volume2, Square, Megaphone, Hand } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
   import NameExtras from './NameExtras.svelte';
@@ -9,7 +9,7 @@
   import Attachment from './Attachment.svelte';
   import { ui, nowClock, sendMessage, sendFiles, sendPoll, openPopout, peekProfile, noteTyping, noteKeyDown, noteKeyUp, noteTypingBlur, typingLine, mentionsMessage, loadMembers, reactTo, removeMessage, forwardMessage, dismissLocal, toast, pinMessage, muteRoom, roomMuted, channelNotify, setChannelNotify, leaveThread, developerMode, copyText, messageLink, markUnread, relation, friendAct, pollActivity, hasPerm } from '../state.svelte.js';
   import { seenPhrase } from '../seen.js';
-  import { startCall, joinOpenCall, joinVoice, leaveVoice, toggleMute, toggleDeafen, toggleShare, changeShare, setWatching, localScreen, remoteScreen, partnerInCall, callDevices, setCallMic, setCallSpeaker, setCallProcessing, takeClip } from '../voice.js';
+  import { startCall, joinOpenCall, joinVoice, leaveVoice, toggleMute, toggleDeafen, toggleShare, changeShare, setWatching, localScreen, remoteScreen, partnerInCall, callDevices, setCallMic, setCallSpeaker, setCallProcessing, takeClip, stageAct, canRunStage } from '../voice.js';
   import Dock from './Dock.svelte';
   import { formatContent, emojiScale, inviteSlugs, PERM } from '../format.js';
   import { t } from '../i18n.svelte.js';
@@ -1239,6 +1239,7 @@
   let streamPop = null;
   let gearOpen = $state(false);
   let stagePop = $state('');
+  let stageTopic = $state('');
   let callGear = $state(null);
   let clipUrl = $state('');
   const serverVoice = $derived(!!(ui.voice && ui.voice.serverId !== 'call'));
@@ -1272,6 +1273,44 @@
     if (!stage) return;
     const ch = (ui.channels || []).find((row) => row.id === stage.id) || { id: stage.id, name: stage.name, type: 'voice' };
     joinVoice(ch);
+  }
+
+  const stageChannel = $derived((ui.channels || []).find((row) => row.id === ui.voiceStage?.id && row.stage) || null);
+  const viewingStage = $derived(!!stageChannel && (previewing || !!(inStagedCall && ui.voice?.stage)));
+  const stagePeople = $derived(stageChannel ? (ui.voiceRooms[stageChannel.id] || []) : []);
+  const stageSpeakers = $derived(stagePeople.filter((person) => person.role === 'speaker'));
+  const stageAudience = $derived(stagePeople.filter((person) => person.role !== 'speaker').sort((a, b) => Number(!!b.hand) - Number(!!a.hand)));
+  const stageMeta = $derived(stageChannel ? (ui.stages?.[stageChannel.id] || { live: false, topic: '' }) : { live: false, topic: '' });
+  const stageLive = $derived(!!(stageMeta.live || stagePeople.length));
+  const stageHost = $derived(canRunStage());
+  const meOnStage = $derived(stagePeople.find((person) => String(person.id) === String(ui.me?.id)) || null);
+
+  async function runStage(action, extra = {}) {
+    if (!stageChannel) return;
+    try {
+      await stageAct(stageChannel.id, { action, ...extra });
+      if (action === 'end') await leaveVoice(true);
+    } catch (err) {
+      toast(err.message);
+    }
+  }
+
+  async function beginStage() {
+    if (!stageChannel) return;
+    try {
+      await stageAct(stageChannel.id, { action: 'start', topic: stageTopic.trim() });
+      await joinVoice(stageChannel, { speaker: true, topic: stageTopic.trim() });
+    } catch (err) {
+      toast(err.message);
+    }
+  }
+
+  function enterAudience() {
+    if (stageChannel) joinVoice(stageChannel, { muted: true });
+  }
+
+  function enterAsSpeaker() {
+    if (stageChannel) joinVoice(stageChannel, { speaker: true });
   }
 
   function setStream(patch) {
@@ -1544,7 +1583,88 @@
 {/if}
 {#if showBoard}
   <div class="call-board" class:wide={wideOpen || (showBoard && ui.streamUi?.hideChat)} class:focus={!!(remoteSharer || mineStream)}>
-    {#if previewing}
+    {#if viewingStage}
+      <div class="stage-hall">
+        <div class="stage-top">
+          <Megaphone size={28} />
+          <div>
+            <p class="stage-kicker">{stageLive ? 'Live' : 'Stage'}</p>
+            <h2>{stageChannel.name}</h2>
+            <p>{stageMeta.topic || (stageLive ? 'Listeners are muted until a moderator brings them up.' : 'A moderator starts the stage. Everyone else joins to listen.')}</p>
+          </div>
+        </div>
+        {#if !stageLive}
+          {#if stageHost}
+            <label class="stage-topic">
+              <span>Topic</span>
+              <input bind:value={stageTopic} maxlength="120" placeholder="What is this stage about?" />
+            </label>
+            <button type="button" class="btn brand" onclick={beginStage}>Start the Stage</button>
+          {:else}
+            <p>Waiting for a moderator to start this stage.</p>
+          {/if}
+        {:else}
+          <section class="stage-block">
+            <h3>Speakers — {stageSpeakers.length}</h3>
+            <div class="stage-grid">
+              {#each stageSpeakers as person (person.id)}
+                <div class="person-tile" class:speaking={person.speaking}>
+                  <Avatar user={person} size={64} dot={false} />
+                  <span>{person.displayName || person.username}</span>
+                  {#if person.muted}<em>Muted</em>{/if}
+                  {#if stageHost && String(person.id) !== String(ui.me?.id)}
+                    <span class="stage-actions">
+                      <button type="button" onclick={() => runStage('audience', { userId: person.id })}>Move to audience</button>
+                      <button type="button" onclick={() => runStage('disconnect', { userId: person.id })}>Disconnect</button>
+                    </span>
+                  {/if}
+                </div>
+              {:else}
+                <p>No one is speaking yet.</p>
+              {/each}
+            </div>
+          </section>
+          <section class="stage-block">
+            <h3>Audience — {stageAudience.length}</h3>
+            <div class="stage-grid">
+              {#each stageAudience as person (person.id)}
+                <div class="person-tile">
+                  <Avatar user={person} size={48} dot={false} />
+                  <span>{person.displayName || person.username}</span>
+                  {#if person.hand}<em>Hand raised</em>{/if}
+                  {#if stageHost && String(person.id) !== String(ui.me?.id)}
+                    <span class="stage-actions">
+                      <button type="button" onclick={() => runStage('speak', { userId: person.id })}>Bring up</button>
+                      <button type="button" onclick={() => runStage('invite', { userId: person.id })}>Invite</button>
+                      <button type="button" onclick={() => runStage('disconnect', { userId: person.id })}>Disconnect</button>
+                    </span>
+                  {/if}
+                </div>
+              {:else}
+                <p>No listeners yet.</p>
+              {/each}
+            </div>
+            <p>{stageAudience.length} listening · microphones off</p>
+          </section>
+          <div class="stage-actions">
+            {#if !meOnStage}
+              <button type="button" class="btn brand" onclick={enterAudience}>Join the audience</button>
+              {#if stageHost}<button type="button" class="btn" onclick={enterAsSpeaker}>Join as speaker</button>{/if}
+              {#if stageHost}<button type="button" class="btn" onclick={() => runStage('end')}>End stage</button>{/if}
+            {:else if meOnStage.invited}
+              <p>A moderator invited you to speak.</p>
+              <button type="button" class="btn brand" onclick={() => runStage('answer', { accept: true })}>Accept</button>
+              <button type="button" class="btn" onclick={() => runStage('answer', { accept: false })}>Decline</button>
+            {:else if meOnStage.role !== 'speaker'}
+              <button type="button" class="btn brand" onclick={() => runStage('hand', { up: !meOnStage.hand })}>
+                <Hand size={16} /> {meOnStage.hand ? 'Lower hand' : 'Raise hand'}
+              </button>
+              {#if stageHost}<button type="button" class="btn" onclick={() => runStage('speak', { userId: ui.me.id })}>Speak</button>{/if}
+            {/if}
+          </div>
+        {/if}
+      </div>
+    {:else if previewing}
       {@const here = ui.voiceRooms[ui.voiceStage.id] || []}
       <div class="voice-lobby">
         <Volume2 size={42} />
@@ -1628,7 +1748,15 @@
           <button type="button" class="btn sm" onclick={saveClip}>Save last 30 seconds</button>
         </div>
       {/if}
-      {#if previewing}
+      {#if viewingStage && ui.voice?.stage}
+        {#if ui.voice.role === 'speaker'}
+          <button type="button" class:on={ui.voice.muted} title={ui.voice.muted ? 'Unmute' : 'Mute'} onclick={toggleMute}>
+            {#if ui.voice.muted}<MicOff size={18} />{:else}<Mic size={18} />{/if}
+          </button>
+        {/if}
+        {#if stageHost}<button type="button" title="End stage" onclick={() => runStage('end')}>End stage</button>{/if}
+        <button type="button" class="hang" title="Leave quietly" onclick={() => leaveVoice(true)}><PhoneOff size={18} /></button>
+      {:else if previewing}
       {:else if ui.voice}
         <button type="button" class:on={ui.voice.muted} title={ui.voice.muted ? 'Unmute' : 'Mute'} onclick={toggleMute}>
           {#if ui.voice.muted}<MicOff size={18} />{:else}<Mic size={18} />{/if}

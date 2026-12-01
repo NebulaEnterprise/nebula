@@ -1208,6 +1208,28 @@ html:not(.app-blur) .thread-menu {
 .stage-pop select, .stage-pop audio { width: 100%; }
 .stage-pop p { margin: 0; color: var(--muted); }
 .stage-pop .check { display: flex; align-items: center; gap: 8px; }
+.stage-listen { color: var(--faint); font-size: 12px; padding-left: 28px; }
+.stage-hall {
+  flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column;
+  gap: 16px; padding: 22px 20px 12px; color: #fff;
+}
+.stage-top { display: flex; gap: 14px; align-items: flex-start; }
+.stage-top h2 { margin: 0; font-size: 26px; }
+.stage-top p { margin: 4px 0 0; color: var(--muted); max-width: 520px; }
+.stage-kicker { margin: 0; color: #ed4245; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.stage-topic { display: flex; flex-direction: column; gap: 6px; max-width: 420px; }
+.stage-topic span { color: var(--faint); font-size: 12px; font-weight: 700; }
+.stage-topic input {
+  background: #101117; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px;
+  color: #fff; padding: 10px 12px;
+}
+.stage-block h3 { margin: 0 0 8px; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--faint); }
+.stage-grid { display: flex; flex-wrap: wrap; gap: 10px; }
+.stage-grid .person-tile { width: 148px; height: auto; min-height: 140px; }
+.stage-grid .person-tile em { color: #faa61a; font-style: normal; font-size: 12px; }
+.stage-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.stage-actions button { font-size: 12px; color: var(--muted); }
+.stage-hall > .stage-actions .btn { width: auto; }
 .voice-lobby {
   flex: 1; min-height: 0; display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 14px; text-align: center; color: #fff;
