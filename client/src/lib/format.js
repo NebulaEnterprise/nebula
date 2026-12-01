@@ -157,7 +157,7 @@ export const TAG_ICONS = ['⚡', '💜', '💎', '🔥', '🌸', '💧', '💙',
 
 export const SITE_ORIGIN = 'https://nebulaapp.space';
 
-const INVITE_SKIP = new Set(['api', 'assets', 'files', 'uploads', 'index', 'index.html', 'sw', 'sw.js', 'look', 'theme', 'invite', 'favicon.png', 'favicon.svg', 'icons.svg', 'logo.webp', 'space.jpg', 'space.png', 'voice.js', 'server.js', '404.html', 'developers', 'sdk', 'terms', 'privacy', 'guidelines']);
+const INVITE_SKIP = new Set(['api', 'assets', 'files', 'uploads', 'index', 'index.html', 'sw', 'sw.js', 'look', 'theme', 'invite', 'favicon.png', 'favicon.svg', 'icons.svg', 'logo.webp', 'space.jpg', 'space.png', 'voice.js', 'server.js', '404.html', 'developers', 'sdk', 'terms', 'privacy', 'guidelines', 'login', 'register']);
 
 function inviteHost(hostname) {
   const host = String(hostname || '').toLowerCase().replace(/\.$/, '');
@@ -168,7 +168,7 @@ export function inviteCodeFromUrl(input) {
   const text = String(input || '').trim();
   if (!text) return '';
   const query = text.match(/[?&]invite=([A-Za-z0-9_-]+)/i);
-  if (query) return query[1];
+  if (query && !INVITE_SKIP.has(query[1].toLowerCase())) return query[1];
   const nested = text.match(/\/invite\/([A-Za-z0-9_-]+)/i);
   if (nested) return nested[1];
   try {

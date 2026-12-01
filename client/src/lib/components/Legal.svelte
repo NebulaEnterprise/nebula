@@ -1,5 +1,6 @@
 <script>
   import { legalPages } from '../legal.js';
+  import { openLegalLink } from '../site.js';
 
   let { id = 'terms' } = $props();
   const page = $derived(legalPages[id] || legalPages.terms);
@@ -7,9 +8,9 @@
 
 <article class="legal-doc">
   <nav class="jumps" aria-label="Legal">
-    <a href="/terms" class:on={id === 'terms'}>Terms</a>
-    <a href="/guidelines" class:on={id === 'guidelines'}>Guidelines</a>
-    <a href="/privacy" class:on={id === 'privacy'}>Privacy</a>
+    <a href="/terms" class:on={id === 'terms'} onclick={(event) => openLegalLink(event, 'terms')}>Terms</a>
+    <a href="/guidelines" class:on={id === 'guidelines'} onclick={(event) => openLegalLink(event, 'guidelines')}>Guidelines</a>
+    <a href="/privacy" class:on={id === 'privacy'} onclick={(event) => openLegalLink(event, 'privacy')}>Privacy</a>
   </nav>
   <h1>{page.title}</h1>
   <p class="updated">Last updated {page.updated}</p>

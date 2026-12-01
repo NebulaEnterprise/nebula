@@ -2,6 +2,17 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      (function () {
+        var path = location.pathname || '/';
+        var root = '/';
+        if (location.protocol === 'file:') root = './';
+        else if (path.indexOf('/nebula/') === 0) root = '/nebula/';
+        var base = document.createElement('base');
+        base.href = root;
+        document.head.appendChild(base);
+      })();
+    </script>
     <link rel="icon" type="image/png" href="/favicon.png?v=6" />
     <link rel="apple-touch-icon" href="/logo.webp?v=3" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />

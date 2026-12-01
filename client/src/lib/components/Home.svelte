@@ -7,6 +7,7 @@
   import DeveloperDocs from './DeveloperDocs.svelte';
   import Legal from './Legal.svelte';
   import { legalPageFromPath } from '../legal.js';
+  import { openAuthPage, openLegalLink, plainClick } from '../site.js';
 
   let theme = $state(localStorage.getItem('nebula-home-theme') === 'light' ? 'light' : 'dark');
   let docs = $state(false);
@@ -33,13 +34,8 @@
     localStorage.setItem('nebula-home-theme', theme);
   }
 
-  function openAuth(mode) {
-    ui.auth = mode;
-    ui.authError = '';
-    ui.authOk = '';
-    ui.mfa = null;
-    ui.pending = null;
-    ui.authGate = true;
+  function openAuth(mode, event) {
+    openAuthPage(mode, event);
   }
 
   function toTop() {
@@ -53,6 +49,8 @@
     legal = nextDocs ? '' : legalPageFromPath(path);
   }
 
+  if (typeof location !== 'undefined') readPath();
+
   function goHome() {
     docs = false;
     legal = '';
@@ -65,12 +63,10 @@
   }
 
   function openLegal(event, id) {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-    event.preventDefault();
+    if (event && !plainClick(event)) return;
+    openLegalLink(event, id);
     docs = false;
     legal = id;
-    const next = '/' + id;
-    if (location.pathname.replace(/\/+$/, '') !== next) history.pushState({}, '', next);
     toTop();
   }
 
@@ -118,7 +114,7 @@
   <div class="sky" aria-hidden="true"></div>
   <header class="bar">
     <button class="logo" type="button" onclick={goHome}>
-      <img class="gem" src="./logo.webp?v=3" alt="" />
+      <img class="gem" src="/logo.webp?v=3" alt="" />
       Nebula
     </button>
     <nav class="nav" aria-label="Site">
@@ -139,8 +135,8 @@
       {#if ui.me}
         <button class="login" type="button" onclick={goHome}>Open Nebula <ArrowRight size={15} /></button>
       {:else}
-        <button class="signup" type="button" onclick={() => openAuth('register')}>{t('Sign up')}</button>
-        <button class="login" type="button" onclick={() => openAuth('login')}>{t('Login')} <ArrowRight size={15} /></button>
+        <a class="signup" href="/register" onclick={(event) => openAuth('register', event)}>{t('Sign up')}</a>
+        <a class="login" href="/login" onclick={(event) => openAuth('login', event)}>{t('Login')} <ArrowRight size={15} /></a>
       {/if}
     </div>
   </header>
@@ -163,8 +159,8 @@
         {#if !desktop}
           <a class="cta" href={downloadUrl} download="Nebula.exe">{t('Download')}</a>
         {/if}
-        <button class="cta" type="button" onclick={() => openAuth('register')}>{t('Sign up')}</button>
-        <button class="ghost" type="button" onclick={() => openAuth('login')}>{t('Login')}</button>
+        <a class="cta" href="/register" onclick={(event) => openAuth('register', event)}>{t('Sign up')}</a>
+        <a class="ghost" href="/login" onclick={(event) => openAuth('login', event)}>{t('Login')}</a>
         <button class="ghost" type="button" onclick={openDocs}>{t('Developers')}</button>
       </div>
       <p class="live">
@@ -184,7 +180,7 @@
       <div class="window">
         <div class="chrome">
           <span></span><span></span><span></span>
-          <strong><img src="./logo.webp?v=3" alt="" /> Nebula</strong>
+          <strong><img src="/logo.webp?v=3" alt="" /> Nebula</strong>
           <em>×</em>
         </div>
         <div class="app">
@@ -239,8 +235,8 @@
     <h2>{t('Join Nebula')}</h2>
     <p>Create an account or log in and talk with the people who are online right now.</p>
     <div class="actions">
-      <button class="cta" type="button" onclick={() => openAuth('register')}>{t('Sign up')}</button>
-      <button class="ghost" type="button" onclick={() => openAuth('login')}>{t('Login')}</button>
+      <a class="cta" href="/register" onclick={(event) => openAuth('register', event)}>{t('Sign up')}</a>
+      <a class="ghost" href="/login" onclick={(event) => openAuth('login', event)}>{t('Login')}</a>
     </div>
   </section>
   {/if}
@@ -362,6 +358,7 @@
     border: 0;
     cursor: pointer;
     font: inherit;
+    text-decoration: none;
   }
   .signup {
     display: inline-flex;

@@ -1,5 +1,6 @@
 <script>
   import { ui, login, requestCode, verify, cancelAdd, savedAccounts, switchAccount, submitMfa, loginWithPasskey, unlockAccount, finishSetup, confirmSwitch, cancelSwitch, submitAppeal } from '../state.svelte.js';
+  import { leaveAuthPage, openLegalLink, setAuthMode } from '../site.js';
   import { recoveryCode } from '../vault.js';
   import Avatar from './Avatar.svelte';
   import { t } from '../i18n.svelte.js';
@@ -42,7 +43,7 @@
 
 <div class="auth">
   <form class="auth-card" onsubmit={(e) => e.preventDefault()}>
-    <div class="mark"><img src="./logo.webp?v=3" alt="" /></div>
+    <div class="mark"><img src="/logo.webp?v=3" alt="" /></div>
     <h1>Nebula</h1>
     <p class="sub">Nebula is a community chat. This account exists only here.</p>
     {#if ui.auth === 'login'}
@@ -52,11 +53,11 @@
       <p class="sub">A correct email and password still need your recovery code or passphrase.</p>
       <button class="btn brand" disabled={busy} onclick={() => run(() => login(email, password))}>{t('Log in')}</button>
       <button class="btn" disabled={busy} onclick={() => run(() => loginWithPasskey())}>Sign in with a passkey</button>
-      <p class="auth-switch">{t('New here?')} <button type="button" onclick={() => (ui.auth = 'register')}>{t('Create an account')}</button></p>
+      <p class="auth-switch">{t('New here?')} <button type="button" onclick={() => setAuthMode('register')}>{t('Create an account')}</button></p>
       {#if ui.addingAccount}
         <p class="auth-switch"><button type="button" onclick={() => run(() => cancelAdd())}>Back</button></p>
       {:else}
-        <p class="auth-switch"><button type="button" onclick={() => (ui.authGate = false)}>Back to home</button></p>
+        <p class="auth-switch"><button type="button" onclick={leaveAuthPage}>Back to home</button></p>
       {/if}
     {:else if ui.auth === 'register'}
       <p class="sub">Create an account. If this server can send email, you’ll get a code. If it can’t, the account opens right away.</p>
@@ -78,22 +79,22 @@
         <label class="check"><input type="checkbox" bind:checked={saved} /> I saved this code somewhere safe</label>
         <button class="btn" type="button" onclick={() => (generated = recoveryCode())}>Make another code</button>
       {/if}
-      <p class="sub">Creating an account means you agree to the <a href="/terms">Terms of Service</a>, the <a href="/guidelines">Community Guidelines</a>, and the <a href="/privacy">Privacy Policy</a>.</p>
+      <p class="sub">Creating an account means you agree to the <a href="/terms" onclick={(event) => openLegalLink(event, 'terms')}>Terms of Service</a>, the <a href="/guidelines" onclick={(event) => openLegalLink(event, 'guidelines')}>Community Guidelines</a>, and the <a href="/privacy" onclick={(event) => openLegalLink(event, 'privacy')}>Privacy Policy</a>.</p>
       <button class="btn brand" disabled={busy} onclick={() => run(() => requestCode(email, username, password, chosenSecret(), method))}>Continue</button>
-      <p class="auth-switch">Already have one? <button type="button" onclick={() => (ui.auth = 'login')}>Log in</button></p>
+      <p class="auth-switch">Already have one? <button type="button" onclick={() => setAuthMode('login')}>Log in</button></p>
       {#if !ui.addingAccount}
-        <p class="auth-switch"><button type="button" onclick={() => (ui.authGate = false)}>Back to home</button></p>
+        <p class="auth-switch"><button type="button" onclick={leaveAuthPage}>Back to home</button></p>
       {/if}
     {:else if ui.auth === 'appeal'}
       <p class="sub">{ui.appeal?.kind === 'disabled' ? 'This account is disabled.' : ui.appeal?.kind === 'both' ? 'This account is banned and disabled.' : 'This account is banned from Nebula.'} You can ask staff to restore it.</p>
       <div class="field"><label>Appeal</label><textarea bind:value={appealText} rows="4" maxlength="500" placeholder="Why should this account be restored?"></textarea></div>
       <button class="btn brand" disabled={busy} onclick={() => run(() => submitAppeal(appealText.trim()))}>Submit appeal</button>
-      <p class="auth-switch"><button type="button" onclick={() => { ui.auth = 'login'; ui.appeal = null; ui.authError = ''; }}>Back</button></p>
+      <p class="auth-switch"><button type="button" onclick={() => { ui.appeal = null; setAuthMode('login'); }}>Back</button></p>
     {:else if ui.auth === 'locked'}
       <p class="sub">{ui.switchHold ? 'Enter the recovery code or passphrase for ' + (ui.switchHold.name || 'this account') + '.' : 'Email and password were accepted. Enter the recovery code or passphrase to open the account.'}</p>
       <div class="field"><label>Recovery code or passphrase</label><input name="recovery" bind:value={secret} type="password" autocomplete="off" spellcheck="false" /></div>
       <button class="btn brand" disabled={busy} onclick={() => run(() => ui.switchHold ? confirmSwitch(secret.trim()) : unlockAccount(secret.trim()))}>Open account</button>
-      <p class="auth-switch"><button type="button" onclick={() => { if (ui.switchHold) cancelSwitch(); else ui.auth = 'login'; }}>Back</button></p>
+      <p class="auth-switch"><button type="button" onclick={() => { if (ui.switchHold) cancelSwitch(); else setAuthMode('login'); }}>Back</button></p>
     {:else if ui.auth === 'setup'}
       <p class="sub">This account needs a recovery code or passphrase before it can be opened. You will enter it every time you sign in.</p>
       <div class="field">
@@ -117,17 +118,17 @@
       {#if (ui.mfa?.methods || []).includes('passkey')}
         <button class="btn" disabled={busy} onclick={() => run(() => loginWithPasskey())}>Use a passkey instead</button>
       {/if}
-      <p class="auth-switch"><button type="button" onclick={() => { ui.auth = 'login'; ui.mfa = null; }}>Back</button></p>
+      <p class="auth-switch"><button type="button" onclick={() => setAuthMode('login')}>Back</button></p>
       {#if !ui.addingAccount}
-        <p class="auth-switch"><button type="button" onclick={() => { ui.authGate = false; ui.mfa = null; }}>Back to home</button></p>
+        <p class="auth-switch"><button type="button" onclick={leaveAuthPage}>Back to home</button></p>
       {/if}
     {:else}
       <p class="sub">Enter the 6-digit code sent to {ui.pending?.email}.</p>
       <div class="field"><label>Code</label><input class="code" bind:value={code} maxlength="6" inputmode="numeric" /></div>
       <button class="btn brand" disabled={busy} onclick={() => run(() => verify(code.trim()))}>Verify</button>
-      <p class="auth-switch"><button type="button" onclick={() => (ui.auth = 'register')}>Back</button></p>
+      <p class="auth-switch"><button type="button" onclick={() => setAuthMode('register')}>Back</button></p>
       {#if !ui.addingAccount}
-        <p class="auth-switch"><button type="button" onclick={() => (ui.authGate = false)}>Back to home</button></p>
+        <p class="auth-switch"><button type="button" onclick={leaveAuthPage}>Back to home</button></p>
       {/if}
     {/if}
     <p class="note" class:err={!!ui.authError} class:ok={!!ui.authOk && !ui.authError}>{ui.authError || ui.authOk}</p>

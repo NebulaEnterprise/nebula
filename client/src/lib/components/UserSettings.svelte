@@ -16,6 +16,7 @@
   import SongButton from './SongButton.svelte';
   import { parseSong, parseStamp, formatStamp } from '../song.svelte.js';
   import { ownedBadges, shortBio, bannerFocus } from '../format.js';
+  import { openLegalLink } from '../site.js';
   import { EMOJI } from '../emoji.js';
   import { api, pinMedia } from '../api.js';
   import Security from './Security.svelte';
@@ -918,7 +919,7 @@
           <div class="acct-line">
             <div>
               <span>Legal</span>
-              <p class="acct-legal"><a href="/terms">Terms</a> · <a href="/guidelines">Guidelines</a> · <a href="/privacy">Privacy</a></p>
+              <p class="acct-legal"><a href="/terms" onclick={(event) => openLegalLink(event, 'terms')}>Terms</a> · <a href="/guidelines" onclick={(event) => openLegalLink(event, 'guidelines')}>Guidelines</a> · <a href="/privacy" onclick={(event) => openLegalLink(event, 'privacy')}>Privacy</a></p>
             </div>
           </div>
         </div>

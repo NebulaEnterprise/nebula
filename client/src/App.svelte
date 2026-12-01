@@ -25,6 +25,16 @@
   import Switcher from './lib/components/Switcher.svelte';
   import DesktopChrome from './lib/components/DesktopChrome.svelte';
   import { legalPageFromPath } from './lib/legal.js';
+  import { authPageFromPath, claimDirectLink } from './lib/site.js';
+
+  claimDirectLink();
+  if (typeof location !== 'undefined') {
+    const opened = authPageFromPath(location.pathname);
+    if (opened) {
+      ui.auth = opened;
+      ui.authGate = true;
+    }
+  }
 
   let siteLegal = $state(typeof location !== 'undefined' && !!legalPageFromPath(location.pathname));
 
@@ -173,12 +183,22 @@
   });
 
   onMount(() => {
-    const syncLegal = () => { siteLegal = !!legalPageFromPath(location.pathname); };
-    syncLegal();
-    window.addEventListener('popstate', syncLegal);
+    const syncRoute = () => {
+      const legal = !!legalPageFromPath(location.pathname);
+      siteLegal = legal;
+      if (ui.addingAccount) return;
+      const auth = authPageFromPath(location.pathname);
+      if (auth && !ui.me) {
+        ui.authGate = true;
+        if (ui.auth === 'login' || ui.auth === 'register') ui.auth = auth;
+      } else if (!auth && !ui.me) ui.authGate = false;
+      if (ui.me && !ui.addingAccount && auth) history.replaceState(null, '', '/' + location.search + location.hash);
+    };
+    syncRoute();
+    window.addEventListener('popstate', syncRoute);
     const shared = pullSharedTheme();
     if (shared) toast(shared);
-    boot();
+    boot().finally(syncRoute);
     const vv = window.visualViewport;
     const fitKeyboard = () => {
       const phone = window.matchMedia('(max-width: 900px)').matches;
@@ -362,7 +382,7 @@
     window.addEventListener('auxclick', onLink, true);
     window.addEventListener('pointerdown', onGesture);
     return () => {
-      window.removeEventListener('popstate', syncLegal);
+      window.removeEventListener('popstate', syncRoute);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('pointerdown', onPointerDown, true);
