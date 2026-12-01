@@ -2,18 +2,24 @@
   import { Cake, MapPin, Languages, Link, Briefcase, Heart } from '@lucide/svelte';
   import { birthdayLabel, languageLabel, relationshipLabel, websiteHref, websiteLabel } from '../format.js';
 
-  let { user = null } = $props();
+  let {
+    birthday = '',
+    location = '',
+    languages = '',
+    website = '',
+    occupation = '',
+    relationship = '',
+  } = $props();
 
   const rows = $derived.by(() => {
-    if (!user) return [];
-    const site = websiteHref(user.website);
+    const site = websiteHref(website);
     return [
-      { icon: Cake, label: 'Birthday', value: birthdayLabel(user.birthday) },
-      { icon: MapPin, label: 'Location', value: String(user.location || '').trim() },
-      { icon: Languages, label: 'Languages', value: languageLabel(user.languages) },
-      { icon: Link, label: 'Website', value: websiteLabel(user.website), href: site },
-      { icon: Briefcase, label: 'Occupation', value: String(user.occupation || '').trim() },
-      { icon: Heart, label: 'Relationship', value: relationshipLabel(user.relationship) },
+      { icon: Cake, label: 'Birthday', value: birthdayLabel(birthday) },
+      { icon: MapPin, label: 'Location', value: String(location || '').trim() },
+      { icon: Languages, label: 'Languages', value: languageLabel(languages) },
+      { icon: Link, label: 'Website', value: websiteLabel(website), href: site },
+      { icon: Briefcase, label: 'Occupation', value: String(occupation || '').trim() },
+      { icon: Heart, label: 'Relationship', value: relationshipLabel(relationship) },
     ].filter((row) => row.value);
   });
 </script>

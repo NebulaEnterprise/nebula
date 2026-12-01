@@ -337,6 +337,9 @@
     return Array.from({ length: count }, (_, index) => index + 1);
   });
   const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const monthOptions = [{ value: '', label: 'Month' }, ...months.map((name, index) => ({ value: String(index + 1).padStart(2, '0'), label: name }))];
+  const dayOptions = $derived([{ value: '', label: 'Day' }, ...birthdayDays.map((day) => ({ value: String(day).padStart(2, '0'), label: String(day) }))]);
+  const relationshipOptions = RELATIONSHIP_OPTIONS.map(([value, label]) => ({ value, label }));
 
   function syncBirthday() {
     form.birthday = birthMonth && birthDay ? birthMonth + '-' + birthDay : '';
@@ -1357,18 +1360,8 @@
               <div class="field">
                 <label class="with-icon"><Cake size={14} /> Birthday</label>
                 <div class="birth-row">
-                  <select value={birthMonth} onchange={(event) => setBirthMonth(event.target.value)}>
-                    <option value="">Month</option>
-                    {#each months as name, index}
-                      <option value={String(index + 1).padStart(2, '0')}>{name}</option>
-                    {/each}
-                  </select>
-                  <select value={birthDay} onchange={(event) => setBirthDay(event.target.value)}>
-                    <option value="">Day</option>
-                    {#each birthdayDays as day}
-                      <option value={String(day).padStart(2, '0')}>{day}</option>
-                    {/each}
-                  </select>
+                  <Select value={birthMonth} placeholder="Month" options={monthOptions} onpick={setBirthMonth} />
+                  <Select value={birthDay} placeholder="Day" options={dayOptions} onpick={setBirthDay} />
                 </div>
                 <p class="hint">{birthdayLabel(form.birthday) || 'Shown on your profile with your zodiac sign.'}</p>
               </div>
@@ -1378,11 +1371,7 @@
               <div class="field"><label class="with-icon"><Briefcase size={14} /> Occupation</label><input bind:value={form.occupation} maxlength="40" placeholder="Student" /></div>
               <div class="field">
                 <label class="with-icon"><Heart size={14} /> Relationship</label>
-                <select bind:value={form.relationship}>
-                  {#each RELATIONSHIP_OPTIONS as [value, label]}
-                    <option value={value}>{label}</option>
-                  {/each}
-                </select>
+                <Select value={form.relationship} placeholder="None" options={relationshipOptions} onpick={(value) => (form.relationship = value)} />
               </div>
               <button type="button" class="bg-row" onclick={() => togglePanel('aliases')}>
                 <span class="copy"><strong>Aliases</strong><em>{aliasLabel}</em></span>
@@ -1571,7 +1560,7 @@
                   <div class="profile-row"><span><Smile size={14} /> Pronouns</span><strong>{form.pronouns}</strong></div>
                 {/if}
               </section>
-              <ProfileFacts user={form} />
+              <ProfileFacts birthday={form.birthday} location={form.location} languages={form.languages} website={form.website} occupation={form.occupation} relationship={form.relationship} />
               <section class="profile-panel">
                 <div class="profile-row"><span><Clock size={14} /> Last seen</span><strong>{profileSeen(ui.me, nowClock.t)}</strong></div>
                 <div class="profile-row"><span><Circle size={14} /> Online status</span><strong><i style="background:{statusColor[form.status] || statusColor.offline}"></i>{statusName[form.status] || 'Offline'}</strong></div>

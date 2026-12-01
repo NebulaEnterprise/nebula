@@ -1821,6 +1821,21 @@ html[data-theme="amoled"] .dock.profile-dock {
   background: #000;
   backdrop-filter: none;
 }
+html:not(.app-blur) .settings,
+html.app-blur .settings,
+html.paint-panels .settings {
+  background: #160a22 !important;
+  backdrop-filter: none;
+}
+html[data-theme="light"] .settings,
+html[data-theme="light"].paint-panels .settings {
+  background: #fff8fc !important;
+  backdrop-filter: none;
+}
+html[data-theme="amoled"] .settings,
+html[data-theme="amoled"] .set-nav {
+  background: #000 !important;
+}
 html[data-theme="amoled"],
 html[data-theme="amoled"] body,
 html[data-theme="amoled"] #app { background-color: #000; }
@@ -2716,7 +2731,15 @@ html.paint-mention .mention {
 .alias-row { align-items: flex-start; }
 .field label.with-icon { display: inline-flex; align-items: center; gap: 6px; }
 .birth-row { display: flex; gap: 8px; }
-.birth-row select { flex: 1; min-width: 0; }
+.birth-row .select { flex: 1; min-width: 0; }
+.look-sec .select-btn {
+  background: #12131a;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  padding: 12px 14px;
+  color: #fff;
+  font-weight: 650;
+}
 .profile-facts .fact + .fact { border-top: 1px solid rgba(255,255,255,0.06); margin-top: 4px; }
 .profile-facts h4 { margin: 10px 0 0; font-size: 13px; font-weight: 750; color: #fff; }
 .profile-facts .fact:first-child h4 { margin-top: 8px; }

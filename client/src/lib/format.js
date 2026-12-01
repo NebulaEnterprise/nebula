@@ -3,7 +3,7 @@ export function shortBio(text) {
 }
 
 export const RELATIONSHIP_OPTIONS = [
-  ['', 'Add'],
+  ['', 'None'],
   ['single', 'Single'],
   ['relationship', 'In a relationship'],
   ['engaged', 'Engaged'],
