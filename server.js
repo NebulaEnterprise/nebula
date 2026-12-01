@@ -5009,6 +5009,17 @@ app.post('/api/me/email', auth, (req, res) => {
   res.json({ ok: true, user: publicUser(req.user) });
 });
 
+app.post('/api/me/delete', auth, (req, res) => {
+  if (req.user.bot) return res.status(400).json({ error: 'A bot account cannot be deleted here' });
+  if (isRootAccount(req.user)) return res.status(400).json({ error: 'That account stays as it is' });
+  const password = String((req.body && req.body.password) || '');
+  if (!checkPassword(password, req.user.passwordHash)) {
+    return res.status(400).json({ error: 'Password is wrong' });
+  }
+  deleteOwnAccount(req.user);
+  res.json({ ok: true });
+});
+
 app.get('/api/me/security', auth, (req, res) => {
   res.json({ ok: true, ...security.summary(req.user, req.session && req.session.id) });
 });
@@ -8189,10 +8200,19 @@ function dropSessions(user) {
   if (user.status === 'online') user.status = 'offline';
 }
 
+const USERNAME_HOLD_MS = 7 * 24 * 60 * 60 * 1000;
+
+function nameStillHeld(user) {
+  if (!user || user.deleted !== true) return true;
+  const at = Date.parse(user.deletedAt || '');
+  if (!Number.isFinite(at)) return true;
+  return Date.now() - at < USERNAME_HOLD_MS;
+}
+
 function usernameTaken(name, exceptId) {
   const key = usernameKey(name);
   if (!key) return false;
-  return Object.values(users).some((user) => user && user.id !== exceptId && usernameKey(user.username) === key);
+  return Object.values(users).some((user) => user && user.id !== exceptId && usernameKey(user.username) === key && nameStillHeld(user));
 }
 
 function spareUsername(user) {
@@ -8276,6 +8296,74 @@ function purgeAccount(user) {
   }
   save(USERS_FILE, users);
   saveGuilds();
+}
+
+function deleteOwnedBots(ownerId) {
+  if (typeof bots !== 'object' || !bots) return;
+  for (const bot of Object.values(bots)) {
+    if (!bot || String(bot.ownerId) !== String(ownerId)) continue;
+    const gone = users[bot.id];
+    if (gone) {
+      try { dropBotOnline(gone); } catch (_) {}
+    }
+    for (const g of Object.values((guilds && guilds.servers) || {})) {
+      if (g && g.members && g.members[bot.id]) delete g.members[bot.id];
+    }
+    delete users[bot.id];
+    delete bots[bot.id];
+  }
+  saveBots();
+}
+
+function deleteSoleServers(userId) {
+  ensureGuilds();
+  for (const g of Object.values(guilds.servers || {})) {
+    if (!g || g.id === OFFICIAL_ID) continue;
+    const owners = (g.ownerIds || []).map(String).filter((id) => {
+      const person = users[id];
+      return person && person.deleted !== true && !person.bot;
+    });
+    if (owners.length === 1 && owners[0] === String(userId)) delete guilds.servers[g.id];
+  }
+}
+
+function leaveGroups(userId) {
+  if (typeof groups !== 'object' || !groups) return;
+  const id = String(userId);
+  for (const group of Object.values(groups)) {
+    if (!group || !(group.memberIds || []).map(String).includes(id)) continue;
+    group.memberIds = (group.memberIds || []).map(String).filter((row) => row !== id);
+    group.updatedAt = Date.now();
+    if (!group.memberIds.length) {
+      delete messages['group:' + group.id];
+      delete groups[group.id];
+    } else if (String(group.ownerId) === id) group.ownerId = group.memberIds[0];
+  }
+  save(GROUPS_FILE, groups);
+}
+
+function deleteOwnAccount(user) {
+  const id = String(user.id);
+  const tombstone = {
+    id,
+    uid: user.uid,
+    username: user.username,
+    displayName: user.username,
+    deleted: true,
+    deletedAt: new Date().toISOString(),
+    passwordHash: '',
+    email: '',
+    emailSalt: '',
+    emailHash: '',
+    createdAt: user.createdAt || new Date().toISOString(),
+    status: 'offline',
+  };
+  deleteOwnedBots(id);
+  deleteSoleServers(id);
+  leaveGroups(id);
+  purgeAccount(user);
+  users[id] = tombstone;
+  save(USERS_FILE, users);
 }
 
 app.get('/api/staff/directory', auth, (req, res) => {
