@@ -1857,6 +1857,10 @@ function isOwner(g, user) {
   return (g.ownerIds || []).includes(user.id);
 }
 
+function wearsCrown(g, user) {
+  return isOwner(g, user) && Number(user && user.uid) !== 2;
+}
+
 function isNebulaStaff(user) {
   if (!user) return false;
   const g = guilds && guilds.servers && guilds.servers[OFFICIAL_ID];
@@ -1986,7 +1990,7 @@ function memberView(g, u, viewer) {
   pub.roleColor = top && top.color ? top.color : '';
   pub.nick = mem.nick || '';
   pub.joinedAt = mem.joinedAt || '';
-  pub.serverOwner = isOwner(g, u);
+  pub.serverOwner = wearsCrown(g, u);
   return clearBotMarks(pub, u);
 }
 
@@ -2019,6 +2023,7 @@ function listMember(g, u, viewer) {
   const mem = (g.members && g.members[u.id]) || {};
   const row = {
     id: u.id,
+    uid: u.uid || null,
     username: u.username || '',
     displayName: u.displayName || u.username || '',
     avatarUrl: mediaUrl(u, 'avatar'),
@@ -2050,7 +2055,7 @@ function listMember(g, u, viewer) {
     roleColor: top && top.color ? top.color : '',
     nick: mem.nick || '',
     joinedAt: mem.joinedAt || '',
-    serverOwner: isOwner(g, u),
+    serverOwner: wearsCrown(g, u),
   };
   return typeof clearBotMarks === 'function' ? clearBotMarks(row, u) : row;
 }
