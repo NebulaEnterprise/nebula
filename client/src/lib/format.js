@@ -77,7 +77,7 @@ export function birthdayLabel(value) {
   if (!parsed.year) return monthName + ' ' + parsed.day + ' · ' + sign;
   const age = birthdayAge(value);
   const years = age === 1 ? '1 year' : age + ' years';
-  return monthName + ' ' + parsed.day + ', ' + parsed.year + ' · ' + years + ' · ' + sign;
+  return monthName + ' ' + parsed.day + ', ' + parsed.year + ' · ' + sign + ' · ' + years;
 }
 
 export function languageList(value) {
