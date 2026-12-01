@@ -2,7 +2,8 @@
   import { ChevronLeft, Compass, Flame, Gamepad2, GraduationCap, LayoutGrid, Music, Plus, Search, Star, Users } from '@lucide/svelte';
   import { ui, openServer, keepServerKey } from '../state.svelte.js';
   import { memberLine, serverFace } from '../serverface.js';
-  import { api } from '../api.js';
+  import { api, primeMedia } from '../api.js';
+  import Photo from './Photo.svelte';
 
   let listed = $state([]);
   let ready = $state(false);
@@ -13,6 +14,7 @@
     api('/api/discover').then((data) => {
       if (stop) return;
       listed = (data.servers || []).filter((server) => server && server.discover !== false);
+      primeMedia(listed.map((server) => server.iconUrl).filter(Boolean));
       ready = true;
     }).catch(() => { if (!stop) ready = true; });
     return () => { stop = true; };
@@ -80,7 +82,7 @@
       </label>
     </header>
     <button type="button" class="feature" onclick={openFirst}>
-      <img src="./look/cat.jpg" alt="" />
+      <img src="./look/cat.jpg" alt="" decoding="async" fetchpriority="high" />
       <span>
         <em><Star size={14} /> Featured</em>
         <strong>Join the Nebula community</strong>
@@ -106,7 +108,7 @@
             {@const face = serverFace(server)}
             <article>
               <span class="hub-mini lg" style="--srv:{face.color}">
-                {#if face.image}<img src={face.image} alt="" />{:else}{face.mark}{/if}
+                {#if face.image}<Photo url={face.image} fill />{:else}{face.mark}{/if}
               </span>
               <strong>{server.name}</strong>
               <small>{memberLine(server) || 'A server you are in'}</small>
@@ -133,7 +135,7 @@
         {@const face = serverFace(server)}
         <button type="button" onclick={() => joinListed(server)}>
           <span class="hub-mini" style="--srv:{face.color}">
-            {#if face.image}<img src={face.image} alt="" />{:else}{face.mark}{/if}
+            {#if face.image}<Photo url={face.image} fill />{:else}{face.mark}{/if}
           </span>
           <span>
             <strong>{server.name}</strong>
@@ -147,7 +149,7 @@
       {/if}
     </div>
     <div class="make">
-      <img src="./look/planet.png" alt="" />
+      <img src="./look/planet.jpg" alt="" decoding="async" />
       <strong><Star size={14} /> Create your own server</strong>
       <p>Build a community, chat, and grow together.</p>
       <button type="button" class="hub-create" onclick={add}><Plus size={16} /> Create server</button>

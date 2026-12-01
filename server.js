@@ -5614,6 +5614,7 @@ app.post('/api/activity', auth, (req, res) => {
   const channels = {};
   const heads = {};
   const speakers = {};
+  const inbox = [];
   for (const g of Object.values(guilds.servers)) {
     if (!g || !g.members || !g.members[req.user.id]) continue;
     let unread = 0;
@@ -5624,16 +5625,36 @@ app.post('/api/activity', auth, (req, res) => {
       const cursor = String(seen[channel.id] || '');
       let start = list.length;
       if (cursor) {
-        const idx = list.findIndex((msg) => msg.id === cursor);
+        let idx = -1;
+        for (let i = list.length - 1; i >= 0; i--) {
+          if (list[i] && list[i].id === cursor) { idx = i; break; }
+        }
         start = idx === -1 ? list.length : idx + 1;
       }
       let channelUnread = 0;
       let channelMentions = 0;
-      for (let i = start; i < list.length; i++) {
+      const inboxFrom = Math.max(0, list.length - 80);
+      for (let i = Math.min(start, inboxFrom); i < list.length; i++) {
         const msg = list[i];
         if (!msg || msg.authorId === req.user.id) continue;
-        channelUnread++;
-        if (messageMentions(msg, req.user, g)) channelMentions++;
+        const mentioned = messageMentions(msg, req.user, g);
+        if (i >= start) {
+          channelUnread++;
+          if (mentioned) channelMentions++;
+        }
+        if (i >= inboxFrom && mentioned) {
+          const author = users[msg.authorId];
+          inbox.push({
+            id: msg.id,
+            at: msg.createdAt,
+            content: dmPreview(msg.content || ''),
+            channelId: channel.id,
+            channelName: channel.name,
+            serverId: g.id,
+            serverName: g.name,
+            author: author ? { id: author.id, username: author.username, displayName: author.displayName || author.username, avatarUrl: author.avatarUrl || '', avatarColor: author.avatarColor || '#7c5cff' } : { id: msg.authorId, username: 'Someone', displayName: 'Someone' },
+          });
+        }
       }
       if (channelUnread) {
         channels[channel.id] = { unread: channelUnread, mentions: channelMentions, serverId: g.id };
@@ -5650,29 +5671,6 @@ app.post('/api/activity', auth, (req, res) => {
   }
   const dmNotes = dmInbox(req.user.id, seen, seeded);
   Object.assign(heads, dmNotes.heads);
-  const inbox = [];
-  for (const g of Object.values(guilds.servers)) {
-    if (!g || !g.members || !g.members[req.user.id]) continue;
-    for (const channel of g.channels || []) {
-      if (channel.type && channel.type !== 'text') continue;
-      const list = messages[channel.id] || [];
-      for (let i = Math.max(0, list.length - 80); i < list.length; i++) {
-        const msg = list[i];
-        if (!msg || msg.authorId === req.user.id || !messageMentions(msg, req.user, g)) continue;
-        const author = users[msg.authorId];
-        inbox.push({
-          id: msg.id,
-          at: msg.createdAt,
-          content: dmPreview(msg.content || ''),
-          channelId: channel.id,
-          channelName: channel.name,
-          serverId: g.id,
-          serverName: g.name,
-          author: author ? { id: author.id, username: author.username, displayName: author.displayName || author.username, avatarUrl: author.avatarUrl || '', avatarColor: author.avatarColor || '#7c5cff' } : { id: msg.authorId, username: 'Someone', displayName: 'Someone' },
-        });
-      }
-    }
-  }
   inbox.sort((a, b) => Date.parse(b.at || 0) - Date.parse(a.at || 0));
   res.json({ ok: true, servers, channels, dms: dmNotes.counts, heads, speakers, inbox: inbox.slice(0, 30), calls: callsFor(req.user.id), seen });
 });
@@ -6587,12 +6585,19 @@ app.get('/api/friends', auth, (req, res) => {
     ...node.blocked,
   ]);
   const suggested = [];
-  for (const other of Object.values(users)) {
-    if (!other || skip.has(String(other.id))) continue;
-    if (isBlocked(req.user.id, other.id)) continue;
-    if (!sharesServer(req.user.id, other.id)) continue;
-    suggested.push(publicUser(other, req.user));
+  const seenIds = new Set(skip);
+  for (const g of Object.values(guilds.servers)) {
     if (suggested.length >= 40) break;
+    if (!g || !g.members || !g.members[req.user.id]) continue;
+    for (const id of Object.keys(g.members)) {
+      if (seenIds.has(String(id))) continue;
+      const other = users[id];
+      if (!other || other.bot || other.deleted) continue;
+      seenIds.add(String(id));
+      if (isBlocked(req.user.id, other.id)) continue;
+      suggested.push(publicUser(other, req.user));
+      if (suggested.length >= 40) break;
+    }
   }
   res.json({
     ok: true,

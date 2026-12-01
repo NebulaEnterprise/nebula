@@ -1,5 +1,18 @@
 import { look, myAccent } from './look.svelte.js';
 
+const LOOK_ART = ['./look/sky.jpg', './look/planet.jpg', './look/planets.jpg', './look/cat.jpg', './look/moon.png'];
+let lookQueued = false;
+
+export function preloadLook() {
+  if (lookQueued || typeof Image === 'undefined') return;
+  lookQueued = true;
+  for (const src of LOOK_ART) {
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = src;
+  }
+}
+
 export function serverFace(server) {
   const iconUrl = server?.iconUrl || '';
   const icon = String(server?.icon || '');

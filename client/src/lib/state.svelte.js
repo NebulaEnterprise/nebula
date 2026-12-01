@@ -262,6 +262,7 @@ async function enterApp() {
     const ch = await api('/api/channels');
     ui.channels = ch.channels || [];
     ui.servers = ch.servers || [];
+    primeMedia(ui.servers.map((server) => server.iconUrl).filter(Boolean));
     for (const server of ui.servers) if (server.roomKey) keepServerKey(server.id, server.roomKey);
   } catch (_) {}
   await Promise.all([

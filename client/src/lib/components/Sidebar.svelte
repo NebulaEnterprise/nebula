@@ -5,6 +5,7 @@
     MicOff, PhoneOff,
   } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
+  import Photo from './Photo.svelte';
   import { joinVoice, leaveVoice, partnerInCall } from '../voice.js';
   import { ui, hasPerm, serverMuted, showFriends, openDm, openGroup, warmDm, warmChannel, pickChannel, openServerSettings, openServer, toast, chatClosed, closeConversation, openIdMenu, pinnedChats, phoneChat, placeChannel, openVoiceRoom, isVoiceRoom, guildAction, reloadSettings, orderedSections } from '../state.svelte.js';
   import { recentServerIds, serverFace } from '../serverface.js';
@@ -370,7 +371,7 @@
         {#each [recentServers[0]] as server (server.id)}
           {@const face = serverFace(server)}
           <button type="button" class="recent-srv" title={server.name} style="--srv:{face.color}" onclick={() => openServer(server.id)}>
-            {#if face.image}<img src={face.image} alt="" />{:else}{face.mark}{/if}
+            {#if face.image}<Photo url={face.image} fill />{:else}{face.mark}{/if}
             {#if serverHasUnread(server.id)}<i></i>{/if}
           </button>
         {/each}
@@ -379,7 +380,7 @@
             {#each recentServers.slice(1) as server (server.id)}
               {@const face = serverFace(server)}
               <button type="button" class="recent-srv" title={server.name} style="--srv:{face.color}" onclick={() => openServer(server.id)}>
-                {#if face.image}<img src={face.image} alt="" />{:else}{face.mark}{/if}
+                {#if face.image}<Photo url={face.image} fill />{:else}{face.mark}{/if}
                 {#if serverHasUnread(server.id)}<i></i>{/if}
               </button>
             {/each}

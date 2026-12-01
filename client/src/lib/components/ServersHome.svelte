@@ -2,6 +2,7 @@
   import { ChevronLeft, Plus, Search, Users } from '@lucide/svelte';
   import { ui, openServer, showDiscover } from '../state.svelte.js';
   import { memberLine, recentServerIds, serverFace } from '../serverface.js';
+  import Photo from './Photo.svelte';
 
   let q = $state('');
   const query = $derived(q.trim().toLowerCase());
@@ -30,7 +31,7 @@
         style="--srv:{face.color}"
         onclick={() => openServer(server.id)}
       >
-        {#if face.image}<img src={face.image} alt="" />{:else}{face.mark}{/if}
+        {#if face.image}<Photo url={face.image} fill />{:else}{face.mark}{/if}
         {#if note?.mentions}<em>{note.mentions > 99 ? '99+' : note.mentions}</em>{/if}
       </button>
     {/each}
@@ -53,9 +54,9 @@
             {@const face = serverFace(server)}
             <button type="button" class="hub-card" onclick={() => openServer(server.id)}>
               <span class="hub-banner">
-                <img src="./look/sky.png" alt="" />
+                <img src="./look/sky.jpg" alt="" decoding="async" />
                 <span class="hub-face" style="--srv:{face.color}">
-                  {#if face.image}<img src={face.image} alt="" />{:else}{face.mark}{/if}
+                  {#if face.image}<Photo url={face.image} fill />{:else}{face.mark}{/if}
                 </span>
               </span>
               <strong>{server.name}</strong>
@@ -78,7 +79,7 @@
             {@const face = serverFace(server)}
             <button type="button" class="hub-row" onclick={() => openServer(server.id)}>
               <span class="hub-mini" style="--srv:{face.color}">
-                {#if face.image}<img src={face.image} alt="" />{:else}{face.mark}{/if}
+                {#if face.image}<Photo url={face.image} fill />{:else}{face.mark}{/if}
               </span>
               <span>
                 <strong>{server.name}</strong>
@@ -93,14 +94,14 @@
       <div class="hub-label">Discover servers <button type="button" class="hub-see" onclick={showDiscover}>See all</button></div>
       <div class="hub-promos">
         <button type="button" class="hub-promo" onclick={showDiscover}>
-          <img src="./look/planets.jpg" alt="" />
+          <img src="./look/planets.jpg" alt="" decoding="async" />
           <span>
             <strong>Explore new communities</strong>
             <em>Browse Discover</em>
           </span>
         </button>
         <button type="button" class="hub-promo" onclick={showDiscover}>
-          <img src="./look/cat.jpg" alt="" />
+          <img src="./look/cat.jpg" alt="" decoding="async" />
           <span>
             <strong>Find your people on Nebula</strong>
             <em>Explore now</em>
@@ -110,7 +111,7 @@
     </section>
   </div>
   <aside class="hub-aside">
-    <img class="hub-moon" src="./look/moon.png" alt="" />
+    <img class="hub-moon" src="./look/moon.png" alt="" decoding="async" />
     <h2>Create your own server</h2>
     <p>Build a community, chat, and grow together.</p>
     <button type="button" class="hub-create" onclick={add}><Users size={16} /> Create a Server</button>

@@ -246,7 +246,7 @@
       {/each}
     </div>
     <div class="pal-invite">
-      <img src="./look/planet.png" alt="" />
+      <img src="./look/planet.jpg" alt="" decoding="async" />
       <strong>Add more friends</strong>
       <p>Grow your community on Nebula.</p>
       <button type="button" onclick={() => showFriends('find')}>Invite friends</button>
