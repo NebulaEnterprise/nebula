@@ -1,7 +1,5 @@
 <script>
-  import { ChevronLeft, ChevronRight, X, Check, User, AtSign, Tags, Smile, Clock, Circle, Palette, Shield, Eye, EyeOff, Image, Images, Music, Moon, Sun, Sparkles, Droplet, Monitor, Award, Code, Flag, Plus, Users, KeyRound, Volume2, Headphones, Keyboard, Languages, Link } from '@lucide/svelte';
-  import ConnectionIcon from './ConnectionIcon.svelte';
-  import ConnectionsCard from './ConnectionsCard.svelte';
+  import { ChevronLeft, ChevronRight, X, Check, User, AtSign, Tags, Smile, Clock, Circle, Palette, Shield, Eye, EyeOff, Image, Images, Music, Moon, Sun, Sparkles, Droplet, Monitor, Award, Code, Flag, Plus, Users, KeyRound, Volume2, Headphones, Keyboard, Languages } from '@lucide/svelte';
   import Language from './Language.svelte';
   import { t } from '../i18n.svelte.js';
   import { ui, nowClock, saveMe, logout, toast, saveRecovery, savedAccounts, switchAccount, addAccount } from '../state.svelte.js';
@@ -18,7 +16,6 @@
   import SongButton from './SongButton.svelte';
   import { parseSong, parseStamp, formatStamp } from '../song.svelte.js';
   import { ownedBadges, shortBio, bannerFocus } from '../format.js';
-  import { SOCIALS, cleanConnections, socialName } from '../connections.js';
   import { EMOJI } from '../emoji.js';
   import { api, pinMedia } from '../api.js';
   import Security from './Security.svelte';
@@ -227,12 +224,7 @@
     }
   }
   let portalOpen = $state(false);
-  let profilePart = $state(ui.profileFocus === 'connections' ? 'connections' : 'identity');
-  ui.profileFocus = '';
-  let connectUrl = $state('');
-  let connectBusy = $state(false);
-  let connectError = $state('');
-  let connectField = $state(null);
+  let profilePart = $state('identity');
   const page = $derived(ui.userPage === 'look' || ui.userPage === 'privacy' || !ui.userPage ? 'profile' : ui.userPage === 'advanced' ? 'developer' : ui.userPage === 'notify' ? 'sounds' : ui.userPage);
   $effect(() => {
     if (page !== 'account') {
@@ -307,7 +299,6 @@
     songStart: ui.me?.songStart ? formatStamp(ui.me.songStart) : '',
     songAutoplay: !!ui.me?.songAutoplay,
     timezone: ui.me?.timezone || '',
-    connections: cleanConnections(ui.me?.connections),
   });
 
   const fonts = [
@@ -762,97 +753,6 @@
     form.aliases = form.aliases.filter((_, i) => i !== index);
   }
 
-  function applyConnections(list) {
-    const next = cleanConnections(list);
-    form.connections = next;
-    ui.me = { ...ui.me, connections: next };
-    if (ui.popout?.user?.id === ui.me.id) {
-      ui.popout = { ...ui.popout, user: { ...ui.popout.user, connections: next, roles: ui.popout.user.roles || [] } };
-    }
-  }
-
-  $effect(() => {
-    const next = cleanConnections(ui.me?.connections);
-    const same = next.length === form.connections.length && next.every((row, index) => row.url === form.connections[index]?.url && row.name === form.connections[index]?.name);
-    if (!same) form.connections = next;
-  });
-
-  $effect(() => {
-    if (profilePart !== 'connections') return;
-    const onPaste = (event) => {
-      const text = event.clipboardData?.getData('text') || '';
-      const link = profileLink(text);
-      if (!link || !/^https:\/\/([a-z0-9-]+\.)?(anilist\.co|spotify\.com|steamcommunity\.com|xbox\.com|psnprofiles\.com|twitch\.tv|youtube\.com|github\.com|x\.com|twitter\.com|instagram\.com|tiktok\.com|reddit\.com|roblox\.com|soundcloud\.com|epicgames\.com|fortnite\.com)(\/|$)/i.test(link)) return;
-      if (event.target === connectField) return;
-      event.preventDefault();
-      connectUrl = text.trim();
-      connectProfile(text.trim());
-    };
-    window.addEventListener('paste', onPaste);
-    return () => window.removeEventListener('paste', onPaste);
-  });
-
-  function profileLink(value) {
-    let raw = String(value || '').trim();
-    if (!raw) return '';
-    if (!/^[a-z][a-z0-9+.-]*:/i.test(raw)) raw = 'https://' + raw.replace(/^\/+/, '');
-    return raw;
-  }
-
-  async function openSocial(social) {
-    connectError = '';
-    if (social.id === 'steam' || social.id === 'epic') {
-      try {
-        const data = await api('/api/connect/' + social.id + '/start', { method: 'POST', body: {} });
-        if (!data.url) throw new Error('Could not open ' + social.name);
-        window.location.href = data.url;
-      } catch (err) {
-        connectError = err.message || ('Could not open ' + social.name);
-        toast(connectError);
-      }
-      return;
-    }
-    const opened = window.open(social.open, '_blank', 'noopener');
-    if (!opened) {
-      connectError = 'Allow pop-ups, then click Connect again.';
-      toast(connectError);
-    }
-    connectUrl = '';
-    queueMicrotask(() => connectField?.focus());
-  }
-
-  async function connectProfile(raw) {
-    const url = profileLink(typeof raw === 'string' ? raw : connectUrl);
-    if (connectBusy) return;
-    if (!url) {
-      connectError = 'Paste the profile link from the address bar.';
-      toast(connectError);
-      return;
-    }
-    connectBusy = true;
-    connectError = '';
-    try {
-      const data = await api('/api/me/connections', { method: 'POST', body: { url } });
-      applyConnections(data.user?.connections);
-      connectUrl = '';
-      toast(data.connection ? 'Connected ' + (data.connection.name || socialName(data.connection.service)) : 'Connected');
-    } catch (err) {
-      connectError = err.message || 'Could not connect that profile';
-      toast(connectError);
-    } finally {
-      connectBusy = false;
-    }
-  }
-
-  async function removeConnection(service) {
-    try {
-      const data = await api('/api/me/connections/' + encodeURIComponent(service), { method: 'DELETE' });
-      applyConnections(data.user?.connections);
-    } catch (err) {
-      toast(err.message);
-    }
-  }
-
   async function save() {
     try {
       await Promise.all([inflight.avatarUrl, inflight.bannerUrl].filter(Boolean));
@@ -886,7 +786,7 @@
       <button class:on={page === 'profile'} onclick={() => { ui.userPage = 'profile'; profilePart = 'identity'; lookOpen = ''; }}><User size={16} /> {t('Profile')}</button>
       {#if page === 'profile'}
         <div class="profile-subs">
-          {#each [['identity', 'Identity'], ['connections', 'Connections'], ['looks', 'Looks'], ['about', 'About'], ['privacy', 'Privacy']] as [id, label]}
+          {#each [['identity', 'Identity'], ['looks', 'Looks'], ['about', 'About'], ['privacy', 'Privacy']] as [id, label]}
             <button type="button" class:on={profilePart === id} onclick={() => { profilePart = id; lookOpen = ''; }}>{label}</button>
           {/each}
         </div>
@@ -1268,34 +1168,6 @@
               <div class="field"><label>Username</label><input bind:value={form.username} maxlength="32" /></div>
               <div class="field"><label>Display name</label><input bind:value={form.displayName} maxlength="32" /></div>
             </section>
-            {:else if profilePart === 'connections'}
-            <section class="look-sec">
-              <h3><Link size={16} class="sec-ico" /> Connections</h3>
-              <p class="look-note">Epic and Steam open a sign-in link and come back with the name on that account. For the others, copy your profile address and paste it here.</p>
-              {#if connectError}<p class="hint">{connectError}</p>{/if}
-              <div class="connect-list">
-                {#each SOCIALS as social (social.id)}
-                  {@const linked = form.connections.find((row) => row.service === social.id)}
-                  <div class="connect-row">
-                    <ConnectionIcon id={social.id} />
-                    <div>
-                      <strong>{social.name}</strong>
-                      {#if linked}<a href={linked.url} target="_blank" rel="noopener noreferrer">{linked.name}</a>{:else}<span>Not connected</span>{/if}
-                    </div>
-                    {#if linked}
-                      <button type="button" onclick={() => removeConnection(social.id)}>Remove</button>
-                    {:else}
-                      <button type="button" onclick={() => openSocial(social)}>Connect</button>
-                    {/if}
-                  </div>
-                {/each}
-              </div>
-              <div class="field">
-                <label>Profile link</label>
-                <input bind:this={connectField} bind:value={connectUrl} maxlength="300" placeholder="github.com/your-name" onpaste={(event) => { const text = event.clipboardData?.getData('text') || ''; if (text.trim()) { event.preventDefault(); connectUrl = text.trim(); connectProfile(text.trim()); } }} onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); connectProfile(); } }} />
-              </div>
-              <button type="button" class="btn brand" disabled={connectBusy} onclick={connectProfile}>{connectBusy ? 'Reading profile…' : 'Connect profile'}</button>
-            </section>
             {:else if profilePart === 'looks'}
             <section class="look-sec">
               <h3><Palette size={16} class="sec-ico" /> Profile theme</h3>
@@ -1652,7 +1524,6 @@
               </div>
             </div>
           </div>
-          <ConnectionsCard connections={form.connections} stacked={true} />
         </div>
       </div>
       {/if}
