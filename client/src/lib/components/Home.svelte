@@ -5,12 +5,15 @@
   import { t } from '../i18n.svelte.js';
   import { getApiBase } from '../api.js';
   import DeveloperDocs from './DeveloperDocs.svelte';
+  import Guide from './Guide.svelte';
   import Legal from './Legal.svelte';
   import { legalPageFromPath } from '../legal.js';
-  import { openAuthPage, openLegalLink, plainClick } from '../site.js';
+  import { guideIdFromPath } from '../guide.js';
+  import { openAuthPage, openLegalLink, plainClick, goPath } from '../site.js';
 
   let theme = $state(localStorage.getItem('nebula-home-theme') === 'light' ? 'light' : 'dark');
   let docs = $state(false);
+  let guide = $state('');
   let legal = $state('');
   let online = $state(null);
   let onlineState = $state('loading');
@@ -44,15 +47,18 @@
 
   function readPath() {
     const path = location.pathname.replace(/\/+$/, '');
-    const nextDocs = new URLSearchParams(location.search).get('docs') === '1' || path.endsWith('/developers');
+    const nextGuide = guideIdFromPath(path);
+    const nextDocs = !nextGuide && (new URLSearchParams(location.search).get('docs') === '1' || path.endsWith('/developers'));
+    guide = nextGuide;
     docs = nextDocs;
-    legal = nextDocs ? '' : legalPageFromPath(path);
+    legal = nextGuide || nextDocs ? '' : legalPageFromPath(path);
   }
 
   if (typeof location !== 'undefined') readPath();
 
   function goHome() {
     docs = false;
+    guide = '';
     legal = '';
     const path = location.pathname.replace(/\/+$/, '');
     if (path && path !== '/') {
@@ -66,12 +72,24 @@
     if (event && !plainClick(event)) return;
     openLegalLink(event, id);
     docs = false;
+    guide = '';
     legal = id;
+    toTop();
+  }
+
+  function openGuide(event, id = 'home') {
+    if (event && !plainClick(event)) return;
+    event?.preventDefault();
+    docs = false;
+    legal = '';
+    guide = id || 'home';
+    goPath(id && id !== 'home' ? '/docs/' + id : '/docs');
     toTop();
   }
 
   function openDocs() {
     docs = true;
+    guide = '';
     legal = '';
     requestAnimationFrame(() => document.querySelector('.home')?.scrollTo({ top: 0 }));
   }
@@ -118,13 +136,15 @@
       Nebula
     </button>
     <nav class="nav" aria-label="Site">
-      <button type="button" class:on={!docs && !legal} onclick={goHome}>{t('Home')}</button>
+      <button type="button" class:on={!docs && !legal && !guide} onclick={goHome}>{t('Home')}</button>
       {#if !desktop}
         <a href={downloadUrl} download="Nebula.exe">{t('Download')}</a>
       {/if}
+      <a href="/docs" class:on={!!guide} onclick={(event) => openGuide(event, 'home')}>Docs</a>
       <button type="button" class:on={docs} onclick={openDocs}>{t('Developers')}</button>
     </nav>
     <div class="tools">
+      <a class="tool-docs" href="/docs" class:on={!!guide} onclick={(event) => openGuide(event, 'home')}>Docs</a>
       <button class="theme" type="button" onclick={toggleTheme} aria-label={theme === 'dark' ? 'Switch to light' : 'Switch to dark'}>
         {#if theme === 'dark'}
           <Sun size={16} />
@@ -145,6 +165,10 @@
     <section class="home-docs">
       <DeveloperDocs onback={goHome} />
     </section>
+  {:else if guide}
+    <section class="home-docs">
+      <Guide id={guide} onopen={openGuide} />
+    </section>
   {:else if legal}
     <section class="home-docs">
       <Legal id={legal} />
@@ -161,6 +185,7 @@
         {/if}
         <a class="cta" href="/register" onclick={(event) => openAuth('register', event)}>{t('Sign up')}</a>
         <a class="ghost" href="/login" onclick={(event) => openAuth('login', event)}>{t('Login')}</a>
+        <a class="ghost" href="/docs" onclick={(event) => openGuide(event, 'home')}>Docs</a>
         <button class="ghost" type="button" onclick={openDocs}>{t('Developers')}</button>
       </div>
       <p class="live">
@@ -328,10 +353,23 @@
     text-decoration: none;
   }
   .nav a:hover { color: #fff; }
-  .nav button.on {
+  .nav button.on, .nav a.on {
     background: #f4f1ff;
     color: #1a1028;
   }
+  .tool-docs {
+    display: none;
+    align-items: center;
+    padding: 8px 12px;
+    border-radius: 999px;
+    color: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: none;
+    background: rgba(12, 8, 24, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+  }
+  .tool-docs.on { background: #f4f1ff; color: #1a1028; }
   .legal-foot {
     display: flex;
     flex-wrap: wrap;
@@ -595,6 +633,7 @@
   @media (max-width: 980px) {
     .bar { grid-template-columns: auto 1fr; }
     .nav { display: none; }
+    .tool-docs { display: inline-flex; }
     .signup, .login { white-space: nowrap; padding: 8px 12px; }
     .home-docs { width: calc(100% - 16px); padding: 16px 14px 28px; }
     .hero, .features { grid-template-columns: 1fr; }

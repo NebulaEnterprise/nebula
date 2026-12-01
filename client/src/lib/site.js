@@ -11,7 +11,7 @@ export function authPageFromPath(pathname) {
   return AUTH_PAGES.includes(part) ? part : '';
 }
 
-const DIRECT_PAGES = new Set(['terms', 'privacy', 'guidelines', 'login', 'register', 'developers']);
+const DIRECT_PAGES = new Set(['terms', 'privacy', 'guidelines', 'login', 'register', 'developers', 'docs']);
 
 export function claimDirectLink() {
   if (typeof location === 'undefined') return;

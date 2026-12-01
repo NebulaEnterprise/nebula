@@ -25,6 +25,7 @@
   import Switcher from './lib/components/Switcher.svelte';
   import DesktopChrome from './lib/components/DesktopChrome.svelte';
   import { legalPageFromPath } from './lib/legal.js';
+  import { guideIdFromPath } from './lib/guide.js';
   import { authPageFromPath, claimDirectLink } from './lib/site.js';
 
   claimDirectLink();
@@ -36,7 +37,8 @@
     }
   }
 
-  let siteLegal = $state(typeof location !== 'undefined' && !!legalPageFromPath(location.pathname));
+  let siteGuide = $state(typeof location !== 'undefined' && !!guideIdFromPath(location.pathname));
+  let siteLegal = $state(typeof location !== 'undefined' && !guideIdFromPath(location.pathname) && !!legalPageFromPath(location.pathname));
 
   $effect(() => {
     ui.activity;
@@ -184,7 +186,8 @@
 
   onMount(() => {
     const syncRoute = () => {
-      const legal = !!legalPageFromPath(location.pathname);
+      siteGuide = !!guideIdFromPath(location.pathname);
+      const legal = !siteGuide && !!legalPageFromPath(location.pathname);
       siteLegal = legal;
       if (ui.addingAccount) return;
       const auth = authPageFromPath(location.pathname);
@@ -414,8 +417,8 @@
       <i></i>
     </div>
   </div>
-{:else if siteLegal || !ui.me}
-  {#if !siteLegal && (ui.addingAccount || ui.authGate)}
+{:else if siteGuide || siteLegal || !ui.me}
+  {#if !siteGuide && !siteLegal && (ui.addingAccount || ui.authGate)}
     <Auth />
   {:else}
     <Home />
