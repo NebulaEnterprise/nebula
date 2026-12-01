@@ -2,6 +2,102 @@ export function shortBio(text) {
   return String(text || '').replace(/\s+/g, ' ').trim().slice(0, 29);
 }
 
+export const RELATIONSHIP_OPTIONS = [
+  ['', 'Add'],
+  ['single', 'Single'],
+  ['relationship', 'In a relationship'],
+  ['engaged', 'Engaged'],
+  ['married', 'Married'],
+  ['complicated', "It's complicated"],
+];
+
+export function parseBirthday(value) {
+  const match = String(value || '').trim().match(/^(?:\d{4}-)?(\d{2})-(\d{2})$/);
+  if (!match) return null;
+  const month = Number(match[1]);
+  const day = Number(match[2]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const probe = new Date(Date.UTC(2000, month - 1, day));
+  if (probe.getUTCMonth() !== month - 1 || probe.getUTCDate() !== day) return null;
+  return { month, day };
+}
+
+export function zodiacSign(month, day) {
+  const signs = [
+    [1, 19, 'Capricorn'],
+    [2, 18, 'Aquarius'],
+    [3, 20, 'Pisces'],
+    [4, 19, 'Aries'],
+    [5, 20, 'Taurus'],
+    [6, 20, 'Gemini'],
+    [7, 22, 'Cancer'],
+    [8, 22, 'Leo'],
+    [9, 22, 'Virgo'],
+    [10, 22, 'Libra'],
+    [11, 21, 'Scorpio'],
+    [12, 21, 'Sagittarius'],
+    [12, 31, 'Capricorn'],
+  ];
+  for (const [endMonth, endDay, name] of signs) {
+    if (month < endMonth || (month === endMonth && day <= endDay)) return name;
+  }
+  return 'Capricorn';
+}
+
+export function birthdayLabel(value) {
+  const parsed = parseBirthday(value);
+  if (!parsed) return '';
+  const date = new Date(Date.UTC(2000, parsed.month - 1, parsed.day));
+  const monthName = date.toLocaleString('en-US', { month: 'long', timeZone: 'UTC' });
+  return monthName + ' ' + parsed.day + ' · ' + zodiacSign(parsed.month, parsed.day);
+}
+
+export function languageList(value) {
+  const raw = Array.isArray(value) ? value.join(',') : String(value || '');
+  const out = [];
+  for (const part of raw.split(/[,·|/]+/)) {
+    const clean = part.trim().replace(/\s+/g, ' ').slice(0, 24);
+    if (!clean) continue;
+    const shown = /^[a-z]{2,3}$/i.test(clean) ? clean.toUpperCase() : clean;
+    if (out.some((item) => item.toLowerCase() === shown.toLowerCase())) continue;
+    out.push(shown);
+    if (out.length === 8) break;
+  }
+  return out;
+}
+
+export function languageLabel(value) {
+  return languageList(value).join(' · ');
+}
+
+export function relationshipLabel(value) {
+  const row = RELATIONSHIP_OPTIONS.find((item) => item[0] === value);
+  return row && row[0] ? row[1] : '';
+}
+
+export function websiteHref(value) {
+  const text = String(value || '').trim();
+  if (!text) return '';
+  try {
+    const url = new URL(/^https?:\/\//i.test(text) ? text : 'https://' + text);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return '';
+    return url.href;
+  } catch {
+    return '';
+  }
+}
+
+export function websiteLabel(value) {
+  const href = websiteHref(value);
+  if (!href) return '';
+  try {
+    const url = new URL(href);
+    return (url.hostname + url.pathname).replace(/\/$/, '').replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+}
+
 export function bannerFocus(user) {
   const pos = user && user.bannerPos;
   const axis = (value) => {

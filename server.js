@@ -3038,6 +3038,50 @@ function cleanBannerPos(value) {
   return { x: axis(src.x), y: axis(src.y) };
 }
 
+function cleanDetail(value, max) {
+  return String(value || '').replace(/[\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
+function cleanBirthday(value) {
+  const match = String(value || '').trim().match(/^(?:\d{4}-)?(\d{2})-(\d{2})$/);
+  if (!match) return '';
+  const month = Number(match[1]);
+  const day = Number(match[2]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return '';
+  const probe = new Date(Date.UTC(2000, month - 1, day));
+  if (probe.getUTCMonth() !== month - 1 || probe.getUTCDate() !== day) return '';
+  return String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+}
+
+function cleanLanguages(value) {
+  const raw = Array.isArray(value) ? value.join(',') : String(value || '');
+  const out = [];
+  for (const part of raw.split(/[,·|/]+/)) {
+    const clean = cleanDetail(part, 24);
+    if (!clean) continue;
+    const shown = /^[a-z]{2,3}$/i.test(clean) ? clean.toUpperCase() : clean;
+    if (out.some((item) => item.toLowerCase() === shown.toLowerCase())) continue;
+    out.push(shown);
+    if (out.length === 8) break;
+  }
+  return out;
+}
+
+function cleanWebsite(value) {
+  let text = String(value || '').trim().slice(0, 200);
+  if (!text) return '';
+  if (!/^https?:\/\//i.test(text)) text = 'https://' + text;
+  try {
+    const url = new URL(text);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return '';
+    return url.href.slice(0, 200);
+  } catch (_) {
+    return '';
+  }
+}
+
+const RELATIONSHIP_CHOICES = new Set(['single', 'relationship', 'engaged', 'married', 'complicated']);
+
 function publicUser(u, viewer) {
   if (!u) return null;
   const seen = seenFor(u, viewer || u);
@@ -3051,6 +3095,12 @@ function publicUser(u, viewer) {
     bio: String(u.bio || '').replace(/\s+/g, ' ').trim().slice(0, 29),
     aboutMe: u.aboutMe || '',
     pronouns: u.pronouns || '',
+    birthday: cleanBirthday(u.birthday),
+    location: cleanDetail(u.location, 40),
+    languages: cleanLanguages(u.languages),
+    website: cleanWebsite(u.website),
+    occupation: cleanDetail(u.occupation, 40),
+    relationship: RELATIONSHIP_CHOICES.has(u.relationship) ? u.relationship : '',
     aliases: Array.isArray(u.aliases) ? u.aliases.slice(0, 10) : [],
     status: seen.status,
     statusChoice: self ? (u.status || 'online') : undefined,
@@ -4829,6 +4879,30 @@ app.patch('/api/me', auth, (req, res) => {
   if (bio !== undefined) req.user.bio = String(bio).replace(/\s+/g, ' ').trim().slice(0, 29);
   if (aboutMe !== undefined) req.user.aboutMe = String(aboutMe).slice(0, 190);
   if (pronouns !== undefined) req.user.pronouns = String(pronouns).slice(0, 40);
+  const detailBody = req.body || {};
+  let nextBirthday;
+  let nextWebsite;
+  let nextRelationship;
+  if (detailBody.birthday !== undefined) {
+    const raw = String(detailBody.birthday || '').trim();
+    nextBirthday = raw ? cleanBirthday(raw) : '';
+    if (raw && !nextBirthday) return res.status(400).json({ error: 'Pick a real birthday' });
+  }
+  if (detailBody.website !== undefined) {
+    const raw = String(detailBody.website || '').trim();
+    nextWebsite = raw ? cleanWebsite(raw) : '';
+    if (raw && !nextWebsite) return res.status(400).json({ error: 'Use a website address' });
+  }
+  if (detailBody.relationship !== undefined) {
+    nextRelationship = String(detailBody.relationship || '');
+    if (nextRelationship && !RELATIONSHIP_CHOICES.has(nextRelationship)) return res.status(400).json({ error: 'Pick a relationship' });
+  }
+  if (nextBirthday !== undefined) req.user.birthday = nextBirthday;
+  if (detailBody.location !== undefined) req.user.location = cleanDetail(detailBody.location, 40);
+  if (detailBody.languages !== undefined) req.user.languages = cleanLanguages(detailBody.languages);
+  if (nextWebsite !== undefined) req.user.website = nextWebsite;
+  if (detailBody.occupation !== undefined) req.user.occupation = cleanDetail(detailBody.occupation, 40);
+  if (nextRelationship !== undefined) req.user.relationship = nextRelationship;
   if (timezone !== undefined) req.user.timezone = cleanZone(timezone);
   if (customStatus !== undefined) req.user.customStatus = String(customStatus).slice(0, 128);
   if (req.body && req.body.activity !== undefined) {

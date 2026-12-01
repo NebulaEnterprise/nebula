@@ -2135,6 +2135,12 @@ function adoptMe(members) {
     && (mine.customStatus || '') === (ui.me.customStatus || '')
     && (mine.bio || '') === (ui.me.bio || '')
     && (mine.aboutMe || '') === (ui.me.aboutMe || '')
+    && (mine.birthday || '') === (ui.me.birthday || '')
+    && (mine.location || '') === (ui.me.location || '')
+    && JSON.stringify(mine.languages || []) === JSON.stringify(ui.me.languages || [])
+    && (mine.website || '') === (ui.me.website || '')
+    && (mine.occupation || '') === (ui.me.occupation || '')
+    && (mine.relationship || '') === (ui.me.relationship || '')
     && (mine.songFile || '') === (ui.me.songFile || '')
     && (mine.songUrl || '') === (ui.me.songUrl || '')
     && (mine.songError || '') === (ui.me.songError || '')
@@ -2157,6 +2163,12 @@ function adoptMe(members) {
     pronouns: mine.pronouns ?? ui.me.pronouns,
     bio: mine.bio ?? ui.me.bio,
     aboutMe: mine.aboutMe ?? ui.me.aboutMe,
+    birthday: mine.birthday ?? ui.me.birthday,
+    location: mine.location ?? ui.me.location,
+    languages: mine.languages ?? ui.me.languages,
+    website: mine.website ?? ui.me.website,
+    occupation: mine.occupation ?? ui.me.occupation,
+    relationship: mine.relationship ?? ui.me.relationship,
     shownBadges: Array.isArray(mine.shownBadges) ? mine.shownBadges : ui.me.shownBadges,
     showcase: mine.showcase ?? null,
     tagChoices: Array.isArray(mine.tagChoices) ? mine.tagChoices : (ui.me.tagChoices || []),
@@ -4318,7 +4330,7 @@ function wirePlaying() {
 export async function saveMe(body) {
   const previous = ui.me;
   const pending = { ...ui.me };
-  for (const key of ['displayName', 'username', 'aliases', 'pronouns', 'bio', 'aboutMe', 'customStatus', 'status', 'nameEffect', 'nameFont', 'profileStyle', 'avatarColor', 'accentColor', 'showcaseServerId', 'showcaseBadge', 'songUrl', 'songStart', 'songAutoplay', 'timezone']) {
+  for (const key of ['displayName', 'username', 'aliases', 'pronouns', 'bio', 'aboutMe', 'birthday', 'location', 'languages', 'website', 'occupation', 'relationship', 'customStatus', 'status', 'nameEffect', 'nameFont', 'profileStyle', 'avatarColor', 'accentColor', 'showcaseServerId', 'showcaseBadge', 'songUrl', 'songStart', 'songAutoplay', 'timezone']) {
     if (body[key] !== undefined) pending[key] = body[key];
   }
   if (Array.isArray(body.shownBadges)) pending.shownBadges = body.shownBadges;

@@ -572,7 +572,7 @@ const pages = {
       list([
         { lead: 'Identity.', text: 'Username, display name, and aliases. Aliases show on the profile. They are not extra usernames. You can add 10.' },
         { lead: 'Looks.', text: 'Avatar, banner, colors, and name style. Drag a banner to reposition it.' },
-        { lead: 'About.', text: 'Pronouns, a short bio with an emoji, a longer about section, and a profile song from a YouTube link.' },
+        { lead: 'About.', text: 'Pronouns, a short bio with an emoji, a longer about section, a profile song, and details such as birthday, location, languages, website, occupation, and relationship.' },
         { lead: 'Badges.', text: 'Which badges show, which one sits next to your name, and a server tag.', id: 'profile/badges' },
       ]),
     ],

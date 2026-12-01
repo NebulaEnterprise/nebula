@@ -1,5 +1,6 @@
 <script>
   import { User, AtSign, Tags, Smile, Clock, Circle, MessageSquare, MoreHorizontal, Plus, X, Gamepad2, Crown, Shield } from '@lucide/svelte';
+  import ProfileFacts from './ProfileFacts.svelte';
   import Name from './Name.svelte';
   import Photo from './Photo.svelte';
   import MoonBadge from './MoonBadge.svelte';
@@ -318,6 +319,7 @@
           <div class="profile-row"><span><Smile size={14} /> Pronouns</span><strong>{u.pronouns}</strong></div>
         {/if}
       </section>
+      <ProfileFacts user={u} />
       <section class="profile-panel">
         <div class="profile-row"><span><Clock size={14} /> Last seen</span><strong>{profileSeen(u, nowClock.t)}</strong></div>
         {#if localClock(u, nowClock.t)}

@@ -2714,6 +2714,16 @@ html.paint-mention .mention {
 .alias-line { display: flex; gap: 8px; align-items: center; }
 .alias-line input { flex: 1; min-width: 0; }
 .alias-row { align-items: flex-start; }
+.field label.with-icon { display: inline-flex; align-items: center; gap: 6px; }
+.birth-row { display: flex; gap: 8px; }
+.birth-row select { flex: 1; min-width: 0; }
+.profile-facts .fact + .fact { border-top: 1px solid rgba(255,255,255,0.06); margin-top: 4px; }
+.profile-facts h4 { margin: 10px 0 0; font-size: 13px; font-weight: 750; color: #fff; }
+.profile-facts .fact:first-child h4 { margin-top: 8px; }
+.profile-facts .profile-row { border-top: 0; padding-top: 2px; padding-bottom: 10px; }
+.profile-facts .profile-row strong { max-width: 58%; justify-content: flex-end; overflow-wrap: anywhere; text-align: right; }
+.profile-facts .profile-row a { color: inherit; text-decoration: none; }
+.profile-facts .profile-row a:hover { text-decoration: underline; }
 .profile-row .alias-names {
   display: block; max-width: 220px; text-align: right; font-weight: 650;
   line-height: 1.45; white-space: normal;

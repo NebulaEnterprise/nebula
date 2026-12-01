@@ -1,5 +1,5 @@
 <script>
-  import { ChevronLeft, ChevronRight, X, Check, User, AtSign, Tags, Smile, Clock, Circle, Palette, Shield, Eye, EyeOff, Image, Images, Music, Moon, Sun, Sparkles, Droplet, Monitor, Award, Code, Flag, Plus, Users, KeyRound, Volume2, Headphones, Keyboard, Languages } from '@lucide/svelte';
+  import { ChevronLeft, ChevronRight, X, Check, User, AtSign, Tags, Smile, Clock, Circle, Palette, Shield, Eye, EyeOff, Image, Images, Music, Moon, Sun, Sparkles, Droplet, Monitor, Award, Code, Flag, Plus, Users, KeyRound, Volume2, Headphones, Keyboard, Languages, Cake, MapPin, Link, Briefcase, Heart } from '@lucide/svelte';
   import Language from './Language.svelte';
   import { t } from '../i18n.svelte.js';
   import { ui, nowClock, saveMe, logout, toast, saveRecovery, savedAccounts, switchAccount, addAccount } from '../state.svelte.js';
@@ -15,7 +15,8 @@
   import TagPill from './TagPill.svelte';
   import SongButton from './SongButton.svelte';
   import { parseSong, parseStamp, formatStamp } from '../song.svelte.js';
-  import { ownedBadges, shortBio, bannerFocus } from '../format.js';
+  import { ownedBadges, shortBio, bannerFocus, parseBirthday, birthdayLabel, RELATIONSHIP_OPTIONS } from '../format.js';
+  import ProfileFacts from './ProfileFacts.svelte';
   import { openLegalLink } from '../site.js';
   import { EMOJI } from '../emoji.js';
   import { api, pinMedia } from '../api.js';
@@ -277,6 +278,12 @@
     aliases: Array.isArray(ui.me?.aliases) ? [...ui.me.aliases] : [],
     displayName: ui.me?.displayName || '',
     pronouns: ui.me?.pronouns || '',
+    birthday: ui.me?.birthday || '',
+    location: ui.me?.location || '',
+    languages: Array.isArray(ui.me?.languages) ? ui.me.languages.join(', ') : (ui.me?.languages || ''),
+    website: ui.me?.website || '',
+    occupation: ui.me?.occupation || '',
+    relationship: ui.me?.relationship || '',
     bio: shortBio(ui.me?.bio),
     shownBadges: Array.isArray(ui.me?.shownBadges) ? [...ui.me.shownBadges] : null,
     showcaseServerId: ui.me?.showcaseServerId || '',
@@ -321,6 +328,31 @@
   ];
 
   let aboutDraft = $state(ui.me?.aboutMe || '');
+  const startingBirthday = parseBirthday(ui.me?.birthday);
+  let birthMonth = $state(startingBirthday ? String(startingBirthday.month).padStart(2, '0') : '');
+  let birthDay = $state(startingBirthday ? String(startingBirthday.day).padStart(2, '0') : '');
+  const birthdayDays = $derived.by(() => {
+    const month = Number(birthMonth);
+    const count = month ? new Date(Date.UTC(2000, month, 0)).getUTCDate() : 31;
+    return Array.from({ length: count }, (_, index) => index + 1);
+  });
+  const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+  function syncBirthday() {
+    form.birthday = birthMonth && birthDay ? birthMonth + '-' + birthDay : '';
+  }
+
+  function setBirthMonth(value) {
+    birthMonth = value;
+    const limit = value ? new Date(Date.UTC(2000, Number(value), 0)).getUTCDate() : 31;
+    if (Number(birthDay) > limit) birthDay = '';
+    syncBirthday();
+  }
+
+  function setBirthDay(value) {
+    birthDay = value;
+    syncBirthday();
+  }
   const statusName = { online: 'Online', idle: 'Idle', dnd: 'Do not disturb', offline: 'Invisible' };
   const statusColor = { online: '#3ecf8e', idle: '#f0b429', dnd: '#f06a6a', offline: '#8b8e98' };
   let bioEmojiOpen = $state(false);
@@ -1322,6 +1354,36 @@
                 </div>
               </div>
               <div class="field"><label>Pronouns</label><input bind:value={form.pronouns} maxlength="40" placeholder="Add your pronouns" /></div>
+              <div class="field">
+                <label class="with-icon"><Cake size={14} /> Birthday</label>
+                <div class="birth-row">
+                  <select value={birthMonth} onchange={(event) => setBirthMonth(event.target.value)}>
+                    <option value="">Month</option>
+                    {#each months as name, index}
+                      <option value={String(index + 1).padStart(2, '0')}>{name}</option>
+                    {/each}
+                  </select>
+                  <select value={birthDay} onchange={(event) => setBirthDay(event.target.value)}>
+                    <option value="">Day</option>
+                    {#each birthdayDays as day}
+                      <option value={String(day).padStart(2, '0')}>{day}</option>
+                    {/each}
+                  </select>
+                </div>
+                <p class="hint">{birthdayLabel(form.birthday) || 'Shown on your profile with your zodiac sign.'}</p>
+              </div>
+              <div class="field"><label class="with-icon"><MapPin size={14} /> Location</label><input bind:value={form.location} maxlength="40" placeholder="Belgium BE" /></div>
+              <div class="field"><label class="with-icon"><Languages size={14} /> Languages</label><input bind:value={form.languages} maxlength="80" placeholder="EN, NL, AR" /><p class="hint">Separate languages with commas.</p></div>
+              <div class="field"><label class="with-icon"><Link size={14} /> Website</label><input bind:value={form.website} maxlength="200" placeholder="https://example.com" /></div>
+              <div class="field"><label class="with-icon"><Briefcase size={14} /> Occupation</label><input bind:value={form.occupation} maxlength="40" placeholder="Student" /></div>
+              <div class="field">
+                <label class="with-icon"><Heart size={14} /> Relationship</label>
+                <select bind:value={form.relationship}>
+                  {#each RELATIONSHIP_OPTIONS as [value, label]}
+                    <option value={value}>{label}</option>
+                  {/each}
+                </select>
+              </div>
               <button type="button" class="bg-row" onclick={() => togglePanel('aliases')}>
                 <span class="copy"><strong>Aliases</strong><em>{aliasLabel}</em></span>
                 <ChevronRight size={16} class="row-chev" />
@@ -1509,6 +1571,7 @@
                   <div class="profile-row"><span><Smile size={14} /> Pronouns</span><strong>{form.pronouns}</strong></div>
                 {/if}
               </section>
+              <ProfileFacts user={form} />
               <section class="profile-panel">
                 <div class="profile-row"><span><Clock size={14} /> Last seen</span><strong>{profileSeen(ui.me, nowClock.t)}</strong></div>
                 <div class="profile-row"><span><Circle size={14} /> Online status</span><strong><i style="background:{statusColor[form.status] || statusColor.offline}"></i>{statusName[form.status] || 'Offline'}</strong></div>
