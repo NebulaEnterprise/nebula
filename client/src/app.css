@@ -2741,6 +2741,13 @@ html.paint-mention .mention {
   font-weight: 650;
 }
 .profile-facts .profile-row strong { max-width: 58%; justify-content: flex-end; overflow-wrap: anywhere; text-align: right; }
+.profile-facts .profile-row:has(.birth-value) { align-items: flex-start; }
+.profile-facts .profile-row strong.birth-value {
+  max-width: none; flex-direction: column; align-items: center; justify-content: flex-start;
+  overflow-wrap: normal; text-align: center; line-height: 1.25; gap: 1px;
+}
+.profile-facts .birth-value > span { white-space: nowrap; }
+.profile-facts .birth-value em { font-style: normal; font-weight: 650; }
 .profile-facts .profile-row a { color: inherit; text-decoration: none; }
 .profile-facts .profile-row a:hover { text-decoration: underline; }
 .profile-row .alias-names {

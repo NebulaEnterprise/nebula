@@ -68,16 +68,24 @@ export function birthdayAge(value) {
   return age >= 0 ? age : null;
 }
 
-export function birthdayLabel(value) {
+export function birthdayParts(value) {
   const parsed = parseBirthday(value);
-  if (!parsed) return '';
+  if (!parsed) return null;
   const date = new Date(Date.UTC(parsed.year || 2000, parsed.month - 1, parsed.day));
-  const monthName = date.toLocaleString('en-US', { month: 'long', timeZone: 'UTC' });
+  const monthName = date.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' });
   const sign = zodiacSign(parsed.month, parsed.day);
-  if (!parsed.year) return monthName + ' ' + parsed.day + ' · ' + sign;
-  const age = birthdayAge(value);
-  const years = age === 1 ? '1 year' : age + ' years';
-  return monthName + ' ' + parsed.day + ', ' + parsed.year + ' · ' + sign + ' · ' + years;
+  let line = monthName + ' ' + parsed.day;
+  if (parsed.year) {
+    const age = birthdayAge(value);
+    const years = age === 1 ? '1 year old' : age + ' years old';
+    line += ', ' + parsed.year + ' - ' + years;
+  }
+  return { line, sign };
+}
+
+export function birthdayLabel(value) {
+  const parts = birthdayParts(value);
+  return parts ? parts.line : '';
 }
 
 export function languageList(value) {

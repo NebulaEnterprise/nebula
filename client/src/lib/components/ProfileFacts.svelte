@@ -1,6 +1,6 @@
 <script>
   import { Cake, MapPin, Languages, Link, Briefcase, Heart } from '@lucide/svelte';
-  import { birthdayLabel, languageLabel, relationshipLabel, websiteHref, websiteLabel } from '../format.js';
+  import { birthdayParts, languageLabel, relationshipLabel, websiteHref, websiteLabel } from '../format.js';
 
   let {
     birthday = '',
@@ -11,10 +11,11 @@
     relationship = '',
   } = $props();
 
+  const birth = $derived(birthdayParts(birthday));
   const rows = $derived.by(() => {
     const site = websiteHref(website);
     return [
-      { icon: Cake, label: 'Birthday', value: birthdayLabel(birthday) },
+      { icon: Cake, label: 'Birthday', value: birth?.line || '', sign: birth?.sign || '' },
       { icon: MapPin, label: 'Location', value: String(location || '').trim() },
       { icon: Languages, label: 'Languages', value: languageLabel(languages) },
       { icon: Link, label: 'Website', value: websiteLabel(website), href: site },
@@ -30,12 +31,13 @@
       {@const Icon = row.icon}
       <div class="profile-row">
         <span><Icon size={14} /> {row.label}</span>
-        <strong>
+        <strong class:birth-value={!!row.sign}>
           {#if row.href}
             <a href={row.href} target="_blank" rel="noopener noreferrer">{row.value}</a>
           {:else}
-            {row.value}
+            <span>{row.value}</span>
           {/if}
+          {#if row.sign}<em>{row.sign}</em>{/if}
         </strong>
       </div>
     {/each}
