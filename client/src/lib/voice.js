@@ -578,24 +578,43 @@ async function sync() {
 
 function watchMic() {
   if (!stream || !window.AudioContext) return;
-  audioCtx = new AudioContext();
-  const source = audioCtx.createMediaStreamSource(stream);
-  const analyser = audioCtx.createAnalyser();
-  analyser.fftSize = 512;
+  const ctx = new AudioContext();
+  audioCtx = ctx;
+  ctx.resume().catch(() => {});
+  const source = ctx.createMediaStreamSource(stream);
+  const analyser = ctx.createAnalyser();
+  analyser.fftSize = 1024;
+  analyser.smoothingTimeConstant = 0.35;
   source.connect(analyser);
-  const bins = new Uint8Array(analyser.frequencyBinCount);
+  const bins = new Uint8Array(analyser.fftSize);
+  let loudUntil = 0;
   levelTimer = setInterval(() => {
     if (!ui.voice) return;
-    let next = false;
-    if (!ui.voice.muted && !ui.voice.deafened) {
-      analyser.getByteFrequencyData(bins);
-      let total = 0;
-      for (const value of bins) total += value;
-      next = total / bins.length > 16;
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    let hot = false;
+    if (!ui.voice.muted && !ui.voice.deafened && ctx.state === 'running') {
+      analyser.getByteTimeDomainData(bins);
+      let sum = 0;
+      for (let i = 0; i < bins.length; i += 1) {
+        const sample = (bins[i] - 128) / 128;
+        sum += sample * sample;
+      }
+      hot = Math.sqrt(sum / bins.length) > 0.018;
+    } else {
+      loudUntil = 0;
     }
+    if (hot) loudUntil = Date.now() + 300;
+    const next = hot || Date.now() < loudUntil;
     speaking = next;
     if (ui.voice.speaking === next) return;
     ui.voice.speaking = next;
+    if (ui.voice.speakingSent !== next) {
+      ui.voice.speakingSent = next;
+      api('/api/voice/' + encodeURIComponent(ui.voice.channelId) + '/state', {
+        method: 'POST',
+        body: { serverId: ui.voice.serverId, speaking: next },
+      }).catch(() => {});
+    }
     const room = ui.voiceRooms[ui.voice.channelId];
     if (!room || !ui.me) return;
     ui.voiceRooms = {
@@ -604,7 +623,7 @@ function watchMic() {
         String(member.id) === String(ui.me.id) ? { ...member, speaking: next } : member
       )),
     };
-  }, 200);
+  }, 80);
 }
 
 async function dropOutgoing(missed) {
