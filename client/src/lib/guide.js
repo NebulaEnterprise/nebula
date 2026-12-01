@@ -1,6 +1,5 @@
 const h2 = (text) => ({ type: 'h2', text });
 const p = (text) => ({ type: 'p', text });
-const jumps = (items) => ({ type: 'links', items });
 const list = (items) => ({ type: 'list', items });
 const doc = (title, lede, blocks) => ({ title, lede, blocks });
 
@@ -122,27 +121,12 @@ const pages = {
   home: doc(
     'Using Nebula',
     'Nebula is for servers, chat, voice, and direct messages. This guide is the member manual. Communities in Nebula are called servers.',
-    [
-      h2('Start here'),
-      jumps([
-        { id: 'get-started', label: 'Get started' },
-        { id: 'communities', label: 'Communities' },
-        { id: 'text', label: 'Text channels' },
-        { id: 'voice', label: 'Voice and video' },
-        { id: 'messages', label: 'Direct messages' },
-        { id: 'friends', label: 'Friends' },
-        { id: 'notifications', label: 'Notifications' },
-        { id: 'apps', label: 'Apps and Bots' },
-        { id: 'profile', label: 'Profile' },
-        { id: 'settings', label: 'Settings' },
-        { id: 'privacy-settings', label: 'Privacy' },
-      ]),
-    ],
+    [],
   ),
   'get-started': doc(
     'Get started',
     'Install Nebula, create an account, and learn the layout.',
-    [jumps(GUIDE_LINK('get-started'))],
+    [],
   ),
   'get-started/overview': doc(
     'Overview',
@@ -222,7 +206,6 @@ const pages = {
         { lead: 'Keybinds.', text: 'Shortcuts, including push to talk, mute, and the quick switcher.' },
       ]),
       p('A full list of the settings pages is in Settings.'),
-      jumps([{ id: 'settings', label: 'Settings' }]),
     ],
   ),
   'get-started/whats-next': doc(
@@ -240,7 +223,7 @@ const pages = {
   communities: doc(
     'Communities',
     'A community in Nebula is a server. It has channels, roles, and the people you let in.',
-    [jumps(GUIDE_LINK('communities'))],
+    [],
   ),
   'communities/overview': doc(
     'Overview',
@@ -333,7 +316,7 @@ const pages = {
   text: doc(
     'Text channels',
     'A text channel is a shared chat. Messages show up as soon as they are sent.',
-    [jumps(GUIDE_LINK('text'))],
+    [],
   ),
   'text/overview': doc(
     'Overview',
@@ -425,7 +408,7 @@ const pages = {
   voice: doc(
     'Voice and video',
     'Voice channels, stages, and calls are live between the devices in them. Nebula does not record the call. Nebula cannot reach emergency services.',
-    [jumps(GUIDE_LINK('voice'))],
+    [],
   ),
   'voice/overview': doc(
     'Overview',
@@ -483,7 +466,7 @@ const pages = {
   messages: doc(
     'Direct messages',
     'Direct messages and group chats sit outside a server. They live under Messages on the left rail.',
-    [jumps(GUIDE_LINK('messages'))],
+    [],
   ),
   'messages/overview': doc(
     'Overview',
@@ -527,7 +510,7 @@ const pages = {
   friends: doc(
     'Friends',
     'Friends are people you chose. Requests stay pending until someone accepts.',
-    [jumps(GUIDE_LINK('friends'))],
+    [],
   ),
   'friends/overview': doc(
     'Overview',
@@ -573,7 +556,7 @@ const pages = {
   profile: doc(
     'Profile',
     'Your profile is what people see when they open you. The app theme and the profile theme are separate.',
-    [jumps(GUIDE_LINK('profile'))],
+    [],
   ),
   'profile/overview': doc(
     'Overview',
@@ -702,7 +685,7 @@ const pages = {
   'privacy-settings': doc(
     'Privacy',
     'Privacy changes who can reach you. It is on your profile, and blocking and reports are on a person’s menu.',
-    [jumps(GUIDE_LINK('privacy-settings'))],
+    [],
   ),
   'privacy-settings/overview': doc(
     'Overview',
@@ -755,11 +738,6 @@ const pages = {
     ],
   ),
 };
-
-function GUIDE_LINK(id) {
-  const group = GUIDE_NAV.find((row) => row.id === id);
-  return group ? group.items : [];
-}
 
 const ALIAS = {
   start: 'get-started',
