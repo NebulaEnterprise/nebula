@@ -231,6 +231,8 @@
   ui.profileFocus = '';
   let connectUrl = $state('');
   let connectBusy = $state(false);
+  let connectError = $state('');
+  let connectField = $state(null);
   const page = $derived(ui.userPage === 'look' || ui.userPage === 'privacy' || !ui.userPage ? 'profile' : ui.userPage === 'advanced' ? 'developer' : ui.userPage === 'notify' ? 'sounds' : ui.userPage);
   $effect(() => {
     if (page !== 'account') {
@@ -769,25 +771,74 @@
     }
   }
 
-  function openSocial(social) {
-    window.open(social.open, '_blank', 'noopener');
+  $effect(() => {
+    const next = cleanConnections(ui.me?.connections);
+    const same = next.length === form.connections.length && next.every((row, index) => row.url === form.connections[index]?.url && row.name === form.connections[index]?.name);
+    if (!same) form.connections = next;
+  });
+
+  $effect(() => {
+    if (profilePart !== 'connections') return;
+    const onPaste = (event) => {
+      const text = event.clipboardData?.getData('text') || '';
+      const link = profileLink(text);
+      if (!link || !/^https:\/\/([a-z0-9-]+\.)?(anilist\.co|spotify\.com|steamcommunity\.com|xbox\.com|psnprofiles\.com|twitch\.tv|youtube\.com|github\.com|x\.com|twitter\.com|instagram\.com|tiktok\.com|reddit\.com|roblox\.com|soundcloud\.com|epicgames\.com|fortnite\.com)(\/|$)/i.test(link)) return;
+      if (event.target === connectField) return;
+      event.preventDefault();
+      connectUrl = text.trim();
+      connectProfile(text.trim());
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  });
+
+  function profileLink(value) {
+    let raw = String(value || '').trim();
+    if (!raw) return '';
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(raw)) raw = 'https://' + raw.replace(/^\/+/, '');
+    return raw;
   }
 
-  async function connectProfile() {
-    const url = connectUrl.trim();
+  async function openSocial(social) {
+    connectError = '';
+    if (social.id === 'steam') {
+      try {
+        const data = await api('/api/connect/steam/start', { method: 'POST', body: {} });
+        if (!data.url) throw new Error('Could not open Steam');
+        window.location.href = data.url;
+      } catch (err) {
+        connectError = err.message || 'Could not open Steam';
+        toast(connectError);
+      }
+      return;
+    }
+    const opened = window.open(social.open, '_blank', 'noopener');
+    if (!opened) {
+      connectError = 'Allow pop-ups, then click Connect again.';
+      toast(connectError);
+    }
+    connectUrl = '';
+    queueMicrotask(() => connectField?.focus());
+  }
+
+  async function connectProfile(raw) {
+    const url = profileLink(typeof raw === 'string' ? raw : connectUrl);
     if (connectBusy) return;
     if (!url) {
-      toast('Paste the profile link from the page you opened');
+      connectError = 'Paste the profile link from the address bar.';
+      toast(connectError);
       return;
     }
     connectBusy = true;
+    connectError = '';
     try {
       const data = await api('/api/me/connections', { method: 'POST', body: { url } });
       applyConnections(data.user?.connections);
       connectUrl = '';
       toast(data.connection ? 'Connected ' + (data.connection.name || socialName(data.connection.service)) : 'Connected');
     } catch (err) {
-      toast(err.message);
+      connectError = err.message || 'Could not connect that profile';
+      toast(connectError);
     } finally {
       connectBusy = false;
     }
@@ -1220,7 +1271,8 @@
             {:else if profilePart === 'connections'}
             <section class="look-sec">
               <h3><Link size={16} class="sec-ico" /> Connections</h3>
-              <p class="look-note">Open a social, go to your profile, and paste that link. Nebula reads the display name from the profile.</p>
+              <p class="look-note">Steam connects when you sign in on Steam. For the others, open the site, copy your profile address, and paste it here. The display name comes from that profile.</p>
+              {#if connectError}<p class="hint">{connectError}</p>{/if}
               <div class="connect-list">
                 {#each SOCIALS as social (social.id)}
                   {@const linked = form.connections.find((row) => row.service === social.id)}
@@ -1240,7 +1292,7 @@
               </div>
               <div class="field">
                 <label>Profile link</label>
-                <input bind:value={connectUrl} maxlength="300" placeholder="https://anilist.co/user/your-name" onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); connectProfile(); } }} />
+                <input bind:this={connectField} bind:value={connectUrl} maxlength="300" placeholder="github.com/your-name" onpaste={(event) => { const text = event.clipboardData?.getData('text') || ''; if (text.trim()) { event.preventDefault(); connectUrl = text.trim(); connectProfile(text.trim()); } }} onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); connectProfile(); } }} />
               </div>
               <button type="button" class="btn brand" disabled={connectBusy} onclick={connectProfile}>{connectBusy ? 'Reading profile…' : 'Connect profile'}</button>
             </section>

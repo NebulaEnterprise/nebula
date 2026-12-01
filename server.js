@@ -3034,13 +3034,17 @@ function cleanBannerPos(value) {
   return { x: axis(src.x), y: axis(src.y) };
 }
 
-const SOCIAL_BLOCK = new Set(['settings', 'login', 'signup', 'explore', 'search', 'about', 'help', 'account', 'home', 'intent', 'share', 'privacy', 'jobs', 'download', 'downloads', 'directory', 'reel', 'stories', 'direct', 'live', 'following', 'discover', 'charts', 'pages', 'upload', 'stream', 'topics', 'trending', 'marketplace', 'notifications', 'features', 'pricing', 'organizations', 'sponsors', 'codespaces', 'security', 'issues', 'www']);
+const SOCIAL_BLOCK = new Set(['settings', 'login', 'signup', 'explore', 'search', 'about', 'help', 'account', 'home', 'intent', 'share', 'privacy', 'jobs', 'download', 'downloads', 'directory', 'reel', 'stories', 'direct', 'live', 'following', 'discover', 'charts', 'pages', 'upload', 'stream', 'topics', 'trending', 'marketplace', 'notifications', 'features', 'pricing', 'organizations', 'sponsors', 'codespaces', 'security', 'issues', 'www', 'personal', 'connections', 'you', 'profile', 'my', 'feed', 'watch', 'playlist', 'shorts', 'results', 'store', 'gaming', 'linked']);
 
 function readSocial(value) {
+  let raw = String(value || '').trim();
+  if (!raw) return null;
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(raw)) raw = 'https://' + raw.replace(/^\/+/, '');
   let url;
-  try { url = new URL(String(value || '').trim()); }
+  try { url = new URL(raw); }
   catch { return null; }
-  if (url.protocol !== 'https:') return null;
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+  url.protocol = 'https:';
   const host = url.hostname.toLowerCase().replace(/^www\./, '');
   const parts = url.pathname.split('/').filter(Boolean).map((part) => {
     try { return decodeURIComponent(part); }
@@ -5077,9 +5081,100 @@ function addProfileMedia(user, key, url, limit) {
   return '';
 }
 
+function connectOrigin(req) {
+  const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+  return (proto === 'http' || proto === 'https' ? proto : 'https') + '://' + host;
+}
+
+function socialLinkError(value) {
+  const raw = String(value || '');
+  if (/epicgames\.com\/account/i.test(raw)) return 'That is the Epic account page. Paste a public profile link, not the settings page.';
+  if (/steamcommunity\.com\/my(?:\/|$)/i.test(raw)) return 'That Steam shortcut is not your profile. Use Connect on Steam and sign in there.';
+  if (/open\.spotify\.com\/?(?:$|\?)/i.test(raw)) return 'Open your Spotify profile. The link looks like open.spotify.com/user/your-id.';
+  if (/anilist\.co\/?(?:$|\?)/i.test(raw)) return 'Open your AniList profile. The link looks like anilist.co/user/your-name.';
+  if (/github\.com\/?(?:$|\?)/i.test(raw)) return 'Open your GitHub profile. The link looks like github.com/your-name.';
+  return 'That link is not a profile. Open your profile and copy the address from the bar.';
+}
+
+app.post('/api/connect/steam/start', auth, (req, res) => {
+  const nonce = crypto.randomBytes(18).toString('hex');
+  req.user.connectTicket = { nonce, service: 'steam', exp: Date.now() + 10 * 60 * 1000 };
+  save(USERS_FILE, users);
+  const origin = connectOrigin(req);
+  const params = new URLSearchParams({
+    'openid.ns': 'http://specs.openid.net/auth/2.0',
+    'openid.mode': 'checkid_setup',
+    'openid.return_to': origin + '/api/connect/steam/callback?nonce=' + nonce,
+    'openid.realm': origin,
+    'openid.identity': 'http://specs.openid.net/auth/2.0/identifier_select',
+    'openid.claimed_id': 'http://specs.openid.net/auth/2.0/identifier_select',
+  });
+  res.json({ ok: true, url: 'https://steamcommunity.com/openid/login?' + params.toString() });
+});
+
+app.get('/api/connect/steam/callback', async (req, res) => {
+  const query = new URL(req.originalUrl, 'https://nebula.local').searchParams;
+  const nonce = String(query.get('nonce') || '');
+  const origin = connectOrigin(req);
+  const back = (error) => {
+    const target = new URL(origin + '/');
+    target.searchParams.set('connect', 'steam');
+    if (error) target.searchParams.set('error', error);
+    else target.searchParams.set('connected', 'steam');
+    res.redirect(target.toString());
+  };
+  const user = Object.values(users).find((row) => row && row.connectTicket && row.connectTicket.nonce === nonce);
+  if (!user || user.connectTicket.exp < Date.now()) return back('That Steam connection expired. Click Connect and try again.');
+  delete user.connectTicket;
+  if (query.get('openid.mode') === 'cancel') {
+    save(USERS_FILE, users);
+    return back('Steam sign-in was canceled.');
+  }
+  const claimed = String(query.get('openid.claimed_id') || '');
+  const steamId = (claimed.match(/\/id\/(\d+)$/) || [])[1];
+  if (!steamId) {
+    save(USERS_FILE, users);
+    return back('Steam did not return a profile.');
+  }
+  try {
+    const checkBody = new URLSearchParams();
+    for (const [key, value] of query.entries()) {
+      if (key.startsWith('openid.')) checkBody.append(key, value);
+    }
+    checkBody.set('openid.mode', 'check_authentication');
+    const check = await fetch('https://steamcommunity.com/openid/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'Mozilla/5.0' },
+      body: checkBody,
+    });
+    const text = await check.text();
+    if (!/is_valid\s*:\s*true/i.test(text)) {
+      save(USERS_FILE, users);
+      return back('Steam could not confirm that profile.');
+    }
+    let name = steamId;
+    try {
+      const xmlRes = await fetch('https://steamcommunity.com/profiles/' + steamId + '/?xml=1', { headers: { 'user-agent': 'Mozilla/5.0', accept: 'text/xml' } });
+      const xml = await xmlRes.text();
+      const found = xml.match(/<steamID><!\[CDATA\[([\s\S]*?)\]\]><\/steamID>/);
+      if (found && found[1].trim()) name = found[1].trim().slice(0, 40);
+    } catch (_) {}
+    const url = 'https://steamcommunity.com/profiles/' + steamId;
+    const kept = cleanConnections(user.connections).filter((row) => row.service !== 'steam');
+    user.connections = cleanConnections([...kept, { service: 'steam', name, url }]);
+    save(USERS_FILE, users);
+    touchProfiles();
+    return back('');
+  } catch (_) {
+    save(USERS_FILE, users);
+    return back('Could not connect Steam.');
+  }
+});
+
 app.post('/api/me/connections', auth, async (req, res) => {
   const parsed = readSocial(req.body && req.body.url);
-  if (!parsed) return res.status(400).json({ error: 'Paste a profile link, like your AniList, Spotify, or GitHub page' });
+  if (!parsed) return res.status(400).json({ error: socialLinkError(req.body && req.body.url) });
   let name = '';
   try { name = await lookupSocialName(parsed); }
   catch (err) { return res.status(400).json({ error: err.message || 'Could not read that profile' }); }

@@ -173,12 +173,24 @@
   });
 
   onMount(() => {
+    const arrived = new URLSearchParams(location.search);
+    const returning = !!(arrived.get('connect') || arrived.get('connected'));
+    const problem = returning ? (arrived.get('error') || '') : '';
+    const linked = returning ? (arrived.get('connected') || '') : '';
+    if (returning) history.replaceState({}, '', location.pathname + location.hash);
     const syncLegal = () => { siteLegal = !!legalPageFromPath(location.pathname); };
     syncLegal();
     window.addEventListener('popstate', syncLegal);
     const shared = pullSharedTheme();
     if (shared) toast(shared);
-    boot();
+    boot().then(() => {
+      if (!returning || !ui.me) return;
+      ui.profileFocus = 'connections';
+      ui.userPage = 'profile';
+      ui.userSettings = true;
+      if (problem) toast(problem);
+      else if (linked) toast('Profile connected');
+    });
     const vv = window.visualViewport;
     const fitKeyboard = () => {
       const phone = window.matchMedia('(max-width: 900px)').matches;
