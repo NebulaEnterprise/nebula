@@ -12,14 +12,27 @@ export const RELATIONSHIP_OPTIONS = [
 ];
 
 export function parseBirthday(value) {
-  const match = String(value || '').trim().match(/^(?:\d{4}-)?(\d{2})-(\d{2})$/);
-  if (!match) return null;
-  const month = Number(match[1]);
-  const day = Number(match[2]);
+  const text = String(value || '').trim();
+  const full = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const short = text.match(/^(\d{2})-(\d{2})$/);
+  let year = 0;
+  let month = 0;
+  let day = 0;
+  if (full) {
+    year = Number(full[1]);
+    month = Number(full[2]);
+    day = Number(full[3]);
+  } else if (short) {
+    month = Number(short[1]);
+    day = Number(short[2]);
+  } else return null;
   if (month < 1 || month > 12 || day < 1 || day > 31) return null;
-  const probe = new Date(Date.UTC(2000, month - 1, day));
+  const now = new Date();
+  if (year && (year < 1900 || year > now.getFullYear())) return null;
+  const probe = new Date(Date.UTC(year || 2000, month - 1, day));
   if (probe.getUTCMonth() !== month - 1 || probe.getUTCDate() !== day) return null;
-  return { month, day };
+  if (year && Date.UTC(year, month - 1, day) > Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) return null;
+  return year ? { year, month, day } : { month, day };
 }
 
 export function zodiacSign(month, day) {
@@ -44,12 +57,27 @@ export function zodiacSign(month, day) {
   return 'Capricorn';
 }
 
+export function birthdayAge(value) {
+  const parsed = parseBirthday(value);
+  if (!parsed || !parsed.year) return null;
+  const now = new Date();
+  let age = now.getFullYear() - parsed.year;
+  const month = now.getMonth() + 1;
+  const day = now.getDate();
+  if (month < parsed.month || (month === parsed.month && day < parsed.day)) age -= 1;
+  return age >= 0 ? age : null;
+}
+
 export function birthdayLabel(value) {
   const parsed = parseBirthday(value);
   if (!parsed) return '';
-  const date = new Date(Date.UTC(2000, parsed.month - 1, parsed.day));
+  const date = new Date(Date.UTC(parsed.year || 2000, parsed.month - 1, parsed.day));
   const monthName = date.toLocaleString('en-US', { month: 'long', timeZone: 'UTC' });
-  return monthName + ' ' + parsed.day + ' · ' + zodiacSign(parsed.month, parsed.day);
+  const sign = zodiacSign(parsed.month, parsed.day);
+  if (!parsed.year) return monthName + ' ' + parsed.day + ' · ' + sign;
+  const age = birthdayAge(value);
+  const years = age === 1 ? '1 year' : age + ' years';
+  return monthName + ' ' + parsed.day + ', ' + parsed.year + ' · ' + years + ' · ' + sign;
 }
 
 export function languageList(value) {

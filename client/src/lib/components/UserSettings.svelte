@@ -331,29 +331,52 @@
   const startingBirthday = parseBirthday(ui.me?.birthday);
   let birthMonth = $state(startingBirthday ? String(startingBirthday.month).padStart(2, '0') : '');
   let birthDay = $state(startingBirthday ? String(startingBirthday.day).padStart(2, '0') : '');
+  let birthYear = $state(startingBirthday?.year ? String(startingBirthday.year) : '');
   const birthdayDays = $derived.by(() => {
     const month = Number(birthMonth);
-    const count = month ? new Date(Date.UTC(2000, month, 0)).getUTCDate() : 31;
+    const year = Number(birthYear) || 2000;
+    const count = month ? new Date(Date.UTC(year, month, 0)).getUTCDate() : 31;
     return Array.from({ length: count }, (_, index) => index + 1);
   });
   const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const monthOptions = [{ value: '', label: 'Month' }, ...months.map((name, index) => ({ value: String(index + 1).padStart(2, '0'), label: name }))];
   const dayOptions = $derived([{ value: '', label: 'Day' }, ...birthdayDays.map((day) => ({ value: String(day).padStart(2, '0'), label: String(day) }))]);
+  const thisYear = new Date().getFullYear();
+  const yearOptions = [{ value: '', label: 'Year' }, ...Array.from({ length: thisYear - 1899 }, (_, index) => {
+    const year = String(thisYear - index);
+    return { value: year, label: year };
+  })];
   const relationshipOptions = RELATIONSHIP_OPTIONS.map(([value, label]) => ({ value, label }));
 
+  function dayLimit(month, year) {
+    const monthNum = Number(month);
+    if (!monthNum) return 31;
+    return new Date(Date.UTC(Number(year) || 2000, monthNum, 0)).getUTCDate();
+  }
+
   function syncBirthday() {
-    form.birthday = birthMonth && birthDay ? birthMonth + '-' + birthDay : '';
+    if (!birthMonth || !birthDay) {
+      form.birthday = '';
+      return;
+    }
+    const stamp = birthYear ? birthYear + '-' + birthMonth + '-' + birthDay : birthMonth + '-' + birthDay;
+    form.birthday = parseBirthday(stamp) ? stamp : '';
   }
 
   function setBirthMonth(value) {
     birthMonth = value;
-    const limit = value ? new Date(Date.UTC(2000, Number(value), 0)).getUTCDate() : 31;
-    if (Number(birthDay) > limit) birthDay = '';
+    if (Number(birthDay) > dayLimit(birthMonth, birthYear)) birthDay = '';
     syncBirthday();
   }
 
   function setBirthDay(value) {
     birthDay = value;
+    syncBirthday();
+  }
+
+  function setBirthYear(value) {
+    birthYear = value;
+    if (Number(birthDay) > dayLimit(birthMonth, birthYear)) birthDay = '';
     syncBirthday();
   }
   const statusName = { online: 'Online', idle: 'Idle', dnd: 'Do not disturb', offline: 'Invisible' };
@@ -795,6 +818,10 @@
       const songUrl = String(form.songUrl || '').trim();
       if (songUrl && !parseSong(songUrl)) {
         toast('Use a YouTube link');
+        return;
+      }
+      if ((birthMonth || birthDay || birthYear) && !parseBirthday(form.birthday)) {
+        toast('Pick a birthday that has already happened.');
         return;
       }
       const body = { ...form, bio: shortBio(form.bio), aboutMe: aboutDraft, songUrl, songStart: parseStamp(form.songStart) };
@@ -1362,8 +1389,9 @@
                 <div class="birth-row">
                   <Select value={birthMonth} placeholder="Month" options={monthOptions} onpick={setBirthMonth} />
                   <Select value={birthDay} placeholder="Day" options={dayOptions} onpick={setBirthDay} />
+                  <Select value={birthYear} placeholder="Year" options={yearOptions} onpick={setBirthYear} />
                 </div>
-                <p class="hint">{birthdayLabel(form.birthday) || 'Shown on your profile with your zodiac sign.'}</p>
+                <p class="hint">{birthdayLabel(form.birthday) || (birthYear && birthMonth && birthDay ? 'Pick a birthday that has already happened.' : 'Shown on your profile with the year, age, and zodiac sign.')}</p>
               </div>
               <div class="field"><label class="with-icon"><MapPin size={14} /> Location</label><input bind:value={form.location} maxlength="40" placeholder="Belgium BE" /></div>
               <div class="field"><label class="with-icon"><Languages size={14} /> Languages</label><input bind:value={form.languages} maxlength="80" placeholder="EN, NL, AR" /><p class="hint">Separate languages with commas.</p></div>

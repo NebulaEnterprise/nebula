@@ -3043,14 +3043,28 @@ function cleanDetail(value, max) {
 }
 
 function cleanBirthday(value) {
-  const match = String(value || '').trim().match(/^(?:\d{4}-)?(\d{2})-(\d{2})$/);
-  if (!match) return '';
-  const month = Number(match[1]);
-  const day = Number(match[2]);
+  const text = String(value || '').trim();
+  const full = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const short = text.match(/^(\d{2})-(\d{2})$/);
+  let year = 0;
+  let month = 0;
+  let day = 0;
+  if (full) {
+    year = Number(full[1]);
+    month = Number(full[2]);
+    day = Number(full[3]);
+  } else if (short) {
+    month = Number(short[1]);
+    day = Number(short[2]);
+  } else return '';
   if (month < 1 || month > 12 || day < 1 || day > 31) return '';
-  const probe = new Date(Date.UTC(2000, month - 1, day));
+  const now = new Date();
+  if (year && (year < 1900 || year > now.getUTCFullYear())) return '';
+  const probe = new Date(Date.UTC(year || 2000, month - 1, day));
   if (probe.getUTCMonth() !== month - 1 || probe.getUTCDate() !== day) return '';
-  return String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+  if (year && probe.getTime() > Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())) return '';
+  const stamp = String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+  return year ? year + '-' + stamp : stamp;
 }
 
 function cleanLanguages(value) {
