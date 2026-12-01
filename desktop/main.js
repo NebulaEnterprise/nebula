@@ -542,7 +542,8 @@ function toastArea() {
 }
 
 function layoutToasts() {
-  const area = toastArea();
+  let area;
+  try { area = toastArea(); } catch (_) { return; }
   let y = area.y + area.height - 12;
   for (let i = toastWins.length - 1; i >= 0; i -= 1) {
     const win = toastWins[i];
@@ -551,7 +552,11 @@ function layoutToasts() {
       continue;
     }
     y -= TOAST_H;
-    win.setBounds({ x: area.x + area.width - TOAST_W - 12, y, width: TOAST_W, height: TOAST_H });
+    try {
+      win.setBounds({ x: area.x + area.width - TOAST_W - 12, y, width: TOAST_W, height: TOAST_H });
+    } catch (_) {
+      toastWins.splice(i, 1);
+    }
     y -= 8;
   }
 }
@@ -560,65 +565,84 @@ function closeToast(win) {
   if (!win) return;
   const idx = toastWins.indexOf(win);
   if (idx >= 0) toastWins.splice(idx, 1);
-  try { toastData.delete(win.webContents.id); } catch (_) {}
-  if (!win.isDestroyed()) win.close();
+  try {
+    if (!win.isDestroyed()) {
+      toastData.delete(win.webContents.id);
+      win.close();
+    }
+  } catch (_) {}
   layoutToasts();
 }
 
 function showSlide(payload) {
   while (toastWins.length >= 4) closeToast(toastWins[0]);
-  const win = new BrowserWindow({
-    width: TOAST_W,
-    height: TOAST_H,
-    frame: false,
-    transparent: true,
-    alwaysOnTop: true,
-    skipTaskbar: true,
-    resizable: false,
-    movable: false,
-    minimizable: false,
-    maximizable: false,
-    fullscreenable: false,
-    focusable: false,
-    show: false,
-    hasShadow: false,
-    backgroundColor: '#00000000',
-    webPreferences: {
-      preload: path.join(__dirname, 'toast-preload.js'),
-      contextIsolation: true,
-      sandbox: true,
-      nodeIntegration: false,
-    },
-  });
+  let win;
+  try {
+    win = new BrowserWindow({
+      width: TOAST_W,
+      height: TOAST_H,
+      frame: false,
+      transparent: true,
+      alwaysOnTop: true,
+      skipTaskbar: true,
+      resizable: false,
+      movable: false,
+      minimizable: false,
+      maximizable: false,
+      fullscreenable: false,
+      focusable: false,
+      show: false,
+      hasShadow: false,
+      backgroundColor: '#00000000',
+      webPreferences: {
+        preload: path.join(__dirname, 'toast-preload.js'),
+        contextIsolation: true,
+        sandbox: true,
+        nodeIntegration: false,
+      },
+    });
+  } catch (_) {
+    return;
+  }
+  let contentsId = 0;
+  try { contentsId = win.webContents.id; } catch (_) {}
   try { win.setAlwaysOnTop(true, 'floating'); } catch (_) {}
   try { win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch (_) {}
   toastWins.push(win);
-  toastData.set(win.webContents.id, {
-    title: String((payload && payload.title) || 'Nebula').slice(0, 80),
-    body: String((payload && payload.body) || 'New message').slice(0, 180),
-  });
+  if (contentsId) {
+    toastData.set(contentsId, {
+      title: String((payload && payload.title) || 'Nebula').slice(0, 80),
+      body: String((payload && payload.body) || 'New message').slice(0, 180),
+    });
+  }
   win.once('ready-to-show', () => {
     if (win.isDestroyed()) return;
     layoutToasts();
-    win.showInactive();
+    try { win.showInactive(); } catch (_) {}
   });
   win.on('closed', () => {
-    toastData.delete(win.webContents.id);
+    if (contentsId) toastData.delete(contentsId);
     const idx = toastWins.indexOf(win);
     if (idx >= 0) toastWins.splice(idx, 1);
     layoutToasts();
   });
-  win.loadFile(path.join(__dirname, 'toast.html'));
+  win.loadFile(path.join(__dirname, 'toast.html')).catch(() => closeToast(win));
 }
 
-ipcMain.handle('toast-data', (event) => toastData.get(event.sender.id) || { title: 'Nebula', body: '' });
+function toastFromEvent(event) {
+  try { return BrowserWindow.fromWebContents(event.sender); } catch (_) { return null; }
+}
+
+ipcMain.handle('toast-data', (event) => {
+  try { return toastData.get(event.sender.id) || { title: 'Nebula', body: '' }; } catch (_) { return { title: 'Nebula', body: '' }; }
+});
 ipcMain.on('toast-open', (event) => {
-  const win = BrowserWindow.fromWebContents(event.sender);
+  const win = toastFromEvent(event);
   showMain();
   if (win) closeToast(win);
 });
 ipcMain.on('toast-dismiss', (event) => {
-  const win = BrowserWindow.fromWebContents(event.sender);
+  const win = toastFromEvent(event);
   if (win) closeToast(win);
 });
 ipcMain.handle('slide-notice', (_event, payload) => {
@@ -695,6 +719,7 @@ if (gotLock) {
 
 app.on('before-quit', () => { quitting = true; });
 app.on('window-all-closed', () => {
+  if (mainWindow && !mainWindow.isDestroyed()) return;
   if (quitting || !settings.closeToTray) {
     if (process.platform !== 'darwin') app.quit();
   }
