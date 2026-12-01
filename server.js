@@ -1072,11 +1072,24 @@ function load(file, fallback) {
 }
 const dirtyFiles = new Map();
 let saveSoon = false;
+let saveTimer = null;
+function queueSave(delay) {
+  if (saveTimer) {
+    if (delay === 0) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+    } else return;
+  }
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    flushSaves();
+  }, delay);
+}
 function save(file, data) {
   dirtyFiles.set(file, data);
+  const presenceOnly = dirtyFiles.size === 1 && dirtyFiles.has(USERS_FILE);
   if (saveSoon) return;
-  saveSoon = true;
-  setImmediate(flushSaves);
+  queueSave(presenceOnly ? 500 : 0);
 }
 function saveNow(file, data) {
   dirtyFiles.set(file, data);
@@ -1088,9 +1101,14 @@ function saveNow(file, data) {
   if (file === MESSAGES_FILE) shipMessages(body);
 }
 async function flushSaves() {
+  if (saveSoon) return;
+  saveSoon = true;
+  if (saveTimer) {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+  }
   const batch = [...dirtyFiles.entries()];
   dirtyFiles.clear();
-  saveSoon = false;
   for (const [file, payload] of batch) {
     const tmp = file + '.tmp';
     try {
@@ -1100,10 +1118,8 @@ async function flushSaves() {
       if (file === MESSAGES_FILE) shipMessages(body);
     } catch (_) {}
   }
-  if (dirtyFiles.size) {
-    saveSoon = true;
-    setImmediate(flushSaves);
-  }
+  saveSoon = false;
+  if (dirtyFiles.size) queueSave(dirtyFiles.size === 1 && dirtyFiles.has(USERS_FILE) ? 500 : 0);
 }
 
 let users = load(USERS_FILE, {});
@@ -1114,6 +1130,7 @@ let alertRev = 1;
 let hub = null;
 function touchProfiles() {
   profileRev += 1;
+  forgetMemberStamps();
   for (const waiter of [...pulseWaiters]) waiter.finish();
   if (hub) hub.all('PROFILES', { profiles: String(profileRev) });
 }
@@ -1148,7 +1165,17 @@ function publishDelete(roomId, id) {
   wakePulse(roomId);
   if (hub) hub.room(roomId, 'MESSAGE_DELETE', () => ({ roomId, id }));
 }
+const memberStampCache = new Map();
+let memberStampGen = 1;
+function forgetMemberStamps() {
+  memberStampGen += 1;
+}
 function memberStamp(g) {
+  const id = g && g.id;
+  if (id) {
+    const hit = memberStampCache.get(id);
+    if (hit && hit.gen === memberStampGen) return hit.stamp;
+  }
   const rows = Object.keys((g && g.members) || {}).sort().map((id) => {
     const u = users[id] || {};
     const m = (g.members && g.members[id]) || {};
@@ -1170,10 +1197,13 @@ function memberStamp(g) {
       u.status || '',
     ].join('\t');
   });
-  return crypto.createHash('sha1').update(rows.join('\n')).digest('hex').slice(0, 16);
+  const stamp = crypto.createHash('sha1').update(rows.join('\n')).digest('hex').slice(0, 16);
+  if (id) memberStampCache.set(id, { gen: memberStampGen, stamp });
+  return stamp;
 }
 function wakeGuild(g) {
   if (!g) return;
+  forgetMemberStamps();
   const rooms = new Set((g.channels || []).map((c) => c.id));
   for (const waiter of [...pulseWaiters]) {
     if (rooms.has(waiter.roomId)) waiter.finish();
@@ -1884,6 +1914,71 @@ function memberView(g, u, viewer) {
   return clearBotMarks(pub, u);
 }
 
+function mediaUrl(u, slot) {
+  const pathKey = slot === 'avatar' ? 'avatarPath' : 'bannerPath';
+  const urlKey = slot === 'avatar' ? 'avatarUrl' : 'bannerUrl';
+  const url = String((u && u[urlKey]) || '');
+  if (isR2Url(url)) return url;
+  const stored = String((u && u[pathKey]) || '').replace(/^\/+/, '');
+  if (/^(avatars|banners)\/[A-Za-z0-9_-]+\/[A-Za-z0-9._-]+$/.test(stored)) return '/files/' + stored;
+  if (url.startsWith('/files/') || url.startsWith('/uploads/')) return url;
+  if (url.startsWith('data:') || url.includes('githubusercontent.com')) return '';
+  return url.length > 500 ? '' : url;
+}
+
+function listActivity(u) {
+  if (!u || u.bot || !u.activity || typeof u.activity !== 'object') return '';
+  const name = String(u.activity.name || '').replace(/[\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  if (!name) return '';
+  if (Date.now() - Number(u.activity.at || 0) > 70000) return '';
+  return name;
+}
+
+function listMember(g, u, viewer) {
+  if (viewer && String(u.id) === String(viewer.id)) return memberView(g, u, viewer);
+  const seen = seenFor(u, viewer);
+  const roles = memberRoles(g, u).slice().sort((a, b) => (b.position || 0) - (a.position || 0));
+  const top = roles.find((r) => r.id !== 'everyone' && r.id !== 'owner');
+  const iconRole = roles.find((r) => r.icon && r.id !== 'everyone' && r.id !== 'here' && r.id !== 'owner');
+  const mem = (g.members && g.members[u.id]) || {};
+  const row = {
+    id: u.id,
+    username: u.username || '',
+    displayName: u.displayName || u.username || '',
+    avatarUrl: mediaUrl(u, 'avatar'),
+    bannerUrl: mediaUrl(u, 'banner'),
+    avatarColor: u.avatarColor || '#7c5cff',
+    accentColor: u.accentColor || '#7c5cff',
+    bio: String(u.bio || '').replace(/\s+/g, ' ').trim().slice(0, 29),
+    status: seen.status,
+    lastSeen: seen.lastSeen,
+    seen: seen.seen,
+    onlineUntil: seen.onlineUntil || 0,
+    customStatus: u.customStatus || '',
+    nameEffect: cleanNameEffect(u.nameEffect),
+    nameFont: cleanNameFont(u.nameFont),
+    nameColors: cleanNameColors(u.nameColors),
+    profileStyle: cleanProfileStyle(u.profileStyle),
+    profileColors: profileShades(u.profileColors),
+    badges: [...new Set([...(u.badges || []).filter((b) => b === 'early'), ...(signedUpForMoon(u) ? ['early'] : [])])],
+    staff: staffKey(g, u),
+    developer: hasDeveloper(guilds.servers && guilds.servers[OFFICIAL_ID], u),
+    shownBadges: Array.isArray(u.shownBadges) ? u.shownBadges.filter((id) => id === 'early' || id === 'staff' || id === 'developer') : null,
+    showcase: showcaseOf(u),
+    showcaseBadge: userOwnsBadge(u, u.showcaseBadge) ? u.showcaseBadge : '',
+    bot: !!u.bot,
+    activity: listActivity(u),
+    createdAt: u.createdAt || '',
+    roles: roles.filter((r) => r.id !== 'owner').map((r) => ({ id: r.id, name: r.name, color: r.color, position: r.position || 0, icon: r.icon || '', hoist: !!r.hoist })),
+    roleIcon: iconRole ? iconRole.icon : '',
+    roleColor: top && top.color ? top.color : '',
+    nick: mem.nick || '',
+    joinedAt: mem.joinedAt || '',
+    serverOwner: isOwner(g, u),
+  };
+  return typeof clearBotMarks === 'function' ? clearBotMarks(row, u) : row;
+}
+
 function requireGuild(req, res, perm, channel) {
   ensureGuilds();
   const g = guilds.servers[req.params.id];
@@ -2320,7 +2415,7 @@ function readWraps(body) {
   return Object.keys(out).length ? out : null;
 }
 
-function presentMessage(msg, viewerId) {
+function presentMessage(msg, viewerId, knownGuild) {
   if (msg && msg.webhook) {
     const name = String((msg.author && (msg.author.displayName || msg.author.username)) || 'Webhook').slice(0, 80);
     const avatar = String((msg.author && msg.author.avatarUrl) || '');
@@ -2351,9 +2446,9 @@ function presentMessage(msg, viewerId) {
   author.avatarUrl = liveAvatar || (storedAvatar.startsWith('data:') ? '' : storedAvatar);
   const out = Object.assign({}, msg, { author });
   if (live && live.bot) out.bot = true;
-  if (out.channelId && !String(out.channelId).startsWith('dm:')) {
-    const room = findChannel(out.channelId, '');
-    if (room && live) author.staff = staffKey(room.guild, live);
+  if (live && out.channelId && !String(out.channelId).startsWith('dm:')) {
+    const guild = knownGuild || (findChannel(out.channelId, '') || {}).guild;
+    if (guild) author.staff = staffKey(guild, live);
   }
   if (live) author.developer = hasDeveloper(guilds.servers && guilds.servers[OFFICIAL_ID], live);
   const storedReplies = Array.isArray(out.replies) && out.replies.length ? out.replies : (out.reply ? [out.reply] : []);
@@ -2918,6 +3013,7 @@ function seenFor(owner, viewer) {
 }
 
 function pushPresence(user, onlyIds) {
+  forgetMemberStamps();
   if (!hub || !user) return;
   const build = (viewer) => Object.assign({ id: user.id }, seenFor(user, viewer));
   if (onlyIds) hub.users([user.id, ...onlyIds], 'PRESENCE', build);
@@ -5207,7 +5303,7 @@ app.get('/api/members', auth, (req, res) => {
   const list = Object.keys(g.members)
     .map((id) => users[id])
     .filter(Boolean)
-    .map((u) => memberView(g, u, req.user));
+    .map((u) => listMember(g, u, req.user));
   res.json({ ok: true, members: list, badges: BADGE_DEFS, server: g.name, roles: g.roles });
 });
 
@@ -6227,25 +6323,36 @@ app.get('/api/typing', auth, (req, res) => {
   res.json({ ok: true, typers: listTypers(key, req.user.id) });
 });
 
-function pulseBody(roomId, typeKey, userId, extra) {
+function roomTail(roomId) {
   const raw = messages[roomId] || [];
-  const list = raw.slice(-100).map((msg) => presentMessage(msg, userId));
+  return raw.length > 100 ? raw.slice(-100) : raw;
+}
+
+function pulseBody(roomId, typeKey, userId, extra, guild) {
+  const tail = roomTail(roomId);
   const typers = listTypers(typeKey, userId);
-  const last = list[list.length - 1];
+  const last = tail.length ? tail[tail.length - 1] : null;
   return {
     roomId,
+    tail,
+    guild: guild || null,
     body: {
       ok: true,
-      messages: list,
       typers,
       cursor: last ? last.id : '',
       typing: typingToken(typers),
       profiles: String(profileRev),
-      polls: pollStamp(raw.slice(-100)),
-      edits: messageStamp(raw.slice(-100)),
+      polls: pollStamp(tail),
+      edits: messageStamp(tail),
       ...(extra || {}),
     },
   };
+}
+
+function withMessages(snap, userId) {
+  if (!snap || !snap.body) return snap;
+  snap.body.messages = (snap.tail || []).map((msg) => presentMessage(msg, userId, snap.guild));
+  return snap;
 }
 
 function pulseSnap(req) {
@@ -6267,29 +6374,14 @@ function pulseSnap(req) {
     if (!thread) return null;
     const found = findChannel(thread.channelId, thread.serverId);
     if (!found || !can(found.guild, req.user, PERM.VIEW, found.channel)) return { forbidden: true };
-    return pulseBody('thread:' + threadId, 'thread:' + threadId, req.user.id);
+    return pulseBody('thread:' + threadId, 'thread:' + threadId, req.user.id, null, found.guild);
   }
   const found = findChannel(String(req.query.channelId || ''), String(req.query.serverId || ''));
   if (!found) return null;
   if (!can(found.guild, req.user, PERM.VIEW, found.channel)) return { forbidden: true };
-  const raw = messages[found.channel.id] || [];
-  const list = raw.slice(-100).map((msg) => presentMessage(msg, req.user.id));
-  const typers = listTypers('ch:' + found.guild.id + ':' + found.channel.id, req.user.id);
-  const last = list[list.length - 1];
-  return {
-    roomId: found.channel.id,
-    body: {
-      ok: true,
-      messages: list,
-      typers,
-      cursor: last ? last.id : '',
-      typing: typingToken(typers),
-      members: memberStamp(found.guild),
-      profiles: String(profileRev),
-      polls: pollStamp(raw.slice(-100)),
-      edits: messageStamp(raw.slice(-100)),
-    },
-  };
+  return pulseBody(found.channel.id, 'ch:' + found.guild.id + ':' + found.channel.id, req.user.id, {
+    members: memberStamp(found.guild),
+  }, found.guild);
 }
 
 app.get('/api/alert', auth, (req, res) => {
@@ -6361,8 +6453,11 @@ app.get('/api/pulse', auth, (req, res) => {
   const profiles = String(req.query.profiles || '');
   const polls = String(req.query.polls || '');
   const edits = String(req.query.edits || '');
-  const hold = req.query.wait === '1' && snap.body.cursor === after && snap.body.typing === typing && (snap.body.members || '') === members && (snap.body.profiles || '') === profiles && (snap.body.polls || '') === polls && (snap.body.edits || '') === edits;
-  if (!hold) return res.json(snap.body);
+  const chatSame = (body) => body.cursor === after && body.typing === typing && (body.polls || '') === polls && (body.edits || '') === edits;
+  const quiet = (body) => chatSame(body) && (body.members || '') === members && (body.profiles || '') === profiles;
+  const sameBody = (body) => ({ ok: true, same: true, cursor: body.cursor, typing: body.typing, members: body.members || '', profiles: body.profiles || '', polls: body.polls || '', edits: body.edits || '' });
+  if (req.query.wait === '1' && chatSame(snap.body) && !quiet(snap.body)) return res.json(sameBody(snap.body));
+  if (!(req.query.wait === '1' && quiet(snap.body))) return res.json(withMessages(snap, req.user.id).body);
   let settled = false;
   const waiter = { roomId: snap.roomId, finish };
   function finish() {
@@ -6373,10 +6468,8 @@ app.get('/api/pulse', auth, (req, res) => {
     if (res.writableEnded) return;
     const next = pulseSnap(req);
     const body = next && next.body ? next.body : snap.body;
-    if (body.cursor === after && body.typing === typing && (body.members || '') === members && (body.profiles || '') === profiles && (body.polls || '') === polls && (body.edits || '') === edits) {
-      return res.json({ ok: true, same: true, cursor: body.cursor, typing: body.typing, members: body.members || '', profiles: body.profiles || '', polls: body.polls || '', edits: body.edits || '' });
-    }
-    res.json(body);
+    if (chatSame(body)) return res.json(sameBody(body));
+    res.json(withMessages(next || snap, req.user.id).body);
   }
   const timer = setTimeout(finish, 25000);
   pulseWaiters.add(waiter);
