@@ -8,15 +8,15 @@
       .stack { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 6px; transform: scale(var(--s, 1)); transform-origin: top left; }
       .pill {
         display: flex; align-items: center; gap: 10px;
-        background: rgba(34, 18, 58, 0.92);
-        border: 1.5px solid rgba(196, 140, 255, 0.72);
-        box-shadow: 0 0 18px rgba(168, 85, 247, 0.45), inset 0 0 12px rgba(124, 58, 237, 0.18);
+        background: rgba(18, 12, 28, 0.92);
+        border: 1.5px solid var(--line, rgba(196, 140, 255, 0.72));
+        box-shadow: 0 0 18px var(--glow, rgba(168, 85, 247, 0.45));
         border-radius: 18px;
       }
       .head { height: 34px; padding: 0 14px 0 6px; border-radius: 999px; }
       .head .badge {
         width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
-        background: rgba(168, 85, 247, 0.35); color: #e9d5ff;
+        background: var(--soft, rgba(168, 85, 247, 0.35)); color: #fff;
       }
       .head b { font-size: 14px; font-weight: 700; letter-spacing: 0.01em; }
       .head span { color: #d8b4fe; font-size: 14px; font-weight: 650; }
@@ -29,10 +29,10 @@
       }
       .face img { width: 100%; height: 100%; object-fit: cover; }
       .name { flex: 1; min-width: 0; font-size: 16px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .mark { width: 28px; height: 28px; display: grid; place-items: center; color: #f0abfc; }
+      .mark { width: 28px; height: 28px; display: grid; place-items: center; color: var(--accent, #f0abfc); }
       .bars { display: flex; align-items: flex-end; gap: 2px; height: 16px; }
       .bars i {
-        width: 3px; border-radius: 99px; background: linear-gradient(#e9d5ff, #a855f7);
+        width: 3px; border-radius: 99px; background: linear-gradient(#fff, var(--accent, #a855f7));
         animation: talk 0.8s ease-in-out infinite;
       }
       .bars i:nth-child(1) { height: 6px; animation-delay: 0s; }
@@ -80,9 +80,22 @@
         }
         return node;
       }
+      function applyColor(hex) {
+        const raw = /^#[0-9a-fA-F]{6}$/.test(String(hex || '')) ? String(hex) : '#a855f7';
+        const n = parseInt(raw.slice(1), 16);
+        const r = (n >> 16) & 255;
+        const g = (n >> 8) & 255;
+        const b = n & 255;
+        const root = document.documentElement.style;
+        root.setProperty('--accent', raw);
+        root.setProperty('--line', 'rgba(' + r + ', ' + g + ', ' + b + ', 0.78)');
+        root.setProperty('--glow', 'rgba(' + r + ', ' + g + ', ' + b + ', 0.5)');
+        root.setProperty('--soft', 'rgba(' + r + ', ' + g + ', ' + b + ', 0.35)');
+      }
       function paint(data) {
         const scale = Number(data.scale);
         document.documentElement.style.setProperty('--s', String(Number.isFinite(scale) ? scale : 1));
+        applyColor(data.color);
         const stack = document.getElementById('stack');
         stack.classList.toggle('compact', !!data.compact);
         stack.replaceChildren();
@@ -95,9 +108,7 @@
         if (data.inVoice) {
           const title = document.createElement('b');
           title.textContent = 'In Call';
-          const count = document.createElement('span');
-          count.textContent = '· ' + (Array.isArray(data.people) ? data.people.length : 0);
-          head.append(title, count);
+          head.appendChild(title);
         } else {
           const title = document.createElement('b');
           title.textContent = 'Not in a call';

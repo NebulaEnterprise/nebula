@@ -18,7 +18,9 @@
     overlaySpeaking: true,
     overlayCompact: false,
     overlayScale: 1,
+    overlayColor: '#a855f7',
   });
+  const swatches = ['#a855f7', '#ec4899', '#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#e5e7eb'];
   let ready = $state(false);
   let capable = $state(false);
   let installed = $state('');
@@ -29,6 +31,7 @@
       const saved = await desk.settings();
       settings = { ...settings, ...saved };
       if (typeof saved.overlayScale !== 'number') settings.overlayScale = saved.overlayCompact ? 0.75 : 1;
+      if (!/^#[0-9a-fA-F]{6}$/.test(String(saved.overlayColor || ''))) settings.overlayColor = '#a855f7';
       capable = typeof saved.overlayCorner === 'string';
     } catch (_) {}
     if (typeof desk.version === 'function') {
@@ -45,6 +48,7 @@
       const next = await desk.setSetting(key, value);
       settings = { ...settings, ...next };
       if (key === 'overlayScale' && typeof next.overlayScale !== 'number') settings.overlayScale = value;
+      if (key === 'overlayColor' && !/^#[0-9a-fA-F]{6}$/.test(String(next.overlayColor || ''))) settings.overlayColor = value;
     } catch (_) {
       settings = { ...settings, [key]: previous };
     }
@@ -78,9 +82,14 @@
     return Math.min(1.25, Math.max(0.5, n));
   });
   const origin = $derived(corner.endsWith('right') ? (corner.startsWith('bottom') ? 'bottom right' : 'top right') : (corner.startsWith('bottom') ? 'bottom left' : 'top left'));
+  const accent = $derived(/^#[0-9a-fA-F]{6}$/.test(String(settings.overlayColor || '')) ? String(settings.overlayColor).toLowerCase() : '#a855f7');
+  function tint(hex, alpha) {
+    const n = parseInt(String(hex).slice(1), 16);
+    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+  }
 </script>
 
-<div class="overlay-page">
+<div class="overlay-page" style:--accent={accent} style:--line={tint(accent, 0.78)} style:--glow={tint(accent, 0.5)} style:--soft={tint(accent, 0.35)}>
   <p class="lead">Customize your in-game overlay experience.</p>
   <div class="stage" class:dimmed={!settings.gameOverlay}>
     <div class="hud {corner}" style:transform="scale({scale})" style:transform-origin={origin}>
@@ -89,7 +98,6 @@
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><path d="M3 19a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2"/><path d="M16 13.5a4.5 4.5 0 0 1 5 4.5"/></svg>
         </span>
         <b>In Call</b>
-        <span>· {people.length}</span>
       </div>
       {#each people as person, index (`${person.name}-${index}`)}
         <div class="pill person">
@@ -138,6 +146,21 @@
       <input type="range" min="0.5" max="1.25" step="0.05" value={scale} disabled={!capable} aria-label="Overlay size" oninput={(event) => save('overlayScale', Number(event.currentTarget.value))} />
       <span>Large</span>
       <b>{Math.round(scale * 100)}%</b>
+    </div>
+  </div>
+
+  <div class="size">
+    <div>
+      <strong>Color</strong>
+      <em>Changes the glow around the call list.</em>
+    </div>
+    <div class="swatches">
+      {#each swatches as hex}
+        <button type="button" class="swatch" style:background={hex} class:on={accent === hex} aria-label={hex} disabled={!capable} onclick={() => save('overlayColor', hex)}></button>
+      {/each}
+      <label class="swatch custom">
+        <input type="color" value={accent} aria-label="Custom overlay color" disabled={!capable} oninput={(event) => save('overlayColor', event.currentTarget.value)} />
+      </label>
     </div>
   </div>
 
@@ -198,13 +221,13 @@
   .pill {
     display: flex; align-items: center; gap: 10px;
     background: rgba(34, 18, 58, 0.92);
-    border: 1.5px solid rgba(196, 140, 255, 0.72);
-    box-shadow: 0 0 18px rgba(168, 85, 247, 0.45);
+    border: 1.5px solid var(--line, rgba(196, 140, 255, 0.72));
+    box-shadow: 0 0 18px var(--glow, rgba(168, 85, 247, 0.45));
   }
   .head { height: 34px; padding: 0 14px 0 6px; border-radius: 999px; }
   .badge {
     width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
-    background: rgba(168, 85, 247, 0.35); color: #e9d5ff;
+    background: var(--soft, rgba(168, 85, 247, 0.35)); color: #fff;
   }
   .head b { font-size: 14px; }
   .head span { color: #d8b4fe; font-size: 14px; font-weight: 650; }
@@ -216,9 +239,9 @@
   }
   .face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .name { flex: 1; min-width: 0; font-size: 16px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .mark { width: 28px; height: 28px; display: grid; place-items: center; color: #f0abfc; }
+  .mark { width: 28px; height: 28px; display: grid; place-items: center; color: var(--accent, #f0abfc); }
   .bars { display: flex; align-items: flex-end; gap: 2px; height: 16px; }
-  .bars i { width: 3px; border-radius: 99px; background: linear-gradient(#e9d5ff, #a855f7); animation: talk 0.8s ease-in-out infinite; }
+  .bars i { width: 3px; border-radius: 99px; background: linear-gradient(#fff, var(--accent, #a855f7)); animation: talk 0.8s ease-in-out infinite; }
   .bars i:nth-child(1) { height: 6px; }
   .bars i:nth-child(2) { height: 14px; animation-delay: 0.15s; }
   .bars i:nth-child(3) { height: 9px; animation-delay: 0.3s; }
@@ -253,6 +276,15 @@
   .size-control { display: flex; align-items: center; gap: 10px; margin-top: 12px; color: #ddd4ee; font-size: 12px; font-weight: 650; }
   .size-control input { flex: 1; accent-color: #a855f7; }
   .size-control b { min-width: 44px; text-align: right; font-size: 14px; }
+  .swatches { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .swatch {
+    width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; padding: 0; cursor: pointer;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.25);
+  }
+  .swatch.on { border-color: #fff; }
+  .swatch:disabled { cursor: default; }
+  .swatch.custom { display: grid; place-items: center; overflow: hidden; background: conic-gradient(#f43f5e, #f59e0b, #22c55e, #3b82f6, #a855f7, #f43f5e); }
+  .swatch.custom input { width: 28px; height: 28px; border: 0; padding: 0; background: transparent; cursor: pointer; opacity: 0; }
   .spots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 12px; }
   .spot {
     position: relative; border: 1px solid rgba(255,255,255,0.08); background: rgba(18, 10, 32, 0.72);

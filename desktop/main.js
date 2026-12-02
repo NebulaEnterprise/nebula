@@ -191,6 +191,7 @@ function readSettings() {
     overlaySpeaking: true,
     overlayCompact: false,
     overlayScale: 1,
+    overlayColor: '#a855f7',
   };
   try {
     const file = settingsPath();
@@ -200,6 +201,8 @@ function readSettings() {
     if (!['top-left', 'top-right', 'bottom-left', 'bottom-right'].includes(next.overlayCorner)) next.overlayCorner = 'top-left';
     const scale = Number(next.overlayScale);
     next.overlayScale = Number.isFinite(scale) ? Math.min(1.25, Math.max(0.5, Math.round(scale * 20) / 20)) : (next.overlayCompact ? 0.75 : 1);
+    if (!/^#[0-9a-fA-F]{6}$/.test(String(next.overlayColor || ''))) next.overlayColor = '#a855f7';
+    else next.overlayColor = String(next.overlayColor).toLowerCase();
     return next;
   } catch (_) {
     return defaults;
@@ -693,6 +696,11 @@ function overlayWanted() {
   return true;
 }
 
+function overlayColor() {
+  const value = String(settings.overlayColor || '');
+  return /^#[0-9a-fA-F]{6}$/.test(value) ? value.toLowerCase() : '#a855f7';
+}
+
 function overlayScale() {
   const n = Number(settings.overlayScale);
   if (!Number.isFinite(n)) return settings.overlayCompact ? 0.75 : 1;
@@ -743,6 +751,7 @@ function cleanOverlay(payload) {
     people,
     compact: !!settings.overlayCompact,
     scale: overlayScale(),
+    color: overlayColor(),
     showSpeaking: settings.overlaySpeaking !== false,
   };
 }
@@ -846,7 +855,7 @@ function bindOverlayKey() {
   } catch (_) {}
 }
 
-const SETTING_KEYS = new Set(['startWithWindows', 'startInTray', 'closeToTray', 'hardwareAcceleration', 'showPlaying', 'slideNotifications', 'gameOverlay', 'overlayCorner', 'overlayHideAlone', 'overlaySpeaking', 'overlayCompact', 'overlayScale']);
+const SETTING_KEYS = new Set(['startWithWindows', 'startInTray', 'closeToTray', 'hardwareAcceleration', 'showPlaying', 'slideNotifications', 'gameOverlay', 'overlayCorner', 'overlayHideAlone', 'overlaySpeaking', 'overlayCompact', 'overlayScale', 'overlayColor']);
 const TOAST_W = 344;
 const TOAST_H = 96;
 const toastWins = [];
@@ -1021,6 +1030,10 @@ ipcMain.handle('desktop-setting', (_event, payload) => {
     const n = Number(payload.value);
     if (!Number.isFinite(n)) return { ...settings };
     settings.overlayScale = Math.min(1.25, Math.max(0.5, Math.round(n * 20) / 20));
+  } else if (key === 'overlayColor') {
+    const value = String(payload.value || '').trim();
+    if (!/^#[0-9a-fA-F]{6}$/.test(value)) return { ...settings };
+    settings.overlayColor = value.toLowerCase();
   } else {
     settings[key] = !!payload.value;
   }
@@ -1028,7 +1041,7 @@ ipcMain.handle('desktop-setting', (_event, payload) => {
   if (key === 'startWithWindows' || key === 'startInTray') applyLogin();
   if (key === 'closeToTray' || key === 'startInTray') ensureTray();
   if (key === 'showPlaying') armPlaying();
-  if (key === 'gameOverlay' || key === 'overlayHideAlone' || key === 'overlaySpeaking' || key === 'overlayCompact' || key === 'overlayCorner' || key === 'overlayScale') {
+  if (key === 'gameOverlay' || key === 'overlayHideAlone' || key === 'overlaySpeaking' || key === 'overlayCompact' || key === 'overlayCorner' || key === 'overlayScale' || key === 'overlayColor') {
     if (key === 'gameOverlay') {
       if (settings.gameOverlay) overlayHidden = false;
       armOverlayScan();
