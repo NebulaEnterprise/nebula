@@ -224,6 +224,9 @@ let barHeight = BAR;
 let pickerWindow = null;
 let loadedScript = '';
 let pendingUpdate = false;
+let bootTimer = null;
+let bootTries = 0;
+let recovering = false;
 let picking = null;
 let link = { url: DEFAULT_URL, server: '', config: '' };
 let linkCheckedAt = 0;
@@ -330,6 +333,56 @@ function showError() {
   contents.loadFile(path.join(__dirname, 'error.html'));
 }
 
+function clearBootTimer() {
+  if (bootTimer) clearTimeout(bootTimer);
+  bootTimer = null;
+}
+
+async function appMounted() {
+  const contents = page();
+  if (!contents || contents.isDestroyed()) return false;
+  try {
+    return await contents.executeJavaScript(`(() => {
+      const app = document.getElementById('app');
+      return !!(app && app.firstElementChild);
+    })()`, true);
+  } catch (_) {
+    return false;
+  }
+}
+
+async function openFresh() {
+  const contents = page();
+  if (!contents || contents.isDestroyed()) return;
+  try { await contents.session.clearCache(); } catch (_) {}
+  contents.loadURL(pageUrl(link));
+}
+
+function watchBoot() {
+  clearBootTimer();
+  const contents = page();
+  if (!contents || contents.isDestroyed() || !isSiteUrl(contents.getURL())) return;
+  const started = contents.getURL();
+  bootTimer = setTimeout(async () => {
+    const current = page();
+    if (!current || current.isDestroyed() || current.getURL() !== started) return;
+    if (await appMounted()) {
+      bootTries = 0;
+      recovering = false;
+      return;
+    }
+    if (bootTries < 1) {
+      bootTries += 1;
+      recovering = true;
+      await openFresh();
+      return;
+    }
+    bootTries = 0;
+    recovering = false;
+    showError();
+  }, 12000);
+}
+
 function openSite() {
   const contents = page();
   if (!contents || contents.isDestroyed()) return;
@@ -390,17 +443,44 @@ function createWindow() {
   });
   contents.on('did-fail-load', (_event, code, _desc, _url, isMainFrame) => {
     if (!isMainFrame || code === -3) return;
+    clearBootTimer();
+    showError();
+  });
+  contents.on('unresponsive', () => {
+    if (!isSiteUrl(contents.getURL())) return;
+    if (recovering) {
+      recovering = false;
+      showError();
+      return;
+    }
+    recovering = true;
+    try { contents.forcefullyCrashRenderer(); } catch (_) { showError(); }
+  });
+  contents.on('render-process-gone', () => {
+    if (!mainWindow || mainWindow.isDestroyed() || quitting) return;
+    recovering = false;
+    if (bootTries < 1) {
+      bootTries += 1;
+      openFresh().catch(() => showError());
+      return;
+    }
+    bootTries = 0;
     showError();
   });
   contents.on('did-finish-load', async () => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
     const stayHidden = process.argv.includes('--hidden') && settings.startInTray;
     if (!mainWindow.isVisible() && !stayHidden) mainWindow.show();
-    if (!isSiteUrl(contents.getURL())) return;
+    if (!isSiteUrl(contents.getURL())) {
+      clearBootTimer();
+      return;
+    }
     loadedScript = await currentScript();
     contents.focus();
     sendChromeState();
+    watchBoot();
   });
+  mainWindow.on('show', () => { watchBoot(); });
 
   mainWindow.on('resize', layout);
   mainWindow.on('maximize', sendChromeState);
@@ -569,6 +649,10 @@ ipcMain.handle('open-image', async (_event, payload) => {
 });
 
 ipcMain.on('retry', async () => {
+  bootTries = 0;
+  recovering = false;
+  const contents = page();
+  try { if (contents && !contents.isDestroyed()) await contents.session.clearCache(); } catch (_) {}
   await refreshLink(true);
   openSite();
 });

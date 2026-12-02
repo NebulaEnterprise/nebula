@@ -57,13 +57,21 @@
         var css = document.createElement('link');
         css.rel = 'stylesheet';
         css.crossOrigin = 'anonymous';
-        css.href = 'assets/index-lOu5KFh3.css?v=209';
+        css.href = 'assets/index-lOu5KFh3.css?v=210';
         document.head.appendChild(css);
         var js = document.createElement('script');
         js.type = 'module';
         js.crossOrigin = 'anonymous';
-        js.src = 'assets/index-DgIulr-e.js?v=209';
+        js.src = 'assets/index-DgIulr-e.js?v=210';
         document.head.appendChild(js);
+        setTimeout(function () {
+          var app = document.getElementById('app');
+          if (app && app.firstElementChild) return;
+          var url = new URL(location.href);
+          if (url.searchParams.get('boot')) return;
+          url.searchParams.set('boot', String(Date.now()));
+          location.replace(url.toString());
+        }, 12000);
       })();
     </script>
   </body>
