@@ -1,6 +1,8 @@
 <script>
   import { ui, login, requestCode, verify, cancelAdd, savedAccounts, switchAccount, submitMfa, loginWithPasskey, unlockAccount, finishSetup, confirmSwitch, cancelSwitch, submitAppeal } from '../state.svelte.js';
   import { leaveAuthPage, openLegalLink, setAuthMode } from '../site.js';
+  import { api } from '../api.js';
+  import { createPasskey } from '../webauthn.js';
   import { recoveryCode } from '../vault.js';
   import Avatar from './Avatar.svelte';
   import { t } from '../i18n.svelte.js';
@@ -23,6 +25,19 @@
     }
     if (String(secret).trim().length < 8) throw new Error('Use a passphrase of at least 8 characters');
     return secret.trim();
+  }
+
+  async function startRegister() {
+    if (method !== 'passkey') {
+      await requestCode(email, username, password, chosenSecret(), method);
+      return;
+    }
+    const name = String(username || '').trim();
+    if (!name) throw new Error('Username required');
+    if (String(password || '').length < 6) throw new Error('Password must be at least 6 characters');
+    const options = await api('/api/auth/passkey/signup-options', { method: 'POST', body: { username: name, email } });
+    const credential = await createPasskey(options.publicKey);
+    await requestCode(email, username, password, '', 'passkey', { challengeId: options.challengeId, credential });
   }
 
   let lockArmed = false;
@@ -70,17 +85,20 @@
         <select bind:value={method}>
           <option value="pass">Passphrase</option>
           <option value="code">Recovery code</option>
+          <option value="passkey">Passkey</option>
         </select>
       </div>
       {#if method === 'pass'}
         <div class="field"><label>Passphrase</label><input bind:value={secret} type="password" autocomplete="new-password" /></div>
+      {:else if method === 'passkey'}
+        <p class="sub">Your browser will ask for the passkey on this device. That passkey is saved on the new account.</p>
       {:else}
         <div class="field"><label>Recovery code</label><input value={generated} readonly /></div>
         <label class="check"><input type="checkbox" bind:checked={saved} /> I saved this code somewhere safe</label>
         <button class="btn" type="button" onclick={() => (generated = recoveryCode())}>Make another code</button>
       {/if}
       <p class="sub">Creating an account means you agree to the <a href="/terms" onclick={(event) => openLegalLink(event, 'terms')}>Terms of Service</a>, the <a href="/guidelines" onclick={(event) => openLegalLink(event, 'guidelines')}>Community Guidelines</a>, and the <a href="/privacy" onclick={(event) => openLegalLink(event, 'privacy')}>Privacy Policy</a>.</p>
-      <button class="btn brand" disabled={busy} onclick={() => run(() => requestCode(email, username, password, chosenSecret(), method))}>Continue</button>
+      <button class="btn brand" disabled={busy} onclick={() => run(() => startRegister())}>Continue</button>
       <p class="auth-switch">Already have one? <button type="button" onclick={() => setAuthMode('login')}>Log in</button></p>
       {#if !ui.addingAccount}
         <p class="auth-switch"><button type="button" onclick={leaveAuthPage}>Back to home</button></p>

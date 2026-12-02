@@ -10,7 +10,7 @@ import { applyLook } from './look.svelte.js';
 import { ensureBox, localKeys, saveKeys } from './seal.js';
 import {
   createVault, forgetVault, isSealedText, keyInLink, loadSecret, loadVault, lockSecret, newRoomKey,
-  openText, openVault, openVaultSecret, rememberSecret, rememberVault, sealFile, sealText, unwrapKey, vaultCheck, wrapKeyFor, wrapVault,
+  openText, openVault, openVaultSecret, rememberSecret, rememberVault, sealFile, sealText, unlockSecret, unwrapKey, vaultCheck, wrapKeyFor, wrapVault,
 } from './vault.js';
 
 export const nowClock = $state({ t: Date.now() });
@@ -350,6 +350,12 @@ export async function login(email, password) {
     ui.auth = 'mfa';
     return;
   }
+  if (data.token && data.view && password) {
+    try {
+      const secret = await unlockSecret(password, data.view);
+      if (secret) rememberSecret(data.user.id, secret);
+    } catch (_) { /* the account still opens */ }
+  }
   if (keepUnlock(data)) return;
   await finishLogin(data);
 }
@@ -433,20 +439,29 @@ export async function loginWithPasskey() {
   await finishLogin(data);
 }
 
-export async function requestCode(email, username, password, secret, kind) {
+function randomUnlock() {
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  let text = '';
+  for (const byte of bytes) text += String.fromCharCode(byte);
+  return btoa(text).replace(/[^a-zA-Z0-9]/g, '').slice(0, 24);
+}
+
+export async function requestCode(email, username, password, secret, kind, passkey) {
   ui.authError = '';
   const cleanUser = String(username || '').trim().toLowerCase().replace(/[^a-z0-9._]/g, '');
   if (cleanUser.endsWith('_bot')) throw new Error('Usernames cannot end with _bot');
-  const made = await createVault(secret);
-  const view = await lockSecret(password, secret);
-  ui.pendingVault = { vault: made.vault, secret, wrapped: made.wrapped, salt: made.salt, check: made.check, pub: made.pub, kind, view };
+  const unlock = kind === 'passkey' ? (secret || randomUnlock()) : secret;
+  const made = await createVault(unlock);
+  const view = await lockSecret(password, unlock);
+  ui.pendingVault = { vault: made.vault, secret: unlock, wrapped: made.wrapped, salt: made.salt, check: made.check, pub: made.pub, kind, view, passkey: passkey || null };
   const data = await api('/api/auth/request-code', {
     method: 'POST',
-    body: { email, username, password, wrapped: made.wrapped, salt: made.salt, check: made.check, pub: made.pub, kind, view },
+    body: { email, username, password, wrapped: made.wrapped, salt: made.salt, check: made.check, pub: made.pub, kind, view, passkey: passkey || undefined },
   });
   if (data.token) {
     rememberVault(data.user.id, made.vault);
-    rememberSecret(data.user.id, secret);
+    rememberSecret(data.user.id, unlock);
     await finishLogin(data);
     return;
   }
@@ -471,6 +486,7 @@ export async function verify(code) {
       pub: made?.pub,
       kind: made?.kind,
       view: made?.view,
+      passkey: made?.passkey,
     },
   });
   if (made) {

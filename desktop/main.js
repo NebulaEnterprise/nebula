@@ -1105,6 +1105,8 @@ if (gotLock) {
       'pointerLock',
       'clipboard-sanitized-write',
       'clipboard-read',
+      'publickey-credentials-create',
+      'publickey-credentials-get',
     ]);
     session.defaultSession.setPermissionRequestHandler((_contents, permission, callback) => {
       callback(allowed.has(permission));

@@ -92,17 +92,23 @@
   }
 
   async function addPasskey() {
+    if (!password) {
+      toast('Enter your password, then add the passkey.');
+      return;
+    }
     busy = true;
     try {
       const options = await api('/api/me/passkeys/options', { method: 'POST', body: { password } });
+      if (!options || !options.publicKey) throw new Error('Could not start the passkey prompt');
       const credential = await createPasskey(options.publicKey);
       const data = await api('/api/me/passkeys', { method: 'POST', body: { challengeId: options.challengeId, credential } });
       security = data;
       if (ui.me) ui.me = { ...ui.me, passkeyCount: data.passkeyCount || (data.passkeys || []).length };
-      password = '';
       toast('Passkey saved');
-    } catch (err) { toast(err.message); }
-    finally { busy = false; }
+    } catch (err) {
+      const blocked = err && (err.name === 'NotAllowedError' || /not allowed|timed out/i.test(err.message || ''));
+      toast(blocked ? 'The passkey prompt was blocked. Allow passkeys for Nebula, then try again.' : (err.message || 'Could not add that passkey'));
+    } finally { busy = false; }
   }
 
   async function removePasskey(row) {
@@ -269,15 +275,16 @@
     {#each security?.passkeys || [] as row, index (row.id)}
       <div class="person">
         <div>
-          <strong>{row.name || 'Passkey'}{security.passkeys.length > 1 ? ' ' + (index + 1) : ''}</strong>
-          <em>Added {when(row.createdAt)} · Last used {ago(row.lastUsed)}</em>
+          <strong>{row.signup ? 'Account passkey' : (row.name || 'Passkey')}{!row.signup && security.passkeys.length > 1 ? ' ' + (index + 1) : ''}</strong>
+          <em>{row.signup ? 'Used to create this account. ' : ''}Added {when(row.createdAt)} · Last used {ago(row.lastUsed)}</em>
         </div>
         <button type="button" class="btn sm" disabled={busy} onclick={() => removePasskey(row)}>Remove</button>
       </div>
     {:else}
       <p class="hint">No passkeys on this account yet.</p>
     {/each}
-    <button type="button" class="btn" disabled={busy || !password} onclick={addPasskey}>Add a passkey</button>
+    <p class="hint">Enter the account password, then add the passkey saved on this device.</p>
+    <button type="button" class="btn brand" disabled={busy} onclick={addPasskey}>Add a passkey</button>
   {:else if page === 'social'}
     <p class="lead">Who can reach you, and who you have set aside.</p>
     <div class="row stack">

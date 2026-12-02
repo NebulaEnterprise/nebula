@@ -565,6 +565,7 @@ function summary(user, currentId) {
     name: row.name || 'Passkey',
     createdAt: row.createdAt,
     lastUsed: Number(row.lastUsed) || null,
+    signup: !!row.signup,
   }));
   return {
     mfa: !!(user.totp && user.totp.enabled),
@@ -835,7 +836,7 @@ function registrationOptions(user, req) {
         { type: 'public-key', alg: -7 },
         { type: 'public-key', alg: -257 },
       ],
-      authenticatorSelection: { residentKey: 'preferred', userVerification: 'preferred' },
+      authenticatorSelection: { authenticatorAttachment: 'platform', residentKey: 'preferred', userVerification: 'preferred' },
       timeout: 60000,
       attestation: 'none',
     },
@@ -871,6 +872,61 @@ function registerPasskey(user, body, req) {
   });
   dropChallenge(body.challengeId);
   return user.passkeys[user.passkeys.length - 1];
+}
+
+function signupOptions(req, username) {
+  const origin = originOf(req);
+  const rpId = new URL(origin).hostname;
+  const challenge = crypto.randomBytes(32);
+  const name = String(username || 'nebula').replace(/\s+/g, '').slice(0, 32) || 'nebula';
+  const id = putChallenge('signup', { origin, rpId, challenge: b64url(challenge), username: name });
+  return {
+    challengeId: id,
+    publicKey: {
+      challenge: b64url(challenge),
+      rp: { name: 'Nebula', id: rpId },
+      user: {
+        id: b64url(crypto.randomBytes(16)),
+        name,
+        displayName: name,
+      },
+      pubKeyCredParams: [
+        { type: 'public-key', alg: -7 },
+        { type: 'public-key', alg: -257 },
+      ],
+      authenticatorSelection: { authenticatorAttachment: 'platform', residentKey: 'preferred', userVerification: 'preferred' },
+      timeout: 60000,
+      attestation: 'none',
+    },
+  };
+}
+
+function acceptSignupPasskey(body) {
+  const packed = body && body.passkey ? body.passkey : (body || {});
+  const row = readChallenge(packed.challengeId, 'signup');
+  if (!row) throw httpError('Passkey setup expired. Try again.');
+  const credential = packed.credential || {};
+  const clientData = fromB64url(credential.clientDataJSON);
+  const attestation = fromB64url(credential.attestationObject);
+  clientDataOk(clientData, 'webauthn.create', row.challenge, row.origin);
+  const decoded = cborDecode(attestation);
+  const authData = Buffer.from(decoded.value.get('authData'));
+  const parsed = parseAuthData(authData);
+  const expected = crypto.createHash('sha256').update(row.rpId).digest();
+  if (!parsed.rpIdHash.equals(expected)) throw httpError('Passkey site does not match');
+  if ((parsed.flags & 0x01) === 0 || (parsed.flags & 0x40) === 0) throw httpError('Passkey was not verified');
+  const cose = coseKey(parsed.publicKey);
+  dropChallenge(packed.challengeId);
+  return {
+    id: b64url(parsed.credentialId),
+    publicKey: b64url(cose.spki),
+    alg: cose.alg,
+    signCount: parsed.signCount,
+    name: 'Account passkey',
+    createdAt: new Date().toISOString(),
+    lastUsed: Date.now(),
+    signup: true,
+  };
 }
 
 function removePasskey(user, id) {
@@ -964,6 +1020,8 @@ return {
   dropChallenge,
   registrationOptions,
   registerPasskey,
+  signupOptions,
+  acceptSignupPasskey,
   removePasskey,
   loginOptions,
   loginPasskey,
@@ -3989,7 +4047,15 @@ app.post('/api/auth/request-code', async (req, res) => {
   }
 
   const vault = cleanVault(req.body || {});
-  if (!vault) return res.status(400).json({ error: 'Choose a recovery code or a passphrase' });
+  if (!vault) return res.status(400).json({ error: 'Choose a passphrase, a recovery code, or a passkey' });
+  let signupPasskey = null;
+  if (vault.kind === 'passkey') {
+    try {
+      signupPasskey = security.acceptSignupPasskey(req.body || {});
+    } catch (err) {
+      return res.status(err.status || 400).json({ error: err.message || 'Passkey was rejected' });
+    }
+  }
   const [passwordHash, sealedEmail] = await Promise.all([
     hashPasswordAsync(password),
     emailRecordAsync(cleanEmail),
@@ -4001,6 +4067,7 @@ app.post('/api/auth/request-code', async (req, res) => {
     ...sealedEmail,
     vault,
     view: cleanView(req.body || {}),
+    passkey: signupPasskey,
   };
   if (!GMAIL_USER || !GMAIL_APP_PASSWORD) {
     const made = createAccount(entry, req);
@@ -4019,6 +4086,7 @@ app.post('/api/auth/request-code', async (req, res) => {
     emailHash: entry.emailHash,
     vault: entry.vault,
     view: entry.view || null,
+    passkey: entry.passkey || null,
     code,
     expiresAt: Date.now() + 15 * 60 * 1000,
   };
@@ -4042,7 +4110,7 @@ function cleanVault(body) {
   const salt = String(body.salt || '');
   const check = String(body.check || '').toLowerCase();
   const pub = String(body.pub || '');
-  const kind = body.kind === 'code' ? 'code' : (body.kind === 'pass' ? 'pass' : '');
+  const kind = body.kind === 'code' ? 'code' : (body.kind === 'passkey' ? 'passkey' : (body.kind === 'pass' ? 'pass' : ''));
   if (!kind) return null;
   if (wrapped.length < 40 || wrapped.length > 20000) return null;
   if (salt.length < 8 || salt.length > 80) return null;
@@ -4090,6 +4158,15 @@ function sessionFor(user, req) {
   return { ok: true, token: session.token, user: publicUser(user) };
 }
 
+function finishAuth(user, req, withView) {
+  if (user.recovery === 'passkey' && user.vault && user.vault.wrapped) {
+    const opened = sessionFor(user, req);
+    if (withView && user.recoveryView) opened.view = user.recoveryView;
+    return opened;
+  }
+  return vaultGate(user);
+}
+
 function createAccount(entry, req) {
   if (endsWithBotTag(entry && entry.username)) return { error: 'Usernames cannot end with _bot', status: 400 };
   if (reservedUsername(entry && entry.username)) return { error: 'That username is reserved', status: 400 };
@@ -4126,6 +4203,7 @@ function createAccount(entry, req) {
     users[id].recovery = entry.vault.kind;
   }
   if (entry.view) users[id].recoveryView = entry.view;
+  if (entry.passkey && entry.passkey.id && entry.passkey.publicKey) users[id].passkeys = [entry.passkey];
   if (entry.codeId) delete codes[entry.codeId];
   const session = security.openSession(users[id], req);
   save(USERS_FILE, users);
@@ -4186,7 +4264,7 @@ app.post('/api/auth/login', async (req, res) => {
       methods: ['totp', ...((user.passkeys || []).length ? ['passkey'] : [])],
     });
   }
-  res.json(vaultGate(user));
+  res.json(finishAuth(user, req, true));
 });
 
 app.post('/api/auth/appeal', async (req, res) => {
@@ -4219,7 +4297,12 @@ app.post('/api/auth/mfa', (req, res) => {
     return res.status(400).json({ error: row ? 'That code is wrong' : 'That code expired. Log in again.' });
   }
   security.dropChallenge(ticket);
-  res.json(vaultGate(user));
+  res.json(finishAuth(user, req, false));
+});
+
+app.post('/api/auth/passkey/signup-options', (req, res) => {
+  const username = String((req.body && req.body.username) || '').trim().slice(0, 32);
+  res.json({ ok: true, ...security.signupOptions(req, username) });
 });
 
 app.post('/api/auth/passkey/options', (req, res) => {
@@ -4235,7 +4318,7 @@ app.post('/api/auth/passkey/options', (req, res) => {
 app.post('/api/auth/passkey/verify', (req, res) => {
   try {
     const user = security.loginPasskey(users, req.body || {});
-    res.json(vaultGate(user));
+    res.json(finishAuth(user, req, false));
   } catch (err) {
     res.status(err.status || 400).json({ error: err.message || 'Passkey was rejected' });
   }
