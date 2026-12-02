@@ -1081,6 +1081,9 @@
                 {#each appAccents as hex}
                   <button type="button" class="swatch" class:on={sameHex(look.accent, hex)} style="background:{hex}" aria-label={hex} onclick={() => setLook({ accent: hex })}></button>
                 {/each}
+                <label class="swatch rainbow" class:on={!appAccents.some((hex) => sameHex(look.accent, hex))} title="Custom accent">
+                  <input type="color" value={look.accent} aria-label="Custom accent" oninput={(e) => setLook({ accent: e.target.value })} />
+                </label>
               </div>
             </div>
           </div>
