@@ -4,283 +4,114 @@
     <meta charset="utf-8" />
     <title>Nebula overlay</title>
     <style>
-      html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; font-family: Outfit, "Segoe UI", sans-serif; color: #f4f0ff; user-select: none; }
-      button, input { font: inherit; color: inherit; }
-      .hot { pointer-events: auto; }
-      .rail, .card, .hint, .toast { pointer-events: auto; }
-      .rail {
-        position: absolute; top: 28px; left: 22px; width: 76px;
-        display: flex; flex-direction: column; align-items: center; gap: 8px;
-        padding: 14px 8px; border-radius: 22px;
-        background: rgba(22, 16, 36, 0.94);
-        border: 1px solid rgba(255,255,255,0.06);
-        box-shadow: 0 18px 50px rgba(0,0,0,0.35);
+      html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; font-family: Outfit, "Segoe UI", sans-serif; color: #fff; user-select: none; }
+      .stack { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 6px; }
+      .pill {
+        display: flex; align-items: center; gap: 10px;
+        background: rgba(34, 18, 58, 0.92);
+        border: 1.5px solid rgba(196, 140, 255, 0.72);
+        box-shadow: 0 0 18px rgba(168, 85, 247, 0.45), inset 0 0 12px rgba(124, 58, 237, 0.18);
+        border-radius: 18px;
       }
-      .brand { display: grid; place-items: center; gap: 2px; margin-bottom: 6px; }
-      .star {
-        width: 28px; height: 28px; display: grid; place-items: center; color: #c4b5fd;
+      .head { height: 34px; padding: 0 14px 0 6px; border-radius: 999px; }
+      .head .badge {
+        width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+        background: rgba(168, 85, 247, 0.35); color: #e9d5ff;
       }
-      .brand b { font-size: 11px; letter-spacing: 0.01em; font-weight: 700; }
-      .rail button {
-        width: 46px; height: 46px; border: 0; border-radius: 16px; background: transparent;
-        color: #b7a8d4; display: grid; place-items: center; cursor: pointer;
+      .head b { font-size: 14px; font-weight: 700; letter-spacing: 0.01em; }
+      .head span { color: #d8b4fe; font-size: 14px; font-weight: 650; }
+      .person { width: 268px; height: 52px; padding: 0 12px 0 6px; box-sizing: border-box; }
+      .face {
+        width: 40px; height: 40px; border-radius: 50%; flex: 0 0 40px;
+        display: grid; place-items: center; overflow: hidden;
+        background: #7c5cfc; color: white; font-weight: 800; font-size: 16px;
+        box-shadow: 0 0 0 2px rgba(216, 180, 254, 0.55);
       }
-      .rail button.on { background: #7c5cfc; color: white; }
-      .rail button:hover { background: rgba(124, 92, 252, 0.35); color: white; }
-      .stack { position: absolute; top: 28px; left: 114px; width: 300px; display: flex; flex-direction: column; gap: 12px; }
-      .card {
-        border-radius: 22px; padding: 14px;
-        background: rgba(24, 18, 40, 0.94);
-        border: 1px solid rgba(255,255,255,0.06);
-        box-shadow: 0 18px 50px rgba(0,0,0,0.35);
+      .face img { width: 100%; height: 100%; object-fit: cover; }
+      .name { flex: 1; min-width: 0; font-size: 16px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .mark { width: 28px; height: 28px; display: grid; place-items: center; color: #f0abfc; }
+      .bars { display: flex; align-items: flex-end; gap: 2px; height: 16px; }
+      .bars i {
+        width: 3px; border-radius: 99px; background: linear-gradient(#e9d5ff, #a855f7);
+        animation: talk 0.8s ease-in-out infinite;
       }
-      .card h2 { margin: 0; font-size: 16px; display: flex; align-items: center; gap: 8px; }
-      .sub { margin: 2px 0 10px; color: #a99bc4; font-size: 12px; }
-      .head { display: flex; align-items: flex-start; justify-content: space-between; }
-      .person { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 14px; }
-      .person.speaking { background: rgba(124, 92, 252, 0.28); outline: 1px solid rgba(167, 139, 250, 0.45); }
-      .avatar {
-        width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
-        font-weight: 800; font-size: 13px; color: white; position: relative; flex: 0 0 32px;
-      }
-      .avatar i {
-        position: absolute; right: -1px; bottom: -1px; width: 9px; height: 9px; border-radius: 50%;
-        border: 2px solid #1a1228; background: #3dd68c;
-      }
-      .avatar i.away { background: #f5b942; }
-      .who { min-width: 0; flex: 1; }
-      .who b { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .who span { display: block; color: #a99bc4; font-size: 12px; margin-top: 1px; }
-      .pill { background: #6d4aff; color: white; border-radius: 999px; font-size: 11px; font-weight: 700; padding: 3px 8px; }
-      .mic { color: #c4b5fd; }
-      .controls { display: flex; justify-content: center; gap: 10px; margin-top: 12px; }
-      .controls button {
-        width: 54px; height: 42px; border: 0; border-radius: 14px; cursor: pointer;
-        background: rgba(255,255,255,0.06); color: #efe8ff; display: grid; place-items: center;
-      }
-      .controls button.on { background: #7c5cfc; }
-      .controls button.leave { background: #e11d48; color: white; width: 64px; }
-      .count { color: #3dd68c; font-size: 12px; font-weight: 700; }
-      .chat {
-        position: absolute; top: 36px; right: 28px; width: 360px;
-      }
-      .chat .tools { display: flex; gap: 6px; }
-      .chat .tools button, .x {
-        width: 28px; height: 28px; border: 0; border-radius: 8px; background: transparent; color: #c4b5fd; cursor: pointer;
-      }
-      .log { max-height: 220px; overflow: auto; display: flex; flex-direction: column; gap: 12px; margin: 8px 0 12px; }
-      .msg { display: flex; gap: 10px; }
-      .msg .avatar { width: 36px; height: 36px; flex-basis: 36px; }
-      .msg b { font-size: 14px; }
-      .msg time { color: #8d80a8; font-size: 11px; font-weight: 500; margin-left: 6px; }
-      .msg p { margin: 2px 0 0; color: #ddd4ee; font-size: 14px; }
-      form { display: flex; gap: 8px; align-items: center; background: rgba(255,255,255,0.05); border-radius: 14px; padding: 6px 6px 6px 12px; }
-      input {
-        flex: 1; border: 0; background: transparent; outline: none; font-size: 14px;
-      }
-      form button {
-        width: 34px; height: 34px; border: 0; border-radius: 12px; background: #7c5cfc; color: white; cursor: pointer;
-      }
-      .hint, .toast {
-        position: absolute; right: 28px; display: flex; align-items: center; gap: 10px;
-        background: rgba(24, 18, 40, 0.94); border-radius: 16px; padding: 10px 12px;
-        border: 1px solid rgba(255,255,255,0.06); box-shadow: 0 12px 30px rgba(0,0,0,0.3);
-      }
-      .hint { top: 18px; max-width: 230px; font-size: 13px; }
-      .toast { bottom: 28px; min-width: 220px; }
-      .toast b, .hint b { display: block; }
-      .toast span, .hint span { color: #c4b5fd; font-size: 12px; }
-      [hidden] { display: none !important; }
+      .bars i:nth-child(1) { height: 6px; animation-delay: 0s; }
+      .bars i:nth-child(2) { height: 14px; animation-delay: 0.15s; }
+      .bars i:nth-child(3) { height: 9px; animation-delay: 0.3s; }
+      .bars i:nth-child(4) { height: 12px; animation-delay: 0.08s; }
+      @keyframes talk { 50% { transform: scaleY(0.45); } }
+      .compact .head { height: 28px; }
+      .compact .head b, .compact .head span { font-size: 12px; }
+      .compact .person { width: 210px; height: 40px; }
+      .compact .face { width: 30px; height: 30px; flex-basis: 30px; font-size: 13px; }
+      .compact .name { font-size: 13px; }
     </style>
   </head>
   <body>
-    <aside class="rail hot" id="rail">
-      <div class="brand"><span class="star" aria-hidden="true">✦</span><b>nebula</b></div>
-      <button type="button" id="tab-voice" class="on" title="Voice">Headphones</button>
-      <button type="button" id="tab-chat" class="on" title="Chat">Chat</button>
-      <button type="button" id="tab-friends" class="on" title="Friends">Friends</button>
-      <button type="button" id="tab-game" title="Game">Game</button>
-      <button type="button" id="hide" title="Hide overlay">Hide</button>
-    </aside>
-    <div class="stack">
-      <section class="card hot" id="voice">
-        <div class="head">
-          <div>
-            <h2>Voice channel</h2>
-            <div class="sub" id="voice-sub">Not in a call</div>
-          </div>
-        </div>
-        <div id="voice-people"></div>
-        <div class="controls">
-          <button type="button" id="mute" title="Mute">Mic</button>
-          <button type="button" id="deafen" title="Deafen">Deaf</button>
-          <button type="button" id="leave" class="leave" title="Leave call">Leave</button>
-        </div>
-      </section>
-      <section class="card hot" id="friends">
-        <div class="head">
-          <h2>Friends online</h2>
-          <span class="count" id="friend-count">0 online</span>
-        </div>
-        <div id="friend-list"></div>
-      </section>
-    </div>
-    <section class="card chat hot" id="chat">
-      <div class="head">
-        <h2>Chat</h2>
-        <div class="tools"><button type="button" id="chat-hide" class="x" title="Close">×</button></div>
-      </div>
-      <div class="log" id="log"></div>
-      <form id="composer">
-        <input id="box" maxlength="2000" placeholder="Send a message..." />
-        <button type="submit" title="Send">➤</button>
-      </form>
-    </section>
-    <div class="hint hot" id="hint">
-      <span class="star">✦</span>
-      <div><b>Press Shift + F1</b><span>to toggle the Nebula overlay</span></div>
-      <button type="button" class="x" id="hint-x">×</button>
-    </div>
-    <div class="toast hot" id="toast" hidden>
-      <span class="star">✦</span>
-      <div><b>Nebula</b><span id="toast-text">You're in a voice channel</span></div>
-      <button type="button" class="x" id="toast-x">×</button>
-    </div>
+    <div class="stack" id="stack"></div>
     <script>
-      const $ = (id) => document.getElementById(id);
-      const svg = {
-        headphones: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 13a8 8 0 0 1 16 0"/><rect x="3" y="13" width="4" height="7" rx="1"/><rect x="17" y="13" width="4" height="7" rx="1"/></svg>',
-        chat: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 16.5 3 21l4.5-2A9 9 0 1 0 5 16.5z"/></svg>',
-        people: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><path d="M3 19a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2"/><path d="M17 13a5 5 0 0 1 4 6"/></svg>',
-        game: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="12" rx="4"/><path d="M8 12v4M6 14h4M16 13h.01M18 15h.01"/></svg>',
-        gear: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></svg>',
-        mic: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4"/></svg>',
-      };
-      $('tab-voice').innerHTML = svg.headphones;
-      $('tab-chat').innerHTML = svg.chat;
-      $('tab-friends').innerHTML = svg.people;
-      $('tab-game').innerHTML = svg.game;
-      $('hide').innerHTML = svg.gear;
-      let lastHot = false;
-      document.addEventListener('pointermove', (event) => {
-        const el = document.elementFromPoint(event.clientX, event.clientY);
-        const hot = !!(el && el.closest('.hot'));
-        if (hot === lastHot) return;
-        lastHot = hot;
-        window.nebulaOverlay.hit(hot);
-      });
-      function show(id, on) {
-        $(id).hidden = !on;
-        const tab = $('tab-' + id);
-        if (tab) tab.classList.toggle('on', on);
-      }
-      $('tab-voice').onclick = () => show('voice', $('voice').hidden);
-      $('tab-chat').onclick = () => show('chat', $('chat').hidden);
-      $('tab-friends').onclick = () => show('friends', $('friends').hidden);
-      $('chat-hide').onclick = () => show('chat', false);
-      $('tab-game').onclick = () => {};
-      $('hide').onclick = () => window.nebulaOverlay.action('hide');
-      $('hint-x').onclick = () => { $('hint').hidden = true; };
-      let toastSeen = false;
-      $('toast-x').onclick = () => { toastSeen = true; $('toast').hidden = true; };
-      $('mute').onclick = () => window.nebulaOverlay.action('mute');
-      $('deafen').onclick = () => window.nebulaOverlay.action('deafen');
-      $('leave').onclick = () => window.nebulaOverlay.action('leave');
-      $('composer').onsubmit = (event) => {
-        event.preventDefault();
-        const box = $('box');
-        const text = box.value.trim();
-        if (!text) return;
-        window.nebulaOverlay.send(text);
-        box.value = '';
-      };
+      const peopleIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><path d="M3 19a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2"/><path d="M16 13.5a4.5 4.5 0 0 1 5 4.5"/></svg>';
+      const micOff = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 9 5"/><path d="M4 4l16 16"/></svg>';
+      const deafOff = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 13a8 8 0 0 1 16 0"/><rect x="3" y="13" width="4" height="7" rx="1"/><rect x="17" y="13" width="4" height="7" rx="1"/><path d="M4 4l16 16"/></svg>';
       function letter(name) {
         return (String(name || 'N').trim().charAt(0) || 'N').toUpperCase();
       }
-      function face(name, color, dot) {
+      function face(person) {
         const node = document.createElement('span');
-        node.className = 'avatar';
-        node.style.background = color || '#7c5cfc';
-        node.textContent = letter(name);
-        if (dot) {
-          const mark = document.createElement('i');
-          if (dot === 'away') mark.className = 'away';
-          node.appendChild(mark);
+        node.className = 'face';
+        node.style.background = person.color || '#7c5cfc';
+        node.textContent = letter(person.name);
+        if (person.avatar) {
+          const img = document.createElement('img');
+          img.alt = '';
+          img.src = person.avatar;
+          img.onerror = () => img.remove();
+          node.appendChild(img);
+        }
+        return node;
+      }
+      function mark(person, showSpeaking) {
+        const node = document.createElement('span');
+        node.className = 'mark';
+        if (person.deafened) node.innerHTML = deafOff;
+        else if (person.muted) node.innerHTML = micOff;
+        else if (showSpeaking && person.speaking) {
+          node.innerHTML = '<span class="bars"><i></i><i></i><i></i><i></i></span>';
         }
         return node;
       }
       function paint(data) {
-        const people = Array.isArray(data.people) ? data.people : [];
-        const friends = Array.isArray(data.friends) ? data.friends : [];
-        const messages = Array.isArray(data.messages) ? data.messages : [];
-        $('voice-sub').textContent = data.inVoice
-          ? 'in call · ' + people.length + (people.length === 1 ? ' user' : ' users')
-          : (data.game ? 'Playing ' + data.game : 'Not in a call');
-        $('mute').classList.toggle('on', !!data.muted);
-        $('deafen').classList.toggle('on', !!data.deafened);
-        const voice = $('voice-people');
-        voice.replaceChildren();
-        for (const person of people) {
+        const stack = document.getElementById('stack');
+        stack.classList.toggle('compact', !!data.compact);
+        stack.replaceChildren();
+        const head = document.createElement('div');
+        head.className = 'pill head';
+        const badge = document.createElement('span');
+        badge.className = 'badge';
+        badge.innerHTML = peopleIcon;
+        head.appendChild(badge);
+        if (data.inVoice) {
+          const title = document.createElement('b');
+          title.textContent = 'In Call';
+          const count = document.createElement('span');
+          count.textContent = '· ' + (Array.isArray(data.people) ? data.people.length : 0);
+          head.append(title, count);
+        } else {
+          const title = document.createElement('b');
+          title.textContent = 'Not in a call';
+          head.appendChild(title);
+        }
+        stack.appendChild(head);
+        if (!data.inVoice) return;
+        for (const person of data.people || []) {
           const row = document.createElement('div');
-          row.className = 'person' + (person.speaking ? ' speaking' : '');
-          const who = document.createElement('div');
-          who.className = 'who';
-          const name = document.createElement('b');
+          row.className = 'pill person';
+          const name = document.createElement('span');
+          name.className = 'name';
           name.textContent = person.name || 'Someone';
-          who.appendChild(name);
-          row.append(face(person.name, person.color), who);
-          if (person.speaking) {
-            const pill = document.createElement('span');
-            pill.className = 'pill';
-            pill.textContent = 'speaking';
-            row.appendChild(pill);
-          }
-          const mic = document.createElement('span');
-          mic.className = 'mic';
-          mic.innerHTML = svg.mic;
-          row.appendChild(mic);
-          voice.appendChild(row);
+          row.append(face(person), name, mark(person, data.showSpeaking !== false));
+          stack.appendChild(row);
         }
-        $('friend-count').textContent = friends.length + ' online';
-        const list = $('friend-list');
-        list.replaceChildren();
-        for (const person of friends) {
-          const row = document.createElement('div');
-          row.className = 'person';
-          const who = document.createElement('div');
-          who.className = 'who';
-          const name = document.createElement('b');
-          name.textContent = person.name || 'Someone';
-          const detail = document.createElement('span');
-          detail.textContent = person.detail || 'Online';
-          if (person.away) detail.style.color = '#f5b942';
-          else if ((person.detail || '').startsWith('Playing')) detail.style.color = '#3dd68c';
-          who.append(name, detail);
-          row.append(face(person.name, person.color, person.away ? 'away' : 'on'), who);
-          list.appendChild(row);
-        }
-        const log = $('log');
-        log.replaceChildren();
-        for (const msg of messages) {
-          const row = document.createElement('div');
-          row.className = 'msg';
-          const who = document.createElement('div');
-          const name = document.createElement('b');
-          name.textContent = msg.author || 'Someone';
-          const time = document.createElement('time');
-          time.textContent = msg.time || '';
-          const body = document.createElement('p');
-          body.textContent = msg.text || '';
-          who.append(name, time, body);
-          row.append(face(msg.author, msg.color), who);
-          log.appendChild(row);
-        }
-        if (data.inVoice && !toastSeen) $('toast').hidden = false;
-        if (!data.inVoice) $('toast').hidden = true;
-        $('toast-text').textContent = data.voiceName ? 'You\'re in ' + data.voiceName : 'You\'re in a voice channel';
-        const game = $('tab-game');
-        game.title = data.game ? 'Playing ' + data.game : 'No game detected';
-        game.classList.toggle('on', !!data.game);
       }
       window.nebulaOverlay.onData(paint);
     </script>

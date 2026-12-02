@@ -186,12 +186,18 @@ function readSettings() {
     showPlaying: false,
     slideNotifications: true,
     gameOverlay: true,
+    overlayCorner: 'top-left',
+    overlayHideAlone: false,
+    overlaySpeaking: true,
+    overlayCompact: false,
   };
   try {
     const file = settingsPath();
     if (!file || !fs.existsSync(file)) return defaults;
     const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return { ...defaults, ...(saved && typeof saved === 'object' ? saved : {}) };
+    const next = { ...defaults, ...(saved && typeof saved === 'object' ? saved : {}) };
+    if (!['top-left', 'top-right', 'bottom-left', 'bottom-right'].includes(next.overlayCorner)) next.overlayCorner = 'top-left';
+    return next;
   } catch (_) {
     return defaults;
   }
@@ -678,47 +684,54 @@ let overlayPayload = null;
 let overlayScan = null;
 
 function overlayWanted() {
-  return !!settings.gameOverlay && !overlayHidden && (!!overlayGame || overlayPreview);
+  if (!settings.gameOverlay || overlayHidden) return false;
+  if (!overlayGame && !overlayPreview) return false;
+  if (settings.overlayHideAlone && !overlayPreview && !(overlayPayload && overlayPayload.inVoice)) return false;
+  return true;
+}
+
+function overlayMetrics() {
+  const data = cleanOverlay(overlayPayload);
+  const compact = !!settings.overlayCompact;
+  const rows = data.inVoice ? data.people.length : 0;
+  const width = compact ? 250 : 320;
+  const rowH = compact ? 50 : 64;
+  const head = compact ? 40 : 50;
+  const height = 20 + head + rows * rowH;
+  return { width, height: Math.max(height, head + 16) };
 }
 
 function placeOverlay() {
   if (!overlayWin || overlayWin.isDestroyed()) return;
+  const box = overlayMetrics();
   let area = { x: 0, y: 0, width: 1280, height: 720 };
   try { area = screen.getPrimaryDisplay().bounds; } catch (_) {}
-  try { overlayWin.setBounds({ x: area.x, y: area.y, width: area.width, height: area.height }); } catch (_) {}
+  const margin = 28;
+  const corner = ['top-left', 'top-right', 'bottom-left', 'bottom-right'].includes(settings.overlayCorner) ? settings.overlayCorner : 'top-left';
+  const x = corner.endsWith('right') ? area.x + area.width - box.width - margin : area.x + margin;
+  const y = corner.startsWith('bottom') ? area.y + area.height - box.height - margin : area.y + margin;
+  try { overlayWin.setBounds({ x: Math.round(x), y: Math.round(y), width: box.width, height: box.height }); } catch (_) {}
 }
 
 function cleanOverlay(payload) {
   const src = payload && typeof payload === 'object' ? payload : {};
-  const people = Array.isArray(src.people) ? src.people.slice(0, 8).map((person) => ({
-    name: String((person && person.name) || 'Someone').slice(0, 32),
-    speaking: !!(person && person.speaking),
-    muted: !!(person && person.muted),
-    deafened: !!(person && person.deafened),
-    color: /^#[0-9a-fA-F]{3,8}$/.test(String(person && person.color || '')) ? String(person.color) : '#7c4dff',
-  })) : [];
-  const messages = Array.isArray(src.messages) ? src.messages.slice(-6).map((row) => ({
-    author: String((row && row.author) || 'Someone').slice(0, 32),
-    text: String((row && row.text) || '').slice(0, 180),
-    time: String((row && row.time) || '').slice(0, 24),
-    color: /^#[0-9a-fA-F]{3,8}$/.test(String(row && row.color || '')) ? String(row.color) : '#7c4dff',
-  })) : [];
-  const friends = Array.isArray(src.friends) ? src.friends.slice(0, 6).map((person) => ({
-    name: String((person && person.name) || 'Someone').slice(0, 32),
-    detail: String((person && person.detail) || 'Online').slice(0, 48),
-    away: !!(person && person.away),
-    color: /^#[0-9a-fA-F]{3,8}$/.test(String(person && person.color || '')) ? String(person.color) : '#7c4dff',
-  })) : [];
+  const people = Array.isArray(src.people) ? src.people.slice(0, 8).map((person) => {
+    const avatar = String(person && person.avatar || '');
+    return {
+      name: String((person && person.name) || 'Someone').slice(0, 32),
+      speaking: !!(person && person.speaking),
+      muted: !!(person && person.muted),
+      deafened: !!(person && person.deafened),
+      color: /^#[0-9a-fA-F]{3,8}$/.test(String(person && person.color || '')) ? String(person.color) : '#7c4dff',
+      avatar: /^https?:\/\//i.test(avatar) ? avatar.slice(0, 500) : '',
+    };
+  }) : [];
   return {
     game: String(overlayGame || '').slice(0, 40),
-    voiceName: String(src.voiceName || '').slice(0, 40),
     inVoice: !!src.inVoice,
-    muted: !!src.muted,
-    deafened: !!src.deafened,
     people,
-    friends,
-    messages,
-    interactive: overlayInteractive,
+    compact: !!settings.overlayCompact,
+    showSpeaking: settings.overlaySpeaking !== false,
   };
 }
 
@@ -737,11 +750,10 @@ function setOverlayInteractive(on) {
 }
 
 function createOverlay() {
-  let area = { width: 1280, height: 720 };
-  try { area = screen.getPrimaryDisplay().bounds; } catch (_) {}
+  const box = overlayMetrics();
   overlayWin = new BrowserWindow({
-    width: area.width,
-    height: area.height,
+    width: box.width,
+    height: box.height,
     frame: false,
     transparent: true,
     alwaysOnTop: true,
@@ -751,7 +763,7 @@ function createOverlay() {
     minimizable: false,
     maximizable: false,
     fullscreenable: false,
-    focusable: true,
+    focusable: false,
     show: false,
     hasShadow: false,
     backgroundColor: '#00000000',
@@ -764,7 +776,7 @@ function createOverlay() {
   });
   try { overlayWin.setAlwaysOnTop(true, 'screen-saver'); } catch (_) {}
   try { overlayWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch (_) {}
-  try { overlayWin.setIgnoreMouseEvents(!overlayInteractive, { forward: true }); } catch (_) {}
+  try { overlayWin.setIgnoreMouseEvents(true, { forward: true }); } catch (_) {}
   overlayWin.on('closed', () => { overlayWin = null; });
   overlayWin.loadFile(path.join(__dirname, 'overlay.html')).then(() => pushOverlay()).catch(() => {});
   placeOverlay();
@@ -776,9 +788,9 @@ function refreshOverlay() {
     return;
   }
   if (!overlayWin || overlayWin.isDestroyed()) createOverlay();
+  placeOverlay();
   pushOverlay();
   if (overlayWin && !overlayWin.isDestroyed() && !overlayWin.isVisible()) {
-    placeOverlay();
     try { overlayWin.showInactive(); } catch (_) {}
   }
 }
@@ -822,7 +834,7 @@ function bindOverlayKey() {
   } catch (_) {}
 }
 
-const SETTING_KEYS = new Set(['startWithWindows', 'startInTray', 'closeToTray', 'hardwareAcceleration', 'showPlaying', 'slideNotifications', 'gameOverlay']);
+const SETTING_KEYS = new Set(['startWithWindows', 'startInTray', 'closeToTray', 'hardwareAcceleration', 'showPlaying', 'slideNotifications', 'gameOverlay', 'overlayCorner', 'overlayHideAlone', 'overlaySpeaking', 'overlayCompact']);
 const TOAST_W = 344;
 const TOAST_H = 96;
 const toastWins = [];
@@ -989,15 +1001,23 @@ ipcMain.handle('desktop-settings', () => ({ ...settings }));
 ipcMain.handle('desktop-setting', (_event, payload) => {
   const key = payload && payload.key;
   if (!SETTING_KEYS.has(key)) return { ...settings };
-  settings[key] = !!payload.value;
+  if (key === 'overlayCorner') {
+    const corner = String(payload.value || '');
+    if (!['top-left', 'top-right', 'bottom-left', 'bottom-right'].includes(corner)) return { ...settings };
+    settings.overlayCorner = corner;
+  } else {
+    settings[key] = !!payload.value;
+  }
   writeSettings();
   if (key === 'startWithWindows' || key === 'startInTray') applyLogin();
   if (key === 'closeToTray' || key === 'startInTray') ensureTray();
   if (key === 'showPlaying') armPlaying();
-  if (key === 'gameOverlay') {
-    if (settings.gameOverlay) overlayHidden = false;
-    armOverlayScan();
-    bindOverlayKey();
+  if (key === 'gameOverlay' || key === 'overlayHideAlone' || key === 'overlaySpeaking' || key === 'overlayCompact' || key === 'overlayCorner') {
+    if (key === 'gameOverlay') {
+      if (settings.gameOverlay) overlayHidden = false;
+      armOverlayScan();
+      bindOverlayKey();
+    }
     refreshOverlay();
   }
   return { ...settings };
@@ -1005,7 +1025,7 @@ ipcMain.handle('desktop-setting', (_event, payload) => {
 ipcMain.handle('desktop-playing', () => scanPlaying());
 ipcMain.on('overlay-state', (_event, payload) => {
   overlayPayload = payload && typeof payload === 'object' ? payload : null;
-  if (overlayWin && !overlayWin.isDestroyed() && overlayWin.isVisible()) pushOverlay();
+  refreshOverlay();
 });
 ipcMain.on('overlay-action', (_event, name) => {
   const action = String(name || '');

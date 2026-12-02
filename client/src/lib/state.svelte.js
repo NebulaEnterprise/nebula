@@ -4468,10 +4468,15 @@ function wireToastGo() {
   desk.onToastGo((go) => { openNotice(go); });
 }
 
-function overlayClock(iso) {
-  const at = Date.parse(iso || '');
-  if (!Number.isFinite(at)) return '';
-  try { return new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } catch (_) { return ''; }
+function overlayAvatar(url) {
+  const raw = String(url || '').trim();
+  if (!raw || raw.startsWith('blob:') || raw.startsWith('data:')) return '';
+  if (/^https?:\/\//i.test(raw)) return raw;
+  if (raw.startsWith('/')) {
+    const base = String(getApiBase() || '').replace(/\/$/, '');
+    if (/^https?:\/\//i.test(base)) return base + raw;
+  }
+  return '';
 }
 
 function overlaySnapshot() {
@@ -4483,40 +4488,11 @@ function overlaySnapshot() {
     muted: !!person.muted,
     deafened: !!person.deafened,
     color: person.avatarColor || '#7c5cfc',
+    avatar: overlayAvatar(person.avatarUrl),
   }));
-  const messages = [];
-  for (const msg of ui.messages || []) {
-    if (!msg || msg.pending || msg.sealed || msg.locked) continue;
-    const text = String(msg.content || '').trim();
-    if (!text || isSealedText(text)) continue;
-    messages.push({
-      author: msg.author?.displayName || msg.author?.username || 'Someone',
-      text,
-      time: overlayClock(msg.createdAt),
-      color: msg.author?.avatarColor || '#7c5cfc',
-    });
-  }
-  const friends = [];
-  for (const person of ui.friends || []) {
-    const status = String(person.status || 'online');
-    if (status !== 'online' && status !== 'idle' && status !== 'dnd') continue;
-    const activity = String(person.activity || '').trim();
-    friends.push({
-      name: person.displayName || person.username || 'Someone',
-      detail: activity ? 'Playing ' + activity : (status === 'idle' ? 'Away' : status === 'dnd' ? 'Do not disturb' : 'Online'),
-      away: status === 'idle',
-      color: person.avatarColor || '#7c5cfc',
-    });
-    if (friends.length >= 6) break;
-  }
   return {
     inVoice: !!voice,
-    voiceName: voice ? (voice.name || 'Voice') : '',
-    muted: !!(voice && voice.muted),
-    deafened: !!(voice && voice.deafened),
     people,
-    friends,
-    messages: messages.slice(-6),
   };
 }
 

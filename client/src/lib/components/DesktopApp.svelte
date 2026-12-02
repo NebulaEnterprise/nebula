@@ -10,7 +10,6 @@
     hardwareAcceleration: true,
     showPlaying: false,
     slideNotifications: true,
-    gameOverlay: true,
   });
   let ready = $state(false);
   let installed = $state('');
@@ -21,7 +20,6 @@
     { id: 'closeToTray', title: 'Keep running in the tray when I close the window', text: 'Calls and notifications keep working. Off: closing the window quits Nebula.' },
     { group: 'Performance', id: 'hardwareAcceleration', title: 'Hardware acceleration', text: 'Uses your graphics card to draw Nebula. Turn off if you see black boxes or stutter in a game. Takes effect after you quit and open Nebula again.' },
     { group: 'Playing', id: 'showPlaying', title: 'Show what I’m playing', text: 'Off unless you turn it on. When on, the app checks which programs are running every 20 seconds to spot games, and friends and servers see “Playing …”. Only the game’s name leaves this computer.' },
-    { id: 'gameOverlay', title: 'Game overlay', text: 'Shows your voice channel, friends, and chat over a game. Press Shift+F1 to show or hide it. A game in exclusive fullscreen can cover this panel.' },
     { group: 'Notifications', id: 'slideNotifications', title: 'Slide-in notifications', text: 'A card slides in from the corner with the person’s name and the message, like Telegram. Turn this off to use the Windows notification instead.' },
   ];
 
@@ -55,10 +53,6 @@
     desk.slideNotice({ title: 'Alex', body: 'The card slides in like this when someone messages you.', preview: true });
   }
 
-  function previewOverlay() {
-    if (!desk || typeof desk.previewOverlay !== 'function') return;
-    desk.previewOverlay();
-  }
 </script>
 
 <div class="sound-page">
@@ -95,15 +89,8 @@
             <em>Update the Nebula desktop app to use this.</em>
           {/if}
         {/if}
-        {#if row.id === 'gameOverlay'}
-          {#if desk && typeof desk.previewOverlay === 'function'}
-            <button type="button" class="slide-preview" onclick={previewOverlay}>Preview</button>
-          {:else if desk}
-            <em>Update the Nebula desktop app to use this.</em>
-          {/if}
-        {/if}
       </div>
-      <button type="button" class="switch green" class:on={!!settings[row.id]} aria-pressed={!!settings[row.id]} disabled={(!!desk && typeof desk.settings === 'function' && !ready) || (row.id === 'slideNotifications' && !!desk && typeof desk.slideNotice !== 'function') || (row.id === 'gameOverlay' && !!desk && typeof desk.previewOverlay !== 'function')} onclick={() => toggle(row.id)}><i></i></button>
+      <button type="button" class="switch green" class:on={!!settings[row.id]} aria-pressed={!!settings[row.id]} disabled={(!!desk && typeof desk.settings === 'function' && !ready) || (row.id === 'slideNotifications' && !!desk && typeof desk.slideNotice !== 'function')} onclick={() => toggle(row.id)}><i></i></button>
     </div>
   {/each}
 </div>
