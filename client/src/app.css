@@ -3359,7 +3359,8 @@ html.paint-mention .mention {
   .rail-user { justify-content: center; padding: 4px; }
   .dm-card, .pal-side, .hub-aside, .hub-strip { display: none; }
   .hub { grid-template-columns: 1fr; }
-  .shell { padding: 40px 0 0; gap: 0; background: #100818; }
+  .shell { padding: 0; gap: 0; background: #100818; }
+  .desk-title.web { display: none; }
   .rail, .side, .main, .members { border-radius: 0; }
   .shell.phone-chat .main { width: 100%; flex: 1; }
   .shell.phone-people .members { display: block; width: 100%; flex: 1; }
@@ -3389,7 +3390,7 @@ html.paint-mention .mention {
   .top-tools { gap: 0; overflow-x: auto; }
   .bar-tool { width: 36px; height: 36px; flex-shrink: 0; }
   .composer { flex-wrap: nowrap; border-radius: 24px; }
-  .composer-wrap { padding: 0 10px calc(8px + env(safe-area-inset-bottom)); }
+  .composer-wrap { padding: 0 10px calc(8px + env(safe-area-inset-bottom)); background: #100818; }
   html.kb .composer-wrap { padding-bottom: 8px; }
   .composer-wrap > .picker {
     left: 0; right: 0; width: 100%; max-height: min(42dvh, 320px);
@@ -4025,6 +4026,25 @@ button.portal-card:hover, a.portal-card:hover { background: #35373c; }
   .gset-search { min-width: 0; width: 140px; }
   .gset-profile, .gset-role { grid-template-columns: 1fr; }
   .gset-split, .gset-line { flex-direction: column; }
+  .hub.discover, .pal { grid-template-columns: minmax(0, 1fr); }
+  .hub-aside, .discover-side, .pal-side { display: none; }
+  .hub-main { padding: 14px 14px 28px; }
+  .hub-top, .pal-top { flex-wrap: wrap; align-items: flex-start; }
+  .hub-top h1, .pal-top h1 { font-size: 22px; }
+  .hub-top > div, .pal-top > div { flex: 1 1 140px; min-width: 0; }
+  .hub-search, .hub-search.slim { width: 100%; max-width: none; margin: 10px 0 0; flex: 1 1 100%; }
+  .hub-cards, .hub-rows, .pop-grid { grid-template-columns: 1fr 1fr; }
+  .hub-promos { grid-template-columns: 1fr; }
+  .feature { height: 180px; }
+  .feature img, .hub-banner img, .hub-promo img, .make img, .pal-invite img {
+    width: 100%; height: 100%; object-fit: cover; object-position: center;
+  }
+  .hub-banner { height: 120px; }
+  .pal-main { padding: 14px 14px 0; }
+  .pal-top .hub-create { margin-left: auto; flex-shrink: 0; }
+  .pal-pills { flex-wrap: nowrap; overflow-x: auto; margin: 12px 0; padding-bottom: 4px; }
+  .pal-pills button { flex-shrink: 0; }
+  .file-card, .file-img, .file-video { max-width: min(100%, 360px); }
 }
 .side-links { display: flex; flex-direction: column; gap: 8px; margin: 28px 16px 6px; flex-shrink: 0; }
 .side-links a {

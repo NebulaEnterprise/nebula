@@ -206,26 +206,28 @@
       const phone = window.matchMedia('(max-width: 900px)').matches;
       const root = document.documentElement;
       const app = document.getElementById('app');
-      if (!phone || !vv || !app) {
+      const reset = () => {
         root.classList.remove('kb');
-        if (app) {
-          app.style.removeProperty('height');
-          app.style.removeProperty('transform');
-        }
-        return;
-      }
-      if (!app.querySelector('.shell')) {
-        app.style.removeProperty('height');
-        app.style.removeProperty('transform');
         root.style.setProperty('--kb', '0px');
-        root.classList.remove('kb');
+        if (!app) return;
+        app.style.removeProperty('top');
+        app.style.removeProperty('height');
+        app.style.removeProperty('bottom');
+        app.style.removeProperty('transform');
+      };
+      if (!phone || !vv || !app || !app.querySelector('.shell')) {
+        reset();
         return;
       }
       if (vv.offsetTop > 1 || window.scrollY > 0) window.scrollTo(0, 0);
-      const overlap = Math.max(0, Math.round(window.innerHeight - vv.offsetTop - vv.height));
-      app.style.removeProperty('height');
+      const top = Math.max(0, Math.round(vv.offsetTop));
+      const height = Math.max(0, Math.round(vv.height));
+      const overlap = Math.max(0, Math.round(window.innerHeight - top - height));
+      app.style.top = top + 'px';
+      app.style.height = height + 'px';
+      app.style.bottom = 'auto';
       app.style.removeProperty('transform');
-      root.style.setProperty('--kb', overlap + 'px');
+      root.style.setProperty('--kb', '0px');
       root.classList.toggle('kb', overlap > 60);
     };
     fitKeyboard();

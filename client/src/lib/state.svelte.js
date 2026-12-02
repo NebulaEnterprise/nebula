@@ -1225,7 +1225,8 @@ export async function openDm(user) {
   parkStream();
   ui.mode = 'dm';
   ui.dmUser = user;
-  ui.dock = 'profile';
+  const wide = typeof window !== 'undefined' && window.matchMedia('(min-width: 901px)').matches;
+  ui.dock = wide ? 'profile' : '';
   if (user && user.id) {
     loadProfile(user.id).then((fresh) => {
       if (fresh && ui.dmUser && String(ui.dmUser.id) === String(fresh.id)) ui.dmUser = withBotLook({ ...ui.dmUser, ...fresh });
