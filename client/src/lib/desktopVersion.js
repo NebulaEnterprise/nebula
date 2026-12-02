@@ -1,4 +1,4 @@
-export const DESKTOP_VERSION = '1.0.12';
+export const DESKTOP_VERSION = '1.0.13';
 
 export function versionBehind(current, latest = DESKTOP_VERSION) {
   const parts = (value) => String(value || '').replace(/^v/i, '').split('.').map((part) => parseInt(part, 10) || 0);

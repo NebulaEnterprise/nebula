@@ -17,6 +17,7 @@
     overlayHideAlone: false,
     overlaySpeaking: true,
     overlayCompact: false,
+    overlayScale: 1,
   });
   let ready = $state(false);
   let capable = $state(false);
@@ -27,6 +28,7 @@
     try {
       const saved = await desk.settings();
       settings = { ...settings, ...saved };
+      if (typeof saved.overlayScale !== 'number') settings.overlayScale = saved.overlayCompact ? 0.75 : 1;
       capable = typeof saved.overlayCorner === 'string';
     } catch (_) {}
     if (typeof desk.version === 'function') {
@@ -40,7 +42,9 @@
     settings = { ...settings, [key]: value };
     if (!desk || typeof desk.setSetting !== 'function') return;
     try {
-      settings = { ...settings, ...(await desk.setSetting(key, value)) };
+      const next = await desk.setSetting(key, value);
+      settings = { ...settings, ...next };
+      if (key === 'overlayScale' && typeof next.overlayScale !== 'number') settings.overlayScale = value;
     } catch (_) {
       settings = { ...settings, [key]: previous };
     }
@@ -68,12 +72,18 @@
 
   const people = $derived(livePeople || sample);
   const corner = $derived(['top-left', 'top-right', 'bottom-left', 'bottom-right'].includes(settings.overlayCorner) ? settings.overlayCorner : 'top-left');
+  const scale = $derived.by(() => {
+    const n = Number(settings.overlayScale);
+    if (!Number.isFinite(n)) return 1;
+    return Math.min(1.25, Math.max(0.5, n));
+  });
+  const origin = $derived(corner.endsWith('right') ? (corner.startsWith('bottom') ? 'bottom right' : 'top right') : (corner.startsWith('bottom') ? 'bottom left' : 'top left'));
 </script>
 
 <div class="overlay-page">
   <p class="lead">Customize your in-game overlay experience.</p>
   <div class="stage" class:dimmed={!settings.gameOverlay}>
-    <div class="hud {corner}" class:compact={!!settings.overlayCompact}>
+    <div class="hud {corner}" style:transform="scale({scale})" style:transform-origin={origin}>
       <div class="pill head">
         <span class="badge" aria-hidden="true">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><path d="M3 19a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2"/><path d="M16 13.5a4.5 4.5 0 0 1 5 4.5"/></svg>
@@ -118,6 +128,19 @@
     <p class="need">Version {DESKTOP_VERSION} is ready. Download it from the Nebula home page.</p>
   {/if}
 
+  <div class="size">
+    <div>
+      <strong>Size</strong>
+      <em>Drag left to make the overlay smaller.</em>
+    </div>
+    <div class="size-control">
+      <span>Small</span>
+      <input type="range" min="0.5" max="1.25" step="0.05" value={scale} disabled={!capable} aria-label="Overlay size" oninput={(event) => save('overlayScale', Number(event.currentTarget.value))} />
+      <span>Large</span>
+      <b>{Math.round(scale * 100)}%</b>
+    </div>
+  </div>
+
   <div class="row top">
     <div>
       <strong>Voice Chat Overlay</strong>
@@ -153,13 +176,6 @@
       <em>Highlight who is currently speaking.</em>
     </div>
     <button type="button" class="switch" class:on={settings.overlaySpeaking !== false} aria-pressed={settings.overlaySpeaking !== false} disabled={!capable} onclick={() => save('overlaySpeaking', !(settings.overlaySpeaking !== false))}><i></i></button>
-  </div>
-  <div class="row">
-    <div>
-      <strong>Compact Mode</strong>
-      <em>Use a smaller, minimal design.</em>
-    </div>
-    <button type="button" class="switch" class:on={!!settings.overlayCompact} aria-pressed={!!settings.overlayCompact} disabled={!capable} onclick={() => save('overlayCompact', !settings.overlayCompact)}><i></i></button>
   </div>
   <p class="foot">Press Shift+F1 in a game to show or hide it. A game in exclusive fullscreen can cover it.</p>
 </div>
@@ -228,6 +244,15 @@
   .row strong, .pos-label { display: flex; align-items: center; gap: 8px; font-size: 15px; }
   .row em, .position p { display: block; margin: 4px 0 0; color: var(--muted, #b7a8d4); font-style: normal; font-size: 13px; }
   .pos-label { color: #e9d5ff; font-weight: 700; }
+  .size {
+    background: rgba(42, 22, 72, 0.55); border: 1px solid rgba(196, 140, 255, 0.18);
+    border-radius: 16px; padding: 14px 16px;
+  }
+  .size strong { font-size: 15px; }
+  .size em { display: block; margin: 4px 0 0; color: var(--muted, #b7a8d4); font-style: normal; font-size: 13px; }
+  .size-control { display: flex; align-items: center; gap: 10px; margin-top: 12px; color: #ddd4ee; font-size: 12px; font-weight: 650; }
+  .size-control input { flex: 1; accent-color: #a855f7; }
+  .size-control b { min-width: 44px; text-align: right; font-size: 14px; }
   .spots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 12px; }
   .spot {
     position: relative; border: 1px solid rgba(255,255,255,0.08); background: rgba(18, 10, 32, 0.72);

@@ -5,7 +5,7 @@
     <title>Nebula overlay</title>
     <style>
       html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; font-family: Outfit, "Segoe UI", sans-serif; color: #fff; user-select: none; }
-      .stack { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 6px; }
+      .stack { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 6px; transform: scale(var(--s, 1)); transform-origin: top left; }
       .pill {
         display: flex; align-items: center; gap: 10px;
         background: rgba(34, 18, 58, 0.92);
@@ -81,6 +81,8 @@
         return node;
       }
       function paint(data) {
+        const scale = Number(data.scale);
+        document.documentElement.style.setProperty('--s', String(Number.isFinite(scale) ? scale : 1));
         const stack = document.getElementById('stack');
         stack.classList.toggle('compact', !!data.compact);
         stack.replaceChildren();

@@ -190,6 +190,7 @@ function readSettings() {
     overlayHideAlone: false,
     overlaySpeaking: true,
     overlayCompact: false,
+    overlayScale: 1,
   };
   try {
     const file = settingsPath();
@@ -197,6 +198,8 @@ function readSettings() {
     const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
     const next = { ...defaults, ...(saved && typeof saved === 'object' ? saved : {}) };
     if (!['top-left', 'top-right', 'bottom-left', 'bottom-right'].includes(next.overlayCorner)) next.overlayCorner = 'top-left';
+    const scale = Number(next.overlayScale);
+    next.overlayScale = Number.isFinite(scale) ? Math.min(1.25, Math.max(0.5, Math.round(scale * 20) / 20)) : (next.overlayCompact ? 0.75 : 1);
     return next;
   } catch (_) {
     return defaults;
@@ -690,15 +693,23 @@ function overlayWanted() {
   return true;
 }
 
+function overlayScale() {
+  const n = Number(settings.overlayScale);
+  if (!Number.isFinite(n)) return settings.overlayCompact ? 0.75 : 1;
+  return Math.min(1.25, Math.max(0.5, Math.round(n * 20) / 20));
+}
+
 function overlayMetrics() {
   const data = cleanOverlay(overlayPayload);
-  const compact = !!settings.overlayCompact;
+  const scale = overlayScale();
   const rows = data.inVoice ? data.people.length : 0;
-  const width = compact ? 250 : 320;
-  const rowH = compact ? 50 : 64;
-  const head = compact ? 40 : 50;
-  const height = 20 + head + rows * rowH;
-  return { width, height: Math.max(height, head + 16) };
+  const baseW = 320;
+  const baseH = rows ? 64 + rows * 68 : 78;
+  return {
+    width: Math.max(120, Math.round(baseW * scale)),
+    height: Math.max(48, Math.round(baseH * scale)),
+    scale,
+  };
 }
 
 function placeOverlay() {
@@ -731,6 +742,7 @@ function cleanOverlay(payload) {
     inVoice: !!src.inVoice,
     people,
     compact: !!settings.overlayCompact,
+    scale: overlayScale(),
     showSpeaking: settings.overlaySpeaking !== false,
   };
 }
@@ -834,7 +846,7 @@ function bindOverlayKey() {
   } catch (_) {}
 }
 
-const SETTING_KEYS = new Set(['startWithWindows', 'startInTray', 'closeToTray', 'hardwareAcceleration', 'showPlaying', 'slideNotifications', 'gameOverlay', 'overlayCorner', 'overlayHideAlone', 'overlaySpeaking', 'overlayCompact']);
+const SETTING_KEYS = new Set(['startWithWindows', 'startInTray', 'closeToTray', 'hardwareAcceleration', 'showPlaying', 'slideNotifications', 'gameOverlay', 'overlayCorner', 'overlayHideAlone', 'overlaySpeaking', 'overlayCompact', 'overlayScale']);
 const TOAST_W = 344;
 const TOAST_H = 96;
 const toastWins = [];
@@ -1005,6 +1017,10 @@ ipcMain.handle('desktop-setting', (_event, payload) => {
     const corner = String(payload.value || '');
     if (!['top-left', 'top-right', 'bottom-left', 'bottom-right'].includes(corner)) return { ...settings };
     settings.overlayCorner = corner;
+  } else if (key === 'overlayScale') {
+    const n = Number(payload.value);
+    if (!Number.isFinite(n)) return { ...settings };
+    settings.overlayScale = Math.min(1.25, Math.max(0.5, Math.round(n * 20) / 20));
   } else {
     settings[key] = !!payload.value;
   }
@@ -1012,7 +1028,7 @@ ipcMain.handle('desktop-setting', (_event, payload) => {
   if (key === 'startWithWindows' || key === 'startInTray') applyLogin();
   if (key === 'closeToTray' || key === 'startInTray') ensureTray();
   if (key === 'showPlaying') armPlaying();
-  if (key === 'gameOverlay' || key === 'overlayHideAlone' || key === 'overlaySpeaking' || key === 'overlayCompact' || key === 'overlayCorner') {
+  if (key === 'gameOverlay' || key === 'overlayHideAlone' || key === 'overlaySpeaking' || key === 'overlayCompact' || key === 'overlayCorner' || key === 'overlayScale') {
     if (key === 'gameOverlay') {
       if (settings.gameOverlay) overlayHidden = false;
       armOverlayScan();
