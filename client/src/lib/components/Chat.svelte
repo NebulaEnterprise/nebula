@@ -12,6 +12,7 @@
   import { startCall, joinOpenCall, joinVoice, leaveVoice, toggleMute, toggleDeafen, toggleShare, changeShare, setWatching, localScreen, remoteScreen, partnerInCall, callDevices, setCallMic, setCallSpeaker, setCallProcessing, takeClip, stageAct, canRunStage } from '../voice.js';
   import Dock from './Dock.svelte';
   import { formatContent, emojiScale, inviteSlugs, PERM } from '../format.js';
+  import { prefs } from '../prefs.svelte.js';
   import { t } from '../i18n.svelte.js';
   import { isSealedText } from '../vault.js';
   import InviteCard from './InviteCard.svelte';
@@ -683,6 +684,8 @@
       return;
     }
     if (event.key === 'Enter' && !event.shiftKey) {
+      const combo = event.ctrlKey || event.metaKey;
+      if (!prefs.enterToSend && !combo) return;
       event.preventDefault();
       submitComposer();
       return;
@@ -861,6 +864,16 @@
   function dragFiles(event) {
     const types = event.dataTransfer?.types;
     return !!types && [...types].includes('Files');
+  }
+
+  function playStillGif(event) {
+    const btn = event.target?.closest?.('.gif-still');
+    if (!btn) return;
+    const img = document.createElement('img');
+    img.className = 'gif';
+    img.alt = '';
+    img.src = btn.dataset.src || '';
+    btn.replaceWith(img);
   }
 
   function onDragEnter(event) {
@@ -1489,7 +1502,7 @@
 </script>
 
 <div class="chat-frame">
-<div class="chat-col" role="region" aria-label="Conversation" class:voice-full={wideOpen} class:chat-hidden={ui.streamUi?.hideChat && showBoard} ondragenter={onDragEnter} ondragover={onDragOver} ondragleave={onDragLeave} ondrop={onDropFiles}>
+<div class="chat-col" role="region" aria-label="Conversation" class:voice-full={wideOpen} class:chat-hidden={ui.streamUi?.hideChat && showBoard} ondragenter={onDragEnter} ondragover={onDragOver} ondragleave={onDragLeave} ondrop={onDropFiles} onclick={playStillGif}>
 {#if fileDrop}
   <div class="file-drop"><strong>Drop files to attach</strong></div>
 {/if}
@@ -1886,12 +1899,12 @@
         {#if msg.locked}
           <p class="msg-locked">Encrypted message</p>
         {:else if msg.content && !isSealedText(msg.content)}
-          <div class="msg-content" class:jumbo={emojiScale(msg.content) === 'jumbo'} class:jumbo-mid={emojiScale(msg.content) === 'jumbo-mid'} class:jumbo-sm={emojiScale(msg.content) === 'jumbo-sm'}>{@html formatContent(msg.content, emoji, stickers, namesFor(msg))}</div>
+          <div class="msg-content" class:jumbo={emojiScale(msg.content) === 'jumbo'} class:jumbo-mid={emojiScale(msg.content) === 'jumbo-mid'} class:jumbo-sm={emojiScale(msg.content) === 'jumbo-sm'}>{@html formatContent(msg.content, emoji, stickers, namesFor(msg), { plain: !prefs.messageFormatting, stillGifs: !prefs.autoplayGifs })}</div>
           {#each inviteSlugs(msg.content) as slug (slug)}
             <InviteCard {slug} />
           {/each}
         {/if}
-        {#each msg.embeds || [] as embed, index (`${msg.id}-embed-${index}`)}
+        {#if prefs.linkPreviews}{#each msg.embeds || [] as embed, index (`${msg.id}-embed-${index}`)}
           <div class="hook-embed" style:border-color={embed.color ? '#' + embed.color.toString(16).padStart(6, '0') : ''}>
             {#if embed.title}<strong>{embed.title}</strong>{/if}
             {#if embed.description}<p>{embed.description}</p>{/if}
@@ -1906,6 +1919,7 @@
             {#if embed.url}<a href={embed.url} target="_blank" rel="noopener noreferrer">{embed.url}</a>{/if}
           </div>
         {/each}
+        {/if}
         {#if msg.files?.length}
           <div class="msg-files">
             {#each msg.files as file}
@@ -2125,7 +2139,7 @@
           {:else if row.poster || row.image}
             <img src={row.poster || row.preview} alt={row.alt || row.name} />
           {:else if row.video}
-            <video src={row.preview} muted playsinline preload="auto"></video>
+            <video src={row.preview} muted playsinline preload="auto" autoplay={!!prefs.mediaAutoplay && prefs.autoMedia !== false}></video>
           {:else}
             <div class="staged-cover"><span>FILE</span></div>
           {/if}
@@ -2176,10 +2190,11 @@
       onfocus={onComposerFocus}
       onblur={noteTypingBlur}
       maxlength="2000"
+      spellcheck={prefs.spellcheck !== false}
       disabled={locked}
       placeholder={locked ? t('Finish onboarding before you chat') : ui.editing ? t('Edit message') : ui.mode === 'dm' ? t('Message') + ' @' + (ui.dmUser?.username || '') : ui.mode === 'group' ? t('Message') + ' ' + (ui.group?.name || 'group') : ui.mode === 'thread' ? t('Message') + ' #' + (ui.thread?.name || 'thread') : t('Message') + ' ' + (voiceChat?.name || '#' + (channel?.name || 'channel'))}
     ></textarea>
-    <button type="button" class="btn icon picker-toggle" title="Emoji, stickers, and GIFs" disabled={locked} onclick={() => openPicker('emoji')}><Smile size={20} /></button>
+    {#if prefs.emojiSuggestions !== false}<button type="button" class="btn icon picker-toggle" title="Emoji, stickers, and GIFs" disabled={locked} onclick={() => openPicker('emoji')}><Smile size={20} /></button>{/if}
     <button type="button" class="btn icon mic-btn" title="Voice message" disabled={locked} onclick={startVoice}><Mic size={18} /></button>
     {/if}
     <input id="nebula-file" class="file-input" type="file" accept="image/*,video/*,audio/*,.gif,.png,.jpg,.jpeg,.webp,.mp4,.webm,.mov,.mp3,.m4a,.wav,.ogg" multiple onchange={onFiles} />

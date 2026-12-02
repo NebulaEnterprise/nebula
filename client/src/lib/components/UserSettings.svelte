@@ -1,5 +1,5 @@
 <script>
-  import { ChevronLeft, ChevronRight, X, Check, User, AtSign, Tags, Smile, Clock, Circle, Palette, Shield, Eye, EyeOff, Image, Images, Music, Moon, Sun, Sparkles, Droplet, Monitor, Award, Code, Flag, Plus, Users, KeyRound, Volume2, Headphones, Keyboard, Languages, Cake, MapPin, Link, Briefcase, Heart, Layers } from '@lucide/svelte';
+  import { ChevronLeft, ChevronRight, X, Check, User, AtSign, Tags, Smile, Clock, Circle, Palette, Shield, Eye, EyeOff, Image, Images, Music, Moon, Sun, Sparkles, Droplet, Monitor, Award, Code, Flag, Plus, Users, KeyRound, Volume2, Headphones, Keyboard, Languages, Cake, MapPin, Link, Briefcase, Heart, Layers, Bell, MessageSquare, Database, Accessibility } from '@lucide/svelte';
   import Language from './Language.svelte';
   import { t } from '../i18n.svelte.js';
   import { ui, nowClock, saveMe, logout, toast, saveRecovery, savedAccounts, switchAccount, addAccount } from '../state.svelte.js';
@@ -28,6 +28,7 @@
   import VoiceAudio from './VoiceAudio.svelte';
   import DesktopApp from './DesktopApp.svelte';
   import Overlay from './Overlay.svelte';
+  import AppSettings from './AppSettings.svelte';
   import AdminPanel from './AdminPanel.svelte';
   import Select from './Select.svelte';
   import { fileToDataUrl, shrinkGif } from '../image.js';
@@ -77,7 +78,7 @@
     }
   }
 
-  const titles = { profile: 'Profile', look: 'Appearance', theme: 'Theme', privacy: 'Privacy', account: 'Account', admin: 'Admin', accounts: 'Switch accounts', developer: 'Developer', devdocs: 'Developers', media: 'Media', sounds: 'Sounds', voice: 'Voice & Audio', keybinds: 'Keybinds', desktop: 'Desktop app', overlay: 'Overlay', language: 'Language' };
+  const titles = { profile: 'Profile', look: 'Appearance', theme: 'Theme', privacy: 'Privacy', account: 'Account', admin: 'Admin', accounts: 'Switch accounts', developer: 'Developer', devdocs: 'Developers', media: 'Media', sounds: 'Sounds', voice: 'Voice & Audio', keybinds: 'Keybinds', desktop: 'Desktop app', overlay: 'Overlay', language: 'Language', alerts: 'Notifications', messages: 'Chat & Messages', security: 'Security', social: 'Friends & Social', access: 'Accessibility', data: 'Data & Storage' };
   const desktopApp = typeof window !== 'undefined' && !!window.nebulaDesktop;
 
   async function useSaved(id) {
@@ -860,6 +861,13 @@
       <button class:on={page === 'media'} onclick={() => (ui.userPage = 'media')}><Images size={16} /> {t('Media')}</button>
       <button class:on={page === 'theme'} onclick={() => (ui.userPage = 'theme')}><Sparkles size={16} /> {t('Theme')}</button>
       <button class:on={page === 'language'} onclick={() => (ui.userPage = 'language')}><Languages size={16} /> {t('Language')}</button>
+      <div class="group">Preferences</div>
+      <button class:on={page === 'alerts'} onclick={() => (ui.userPage = 'alerts')}><Bell size={16} /> Notifications</button>
+      <button class:on={page === 'messages'} onclick={() => (ui.userPage = 'messages')}><MessageSquare size={16} /> Chat & Messages</button>
+      <button class:on={page === 'security'} onclick={() => (ui.userPage = 'security')}><Shield size={16} /> Security</button>
+      <button class:on={page === 'social'} onclick={() => (ui.userPage = 'social')}><Users size={16} /> Friends & Social</button>
+      <button class:on={page === 'access'} onclick={() => (ui.userPage = 'access')}><Accessibility size={16} /> Accessibility</button>
+      <button class:on={page === 'data'} onclick={() => (ui.userPage = 'data')}><Database size={16} /> Data & Storage</button>
       <button class:on={page === 'sounds'} onclick={() => (ui.userPage = 'sounds')}><Volume2 size={16} /> {t('Sounds')}</button>
       <button class:on={page === 'voice'} onclick={() => (ui.userPage = 'voice')}><Headphones size={16} /> {t('Voice & Audio')}</button>
       <button class:on={page === 'keybinds'} onclick={() => (ui.userPage = 'keybinds')}><Keyboard size={16} /> {t('Keybinds')}</button>
@@ -1013,6 +1021,8 @@
         <Developer docs={page === 'devdocs'} portal={portalOpen || page === 'devdocs'} onopen={() => (portalOpen = true)} />
       {:else if page === 'media'}
         <Media />
+      {:else if page === 'alerts' || page === 'messages' || page === 'security' || page === 'social' || page === 'access' || page === 'data'}
+        <AppSettings {page} />
       {:else if page === 'sounds'}
         <Sounds />
       {:else if page === 'voice'}

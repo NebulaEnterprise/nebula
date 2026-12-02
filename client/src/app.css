@@ -1309,7 +1309,15 @@ html:not(.app-blur) .thread-menu {
   display: grid; place-items: center;
   background: rgba(0, 0, 0, 0.55); color: #fff;
 }
-.msg-content { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; line-height: 1.5; color: #e6e7ee; }
+.msg-content { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; line-height: 1.5; color: #e6e7ee; font-size: var(--msg-size, 16px); }
+.gif-still { border: 0; border-radius: 12px; padding: 8px 12px; background: #2b2d31; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+html.pref-contrast { --text: #fff; --muted: #eee; }
+html.pref-contrast button, html.pref-contrast input, html.pref-contrast .member { outline: 1px solid rgba(255,255,255,0.28); }
+html.pref-opaque .settings, html.pref-opaque .card, html.pref-opaque .panel { background: #16171e; backdrop-filter: none; }
+html.pref-keys :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+html[data-cb="deuter"] { --ok: #3b82f6; --danger: #f59e0b; }
+html[data-cb="protan"] { --ok: #2563eb; --danger: #eab308; }
+html[data-cb="tritan"] { --ok: #f43f5e; --danger: #22d3ee; }
 .chat-col.bubbles .messages { padding: 14px 10px 8px; }
 .chat-col.bubbles .day-line { text-transform: lowercase; color: #8d8798; margin: 22px 28px 14px; font-weight: 500; }
 .chat-col.bubbles .day-line::before, .chat-col.bubbles .day-line::after { background: rgba(255, 255, 255, 0.14); }

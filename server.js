@@ -2979,6 +2979,10 @@ function dmPrivacyOf(u) {
   return pickPrivacy(u && u.dmPrivacy, ['everyone', 'servers', 'friends'], 'servers');
 }
 
+function friendPrivacyOf(u) {
+  return pickPrivacy(u && u.friendPrivacy, ['everyone', 'servers', 'nobody'], 'everyone');
+}
+
 function groupPrivacyOf(u) {
   return pickPrivacy(u && u.groupPrivacy, ['everyone', 'mutual', 'friends', 'nobody'], 'friends');
 }
@@ -3361,6 +3365,7 @@ function publicUser(u, viewer) {
     hideLastSeen: self ? privacyMode(u) === 'nobody' : false,
     lastSeenPrivacy: self ? privacyMode(u) : undefined,
     dmPrivacy: self ? dmPrivacyOf(u) : undefined,
+    friendPrivacy: self ? friendPrivacyOf(u) : undefined,
     groupPrivacy: self ? groupPrivacyOf(u) : undefined,
     callPrivacy: self ? callPrivacyOf(u) : undefined,
     linkPrivacy: self ? linkPrivacyOf(u) : undefined,
@@ -5177,6 +5182,7 @@ app.patch('/api/me', auth, (req, res) => {
     presenceChanged = status !== prev;
   }
   if (req.body && ['everyone', 'servers', 'friends'].includes(req.body.dmPrivacy)) req.user.dmPrivacy = req.body.dmPrivacy;
+  if (req.body && ['everyone', 'servers', 'nobody'].includes(req.body.friendPrivacy)) req.user.friendPrivacy = req.body.friendPrivacy;
   if (req.body && ['everyone', 'mutual', 'friends', 'nobody'].includes(req.body.groupPrivacy)) req.user.groupPrivacy = req.body.groupPrivacy;
   if (req.body && ['everyone', 'servers', 'friends', 'nobody'].includes(req.body.callPrivacy)) req.user.callPrivacy = req.body.callPrivacy;
   if (req.body && ['everyone', 'servers', 'friends', 'nobody'].includes(req.body.linkPrivacy)) req.user.linkPrivacy = req.body.linkPrivacy;
@@ -6676,6 +6682,10 @@ app.post('/api/friends/request', auth, (req, res) => {
   if (!target) return res.status(404).json({ error: 'User not found' });
   if (target.id === req.user.id) return res.status(400).json({ error: 'Cannot friend yourself' });
   if (isBlocked(req.user.id, target.id)) return res.status(400).json({ error: 'You cannot add this person' });
+  const friendMode = friendPrivacyOf(target);
+  if (friendMode === 'nobody' || (friendMode === 'servers' && !sharesServer(req.user.id, target.id))) {
+    return res.status(403).json({ error: 'That person is not accepting friend requests' });
+  }
 
   const me = ensureFriendNode(req.user.id);
   const them = ensureFriendNode(target.id);

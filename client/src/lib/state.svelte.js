@@ -5,6 +5,7 @@ import { fileKind } from './media.js';
 import { PERM, hasBit, inviteCodeFromUrl, inviteLink, stripInviteText } from './format.js';
 import { rememberServer } from './serverface.js';
 import { playEvent, unlockAudio, notifySounds } from './sounds.js';
+import { prefs, inQuietHours, ignoredUser, noteSessionCount } from './prefs.svelte.js';
 import { applyLook } from './look.svelte.js';
 import { ensureBox, localKeys, saveKeys } from './seal.js';
 import {
@@ -243,6 +244,7 @@ export async function boot() {
       return;
     }
     ui.me = takeMe(data.user);
+    if (noteSessionCount(data.user && data.user.sessionCount)) toast('A new sign-in was added to this account');
     rememberAccount(data.user, token);
     publishBox().catch(() => {});
     warmMedia([data.user?.avatarUrl, data.user?.bannerUrl]);
@@ -740,7 +742,7 @@ export async function loadFriends() {
   try {
     const data = await api('/api/friends');
     const nextIncoming = data.incoming || [];
-    if (friendsReady && nextIncoming.length > (ui.incoming || []).length) playEvent('friend');
+    if (friendsReady && prefs.friendActivityNotes && !inQuietHours() && nextIncoming.length > (ui.incoming || []).length) playEvent('friend');
     friendsReady = true;
     ui.friends = data.friends || [];
     ui.incoming = nextIncoming;
@@ -3718,13 +3720,20 @@ function noteArrival(id, title, body, kind, opts) {
   if (!key || heardIds.has(key)) return;
   heardIds.add(key);
   if (heardIds.size > 500) heardIds.delete(heardIds.values().next().value);
+  const go = opts && opts.go;
+  if (go && go.userId && ignoredUser(go.userId)) return;
+  if (inQuietHours() || !prefs.messageNotifications) return;
+  if (go && go.kind === 'channel' && !prefs.serverNotifications) return;
+  const shown = prefs.notificationPreviews ? body : 'New message';
   const now = Date.now();
   burstTimes.push(now);
   while (burstTimes.length && now - burstTimes[0] > 2500) burstTimes.shift();
   const event = kind || 'message';
-  if (burstTimes.length >= 4) playEvent('message');
-  else playEvent(event);
-  deskNotice(title, body, opts);
+  if (prefs.notificationSounds) {
+    if (burstTimes.length >= 4) playEvent('message');
+    else playEvent(event);
+  }
+  if (prefs.desktopNotifications) deskNotice(title, shown, opts);
 }
 
 const roomHeard = {};

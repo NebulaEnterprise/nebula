@@ -7,6 +7,7 @@
   import { ui, nowClock, openPopout, peekProfile, openMemberMenu } from '../state.svelte.js';
   import { presenceDot, countsAsOnline } from '../seen.js';
   import { t } from '../i18n.svelte.js';
+  import { prefs } from '../prefs.svelte.js';
   function shown(m) {
     if (m.id === ui.me?.id && ui.me) {
       return {
@@ -79,7 +80,7 @@
     <Avatar user={m} size={34} />
     <div class="meta">
       <div class="name-row"><strong><Name user={shown(m)} color={nameInk(m)} /></strong>{#if m.bot}<span class="bot-tag">BOT</span>{/if}<NameExtras user={shown(m)} /></div>
-      {#if playingName(shown(m))}
+      {#if prefs.showFriendActivity !== false && playingName(shown(m))}
         <span class="playing"><Gamepad2 size={12} /> Playing {playingName(shown(m))}</span>
       {:else if shortBio(shown(m).bio)}
         <span>{shortBio(shown(m).bio)}</span>

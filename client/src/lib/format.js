@@ -187,7 +187,8 @@ export function gifUrls(text) {
   return out;
 }
 
-export function formatContent(text, emoji, stickers, namesList) {
+export function formatContent(text, emoji, stickers, namesList, opts) {
+  if (opts && opts.plain) return escapeHtml(String(text || ''));
   const gifs = [];
   let raw = String(text || '').replace(/\[\[gif:(https:\/\/[^\]\s]{8,1000})\]\]/g, (_, url) => {
     gifs.push(url);
@@ -241,6 +242,7 @@ export function formatContent(text, emoji, stickers, namesList) {
   });
   html = html.replace(/\u0000GIF(\d+)\u0000/g, (_, index) => {
     const url = gifs[Number(index)] || '';
+    if (opts && opts.stillGifs) return '<button type="button" class="gif-still" data-src="' + escapeHtml(url) + '">Play GIF</button>';
     return '<img class="gif" alt="" src="' + escapeHtml(url) + '">';
   });
   for (const e of stickers || []) {
