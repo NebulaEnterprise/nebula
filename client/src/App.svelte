@@ -220,14 +220,13 @@
         return;
       }
       if (vv.offsetTop > 1 || window.scrollY > 0) window.scrollTo(0, 0);
-      const top = Math.max(0, Math.round(vv.offsetTop));
-      const height = Math.max(0, Math.round(vv.height));
-      const overlap = Math.max(0, Math.round(window.innerHeight - top - height));
-      app.style.top = top + 'px';
-      app.style.height = height + 'px';
-      app.style.bottom = 'auto';
+      const overlap = Math.max(0, Math.round(window.innerHeight - vv.offsetTop - vv.height));
+      const layoutShrunk = window.innerHeight <= vv.height + 40;
+      app.style.removeProperty('top');
+      app.style.removeProperty('height');
+      app.style.removeProperty('bottom');
       app.style.removeProperty('transform');
-      root.style.setProperty('--kb', '0px');
+      root.style.setProperty('--kb', layoutShrunk ? '0px' : overlap + 'px');
       root.classList.toggle('kb', overlap > 60);
     };
     fitKeyboard();

@@ -3332,9 +3332,16 @@ html.paint-mention .mention {
     position: static; height: auto; min-height: 100dvh; overflow: visible;
     transform: none !important;
   }
+  html:has(.shell),
+  html:has(.shell) body {
+    height: 100dvh;
+    background-attachment: scroll;
+  }
   html:has(.shell) #app {
-    position: fixed; left: 0; right: 0; top: 0; bottom: var(--kb, 0px);
-    height: auto; transform: none !important;
+    position: fixed; left: 0; right: 0; top: 0; bottom: auto;
+    height: 100dvh; max-width: 100%; transform: none !important;
+    padding-bottom: var(--kb, 0px); box-sizing: border-box;
+    background-attachment: scroll;
   }
   .auth {
     min-height: 100dvh; align-items: flex-start; justify-content: flex-start;
@@ -3359,8 +3366,10 @@ html.paint-mention .mention {
   .rail-user { justify-content: center; padding: 4px; }
   .dm-card, .pal-side, .hub-aside, .hub-strip { display: none; }
   .hub { grid-template-columns: 1fr; }
-  .shell { padding: 0; gap: 0; background: #100818; }
+  .shell { padding: 0; gap: 0; background: #100818; max-width: 100%; min-width: 0; }
   .desk-title.web { display: none; }
+  .main, .pal, .pal-main, .hub, .hub-main, .chat-frame, .chat-col { min-width: 0; max-width: 100%; }
+  .main, .hub, .pal { overflow-x: hidden; }
   .rail, .side, .main, .members { border-radius: 0; }
   .shell.phone-chat .main { width: 100%; flex: 1; }
   .shell.phone-people .members { display: block; width: 100%; flex: 1; }
@@ -3389,8 +3398,10 @@ html.paint-mention .mention {
   }
   .top-tools { gap: 0; overflow-x: auto; }
   .bar-tool { width: 36px; height: 36px; flex-shrink: 0; }
-  .composer { flex-wrap: nowrap; border-radius: 24px; }
-  .composer-wrap { padding: 0 10px calc(8px + env(safe-area-inset-bottom)); background: #100818; }
+  .composer { flex-wrap: nowrap; border-radius: 24px; width: 100%; max-width: 100%; }
+  .composer textarea { width: 0; flex: 1 1 0; -webkit-appearance: none; appearance: none; }
+  .composer textarea:focus { outline: none; box-shadow: none; }
+  .composer-wrap { padding: 0 10px calc(8px + env(safe-area-inset-bottom)); background: #100818; width: 100%; max-width: 100%; }
   html.kb .composer-wrap { padding-bottom: 8px; }
   .composer-wrap > .picker {
     left: 0; right: 0; width: 100%; max-height: min(42dvh, 320px);
@@ -4032,7 +4043,14 @@ button.portal-card:hover, a.portal-card:hover { background: #35373c; }
   .hub-top, .pal-top { flex-wrap: wrap; align-items: flex-start; }
   .hub-top h1, .pal-top h1 { font-size: 22px; }
   .hub-top > div, .pal-top > div { flex: 1 1 140px; min-width: 0; }
-  .hub-search, .hub-search.slim { width: 100%; max-width: none; margin: 10px 0 0; flex: 1 1 100%; }
+  .hub-search, .hub-search.slim { width: 100%; max-width: 100%; min-width: 0; margin: 10px 0 0; flex: 1 1 100%; overflow: hidden; }
+  .hub-search input { width: 0; flex: 1 1 0; min-width: 0; -webkit-appearance: none; appearance: none; border-radius: 0; }
+  .hub-search input:focus { outline: none; box-shadow: none; }
+  .hub-search:focus-within { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45); }
+  .hub-top, .pal-top, .hub-label, .pal-pills, .cat-row { width: 100%; max-width: 100%; min-width: 0; }
+  .hub-see { flex-shrink: 0; }
+  .feature, .hub-card, .hub-promo { min-width: 0; max-width: 100%; }
+  .feature img, .hub-banner img, .hub-promo img { max-width: 100%; min-width: 0; }
   .hub-cards, .hub-rows, .pop-grid { grid-template-columns: 1fr 1fr; }
   .hub-promos { grid-template-columns: 1fr; }
   .feature { height: 180px; }
