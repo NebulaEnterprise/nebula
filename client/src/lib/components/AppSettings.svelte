@@ -12,6 +12,8 @@
   let password = $state('');
   let phrase = $state('');
   let shownCode = $state('');
+  let askPassword = $state(false);
+  let revealPassword = $state('');
   let storage = $state('');
   let busy = $state(false);
 
@@ -98,15 +100,23 @@
     finally { busy = false; }
   }
 
+  function openReveal() {
+    revealPassword = '';
+    askPassword = true;
+  }
+
   async function revealCode() {
-    if (!password) return toast('Enter your password to view passkeys');
+    const typed = revealPassword;
+    if (!typed) return toast('Enter your password');
     busy = true;
     try {
-      const data = await api('/api/me/recovery/show', { method: 'POST', body: { password } });
+      const data = await api('/api/me/recovery/show', { method: 'POST', body: { password: typed } });
       if (!data.view) throw new Error('This account does not have a passkey that can be shown.');
-      const secret = await unlockSecret(password, data.view);
+      const secret = await unlockSecret(typed, data.view);
       if (!secret) throw new Error('Password is wrong');
       shownCode = secret;
+      askPassword = false;
+      revealPassword = '';
     } catch (err) { toast(err.message); }
     finally { busy = false; }
   }
@@ -250,7 +260,7 @@
     </div>
     <button type="button" class="btn brand" disabled={busy} onclick={savePhrase}>Save passphrase</button>
     <h3>Passkeys</h3>
-    <p class="hint">Enter your password, then reveal the code. It is hidden again when you leave this page.</p>
+    <p class="hint">Reveal asks for your password before the code is shown.</p>
     <div class="person">
       <div>
         <strong>{ui.me?.recovery === 'code' || shownCode ? 'Passkey saved' : 'No passkey yet'}</strong>
@@ -260,7 +270,7 @@
         <button type="button" class="btn sm" onclick={() => copyCode(shownCode)}>Copy</button>
         <button type="button" class="btn sm" onclick={hideCode}>Hide</button>
       {:else}
-        <button type="button" class="btn sm" disabled={busy} onclick={revealCode}>Reveal</button>
+        <button type="button" class="btn sm" disabled={busy} onclick={openReveal}>Reveal</button>
       {/if}
     </div>
     <button type="button" class="btn brand" disabled={busy} onclick={addPasskey}>Add a passkey</button>
@@ -375,6 +385,23 @@
     </div>
   {/if}
 </div>
+
+{#if askPassword}
+  <div class="poll-overlay" role="presentation" onclick={() => (askPassword = false)}>
+    <form class="poll-sheet acct-dialog" role="dialog" aria-label="View passkey" onclick={(e) => e.stopPropagation()} onsubmit={(e) => { e.preventDefault(); revealCode(); }}>
+      <h3>Enter your password</h3>
+      <p class="hint">Your password is required to view this passkey.</p>
+      <div class="field">
+        <label for="passkey-password">Password</label>
+        <input id="passkey-password" type="password" bind:value={revealPassword} autocomplete="current-password" autofocus />
+      </div>
+      <div class="picks">
+        <button type="submit" class="btn brand" disabled={busy}>Reveal</button>
+        <button type="button" class="btn" onclick={() => (askPassword = false)}>Cancel</button>
+      </div>
+    </form>
+  </div>
+{/if}
 
 <style>
   .prefs { display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
