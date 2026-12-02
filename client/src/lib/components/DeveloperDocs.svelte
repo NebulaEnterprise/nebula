@@ -21,7 +21,7 @@
 
   let { onback = null } = $props();
   let copied = $state('');
-  const origin = 'https://nebulaapp.space';
+  const origin = 'https://scowling-anthill-civil.ngrok-free.dev';
   const apiBase = origin + '/api/bot/v1';
   const site = SITE_ORIGIN;
   const routes = botEndpoints(apiBase);
@@ -202,7 +202,7 @@
 
       <section id="dev-http">
         <h3>Bot HTTP API</h3>
-        <p>Public API <code>https://nebulaapp.space/api</code>. Bot base URL <code>{apiBase}</code>. Paths below already include the bot base. Anyone with a bot token can call it. <code>:id</code> is a single path segment. Encode ids that contain characters other than letters, numbers, and hyphens.</p>
+        <p>Base URL <code>{apiBase}</code>. Paths below already include it. <code>:id</code> is a single path segment. Encode ids that contain characters other than letters, numbers, and hyphens.</p>
         {#each routes as ep (ep.id)}
           {@render endpoint(ep)}
         {/each}
