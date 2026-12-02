@@ -29,19 +29,21 @@ const defaults = {
   textScale: 'normal',
   screenReader: false,
   colorblind: 'off',
-  keyboardNav: true,
+  keyboardNav: false,
   autoMedia: true,
 };
 
 function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
-    const next = { ...defaults, ...(saved && typeof saved === 'object' ? saved : {}) };
+    const stored = saved && typeof saved === 'object' ? saved : {};
+    const next = { ...defaults, ...stored };
     next.ignored = Array.isArray(next.ignored) ? next.ignored.map(String).slice(0, 200) : [];
     next.trusted = Array.isArray(next.trusted) ? next.trusted.map(String).slice(0, 40) : [];
     if (!['small', 'normal', 'large'].includes(next.messageFont)) next.messageFont = 'normal';
     if (!['small', 'normal', 'large', 'xl'].includes(next.textScale)) next.textScale = 'normal';
     if (!['off', 'deuter', 'protan', 'tritan'].includes(next.colorblind)) next.colorblind = 'off';
+    if (!stored.keyboardNavChosen) next.keyboardNav = false;
     return next;
   } catch (_) {
     return { ...defaults };
@@ -57,6 +59,7 @@ export function savePrefs() {
 
 export function setPref(key, value) {
   prefs[key] = value;
+  if (key === 'keyboardNav') prefs.keyboardNavChosen = true;
   savePrefs();
 }
 
@@ -86,7 +89,7 @@ export function applyPrefs() {
   const root = document.documentElement;
   root.classList.toggle('pref-opaque', !!prefs.reduceTransparency);
   root.classList.toggle('pref-contrast', !!prefs.highContrast);
-  root.classList.toggle('pref-keys', prefs.keyboardNav !== false);
+  root.classList.toggle('pref-keys', !!prefs.keyboardNav);
   root.classList.toggle('pref-sr', !!prefs.screenReader);
   if (prefs.reduceMotion) root.classList.add('no-motion');
   root.dataset.cb = prefs.colorblind && prefs.colorblind !== 'off' ? prefs.colorblind : '';

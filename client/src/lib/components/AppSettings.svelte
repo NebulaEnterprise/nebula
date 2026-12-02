@@ -355,7 +355,7 @@
     </div>
     <div class="row">
       <div><strong>Keyboard navigation</strong><em>Draws a clear outline on the control you have focused.</em></div>
-      <button type="button" class="switch" class:on={prefs.keyboardNav !== false} aria-pressed={prefs.keyboardNav !== false} onclick={() => setPref('keyboardNav', !(prefs.keyboardNav !== false))}><i></i></button>
+      <button type="button" class="switch" class:on={!!prefs.keyboardNav} aria-pressed={!!prefs.keyboardNav} onclick={() => setPref('keyboardNav', !prefs.keyboardNav)}><i></i></button>
     </div>
   {:else if page === 'data'}
     <p class="lead">Copies of your data stay on this device until you download them.</p>
