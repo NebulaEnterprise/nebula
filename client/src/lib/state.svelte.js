@@ -1,4 +1,5 @@
 import { api, getApiBase, pinMedia, warmMedia, primeMedia, uploadFile, setUnauthorizedHandler } from './api.js';
+import { primeRoomFiles } from './opened.js';
 import { connectGateway, disconnectGateway, gatewayReady, gatewayStale, onGateway, reconnectGateway, subscribeGateway } from './gateway.js';
 import { getPasskey } from './webauthn.js';
 import { fileKind } from './media.js';
@@ -1631,6 +1632,7 @@ function warmRoom(key, path, where) {
       if (!list.length && (data.messages || []).length) return null;
       if (list.some((msg) => msg && (msg.locked || isSealedText(msg.content)))) return null;
       if (!roomLogs.has(key) || !logReady(roomLogs.get(key))) roomLogs.set(key, withoutDropped(list));
+      fileRoomKeys(where).then((keys) => primeRoomFiles(roomLogs.get(key) || list, keys, ui.me?.id)).catch(() => {});
       return roomLogs.get(key) || list;
     } catch (_) {
       return null;
@@ -2398,6 +2400,7 @@ export async function loadMessages(quiet, live) {
     const next = stitchLog(list, logKey);
     if (!sameLog(ui.messages, next)) ui.messages = next;
     rememberLog(logKey, next);
+    fileRoomKeys(where).then((keys) => primeRoomFiles(next, keys, ui.me?.id)).catch(() => {});
     noteOpenDm(next);
     ui.chatLoading = false;
     if (newest && newest.id) ui.seenMessageId = newest.id;
