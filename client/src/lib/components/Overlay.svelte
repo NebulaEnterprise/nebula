@@ -93,12 +93,6 @@
   <p class="lead">Customize your in-game overlay experience.</p>
   <div class="stage" class:dimmed={!settings.gameOverlay}>
     <div class="hud {corner}" style:transform="scale({scale})" style:transform-origin={origin}>
-      <div class="pill head">
-        <span class="badge" aria-hidden="true">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><path d="M3 19a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2"/><path d="M16 13.5a4.5 4.5 0 0 1 5 4.5"/></svg>
-        </span>
-        <b>In Call</b>
-      </div>
       {#each people as person, index (`${person.name}-${index}`)}
         <div class="pill person">
           <span class="face" style:background={person.color}>

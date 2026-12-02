@@ -712,7 +712,7 @@ function overlayMetrics() {
   const scale = overlayScale();
   const rows = data.inVoice ? data.people.length : 0;
   const baseW = 320;
-  const baseH = rows ? 64 + rows * 68 : 78;
+  const baseH = rows ? 28 + rows * 68 : 78;
   return {
     width: Math.max(120, Math.round(baseW * scale)),
     height: Math.max(48, Math.round(baseH * scale)),

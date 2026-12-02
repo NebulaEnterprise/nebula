@@ -99,23 +99,15 @@
         const stack = document.getElementById('stack');
         stack.classList.toggle('compact', !!data.compact);
         stack.replaceChildren();
-        const head = document.createElement('div');
-        head.className = 'pill head';
-        const badge = document.createElement('span');
-        badge.className = 'badge';
-        badge.innerHTML = peopleIcon;
-        head.appendChild(badge);
-        if (data.inVoice) {
-          const title = document.createElement('b');
-          title.textContent = 'In Call';
-          head.appendChild(title);
-        } else {
+        if (!data.inVoice) {
+          const head = document.createElement('div');
+          head.className = 'pill head';
           const title = document.createElement('b');
           title.textContent = 'Not in a call';
           head.appendChild(title);
+          stack.appendChild(head);
+          return;
         }
-        stack.appendChild(head);
-        if (!data.inVoice) return;
         for (const person of data.people || []) {
           const row = document.createElement('div');
           row.className = 'pill person';
