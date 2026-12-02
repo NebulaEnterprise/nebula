@@ -5,13 +5,14 @@
   import { api } from '../api.js';
   import { setNotifySounds, notifySounds } from '../sounds.js';
   import { look, setLook } from '../look.svelte.js';
-  import { createPasskey } from '../webauthn.js';
+  import { recoveryCode, unlockSecret, loadSecret } from '../vault.js';
 
   let { page = 'notify' } = $props();
 
-  let security = $state(null);
   let password = $state('');
   let phrase = $state('');
+  let freshCode = $state('');
+  let accountCode = $state('');
   let storage = $state('');
   let busy = $state(false);
 
@@ -31,13 +32,12 @@
   });
 
   $effect(() => {
-    if (page === 'security') loadSecurity();
     if (page === 'data') loadStorage();
+    if (page === 'security' && !accountCode) {
+      const saved = loadSecret(ui.me?.id);
+      if (/^[A-HJ-NP-Z2-9]{4}(?:-[A-HJ-NP-Z2-9]{4}){3}$/.test(saved)) accountCode = saved;
+    }
   });
-
-  async function loadSecurity() {
-    try { security = await api('/api/me/security'); } catch (err) { toast(err.message); }
-  }
 
   async function loadStorage() {
     try {
@@ -92,34 +92,39 @@
   }
 
   async function addPasskey() {
+    const code = recoveryCode();
+    freshCode = code;
     if (!password) {
-      toast('Enter your password, then add the passkey.');
+      toast('Copy this code. Enter your password to save it on the account.');
       return;
     }
     busy = true;
     try {
-      const options = await api('/api/me/passkeys/options', { method: 'POST', body: { password } });
-      if (!options || !options.publicKey) throw new Error('Could not start the passkey prompt');
-      const credential = await createPasskey(options.publicKey);
-      const data = await api('/api/me/passkeys', { method: 'POST', body: { challengeId: options.challengeId, credential } });
-      security = data;
-      if (ui.me) ui.me = { ...ui.me, passkeyCount: data.passkeyCount || (data.passkeys || []).length };
+      await saveRecovery(code, 'code', password);
+      accountCode = code;
       toast('Passkey saved');
-    } catch (err) {
-      const blocked = err && (err.name === 'NotAllowedError' || /not allowed|timed out/i.test(err.message || ''));
-      toast(blocked ? 'The passkey prompt was blocked. Allow passkeys for Nebula, then try again.' : (err.message || 'Could not add that passkey'));
-    } finally { busy = false; }
-  }
-
-  async function removePasskey(row) {
-    busy = true;
-    try {
-      const data = await api('/api/me/passkeys/' + encodeURIComponent(row.id), { method: 'DELETE' });
-      security = data;
-      if (ui.me) ui.me = { ...ui.me, passkeyCount: data.passkeyCount || (data.passkeys || []).length };
-      toast('Passkey removed');
     } catch (err) { toast(err.message); }
     finally { busy = false; }
+  }
+
+  async function showAccountCode() {
+    if (!password) return toast('Enter your password to see the code on this account');
+    busy = true;
+    try {
+      const data = await api('/api/me/recovery/show', { method: 'POST', body: { password } });
+      if (!data.view) throw new Error('Save a passkey first. This account does not have one that can be shown.');
+      const secret = await unlockSecret(password, data.view);
+      if (!secret) throw new Error('Password is wrong');
+      accountCode = secret;
+    } catch (err) { toast(err.message); }
+    finally { busy = false; }
+  }
+
+  async function copyCode(code) {
+    try {
+      await navigator.clipboard.writeText(code);
+      toast('Code copied');
+    } catch (_) { toast('Copy the code above'); }
   }
 
   function ignore(person) {
@@ -178,28 +183,6 @@
     } catch (err) { toast(err.message); }
   }
 
-  function stamp(value) {
-    if (typeof value === 'number') return value;
-    const parsed = Date.parse(value || '');
-    return Number.isFinite(parsed) ? parsed : 0;
-  }
-
-  function ago(value) {
-    const t = stamp(value);
-    if (!t) return 'Not used yet';
-    const mins = Math.max(0, Math.round((Date.now() - t) / 60000));
-    if (mins < 1) return 'Just now';
-    if (mins < 60) return mins + 'm ago';
-    const hours = Math.round(mins / 60);
-    if (hours < 36) return hours + 'h ago';
-    return new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' });
-  }
-
-  function when(value) {
-    const t = stamp(value);
-    if (!t) return 'Unknown date';
-    return new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
-  }
 </script>
 
 <div class="prefs">
@@ -254,7 +237,7 @@
       </div>
     </div>
   {:else if page === 'security'}
-    <p class="lead">Add a passphrase or a passkey to this account. Passkeys stay listed here so you can remove one.</p>
+    <p class="lead">A passphrase is words you choose. A passkey is a code like V5QT-Q6RM-JATW-6Y37.</p>
     <h3>Passphrase</h3>
     <div class="row">
       <div>
@@ -272,19 +255,31 @@
     </div>
     <button type="button" class="btn brand" disabled={busy} onclick={savePhrase}>Save passphrase</button>
     <h3>Passkeys</h3>
-    {#each security?.passkeys || [] as row, index (row.id)}
+    <p class="hint">{ui.me?.recovery === 'code' ? 'This account already has a code. Show it with your password, or add a new one to replace it.' : 'Add a passkey to generate a code. Save it somewhere safe. You enter it with your email and password.'}</p>
+    {#if accountCode}
       <div class="person">
         <div>
-          <strong>{row.signup ? 'Account passkey' : (row.name || 'Passkey')}{!row.signup && security.passkeys.length > 1 ? ' ' + (index + 1) : ''}</strong>
-          <em>{row.signup ? 'Used to create this account. ' : ''}Added {when(row.createdAt)} · Last used {ago(row.lastUsed)}</em>
+          <strong>On this account</strong>
+          <em class="secret">{accountCode}</em>
         </div>
-        <button type="button" class="btn sm" disabled={busy} onclick={() => removePasskey(row)}>Remove</button>
+        <button type="button" class="btn sm" onclick={() => copyCode(accountCode)}>Copy</button>
+        <button type="button" class="btn sm" onclick={() => (accountCode = '')}>Remove</button>
       </div>
-    {:else}
-      <p class="hint">No passkeys on this account yet.</p>
-    {/each}
-    <p class="hint">Enter the account password, then add the passkey saved on this device.</p>
-    <button type="button" class="btn brand" disabled={busy} onclick={addPasskey}>Add a passkey</button>
+    {/if}
+    {#if freshCode && freshCode !== accountCode}
+      <div class="person">
+        <div>
+          <strong>New passkey</strong>
+          <em class="secret">{freshCode}</em>
+        </div>
+        <button type="button" class="btn sm" onclick={() => copyCode(freshCode)}>Copy</button>
+        <button type="button" class="btn sm" onclick={() => (freshCode = '')}>Remove</button>
+      </div>
+    {/if}
+    <div class="picks">
+      <button type="button" class="btn brand" disabled={busy} onclick={addPasskey}>Add a passkey</button>
+      <button type="button" class="btn" disabled={busy} onclick={showAccountCode}>Show account code</button>
+    </div>
   {:else if page === 'social'}
     <p class="lead">Who can reach you, and who you have set aside.</p>
     <div class="row stack">

@@ -1,8 +1,6 @@
 <script>
   import { ui, login, requestCode, verify, cancelAdd, savedAccounts, switchAccount, submitMfa, loginWithPasskey, unlockAccount, finishSetup, confirmSwitch, cancelSwitch, submitAppeal } from '../state.svelte.js';
   import { leaveAuthPage, openLegalLink, setAuthMode } from '../site.js';
-  import { api } from '../api.js';
-  import { createPasskey } from '../webauthn.js';
   import { recoveryCode } from '../vault.js';
   import Avatar from './Avatar.svelte';
   import { t } from '../i18n.svelte.js';
@@ -27,17 +25,8 @@
     return secret.trim();
   }
 
-  async function startRegister() {
-    if (method !== 'passkey') {
-      await requestCode(email, username, password, chosenSecret(), method);
-      return;
-    }
-    const name = String(username || '').trim();
-    if (!name) throw new Error('Username required');
-    if (String(password || '').length < 6) throw new Error('Password must be at least 6 characters');
-    const options = await api('/api/auth/passkey/signup-options', { method: 'POST', body: { username: name, email } });
-    const credential = await createPasskey(options.publicKey);
-    await requestCode(email, username, password, '', 'passkey', { challengeId: options.challengeId, credential });
+  function startRegister() {
+    return requestCode(email, username, password, chosenSecret(), method);
   }
 
   let lockArmed = false;
@@ -85,13 +74,10 @@
         <select bind:value={method}>
           <option value="pass">Passphrase</option>
           <option value="code">Recovery code</option>
-          <option value="passkey">Passkey</option>
         </select>
       </div>
       {#if method === 'pass'}
         <div class="field"><label>Passphrase</label><input bind:value={secret} type="password" autocomplete="new-password" /></div>
-      {:else if method === 'passkey'}
-        <p class="sub">Your browser will ask for the passkey on this device. That passkey is saved on the new account.</p>
       {:else}
         <div class="field"><label>Recovery code</label><input value={generated} readonly /></div>
         <label class="check"><input type="checkbox" bind:checked={saved} /> I saved this code somewhere safe</label>
