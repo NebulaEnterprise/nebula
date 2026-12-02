@@ -5,14 +5,13 @@
   import { api } from '../api.js';
   import { setNotifySounds, notifySounds } from '../sounds.js';
   import { look, setLook } from '../look.svelte.js';
-  import { recoveryCode, unlockSecret, loadSecret } from '../vault.js';
+  import { recoveryCode, unlockSecret } from '../vault.js';
 
   let { page = 'notify' } = $props();
 
   let password = $state('');
   let phrase = $state('');
-  let freshCode = $state('');
-  let accountCode = $state('');
+  let shownCode = $state('');
   let storage = $state('');
   let busy = $state(false);
 
@@ -33,10 +32,6 @@
 
   $effect(() => {
     if (page === 'data') loadStorage();
-    if (page === 'security' && !accountCode) {
-      const saved = loadSecret(ui.me?.id);
-      if (/^[A-HJ-NP-Z2-9]{4}(?:-[A-HJ-NP-Z2-9]{4}){3}$/.test(saved)) accountCode = saved;
-    }
   });
 
   async function loadStorage() {
@@ -92,32 +87,32 @@
   }
 
   async function addPasskey() {
+    if (!password) return toast('Enter your password to add a passkey');
     const code = recoveryCode();
-    freshCode = code;
-    if (!password) {
-      toast('Copy this code. Enter your password to save it on the account.');
-      return;
-    }
     busy = true;
     try {
       await saveRecovery(code, 'code', password);
-      accountCode = code;
-      toast('Passkey saved');
+      shownCode = code;
+      toast('Passkey saved. Copy it, then hide it.');
     } catch (err) { toast(err.message); }
     finally { busy = false; }
   }
 
-  async function showAccountCode() {
-    if (!password) return toast('Enter your password to see the code on this account');
+  async function revealCode() {
+    if (!password) return toast('Enter your password to view passkeys');
     busy = true;
     try {
       const data = await api('/api/me/recovery/show', { method: 'POST', body: { password } });
-      if (!data.view) throw new Error('Save a passkey first. This account does not have one that can be shown.');
+      if (!data.view) throw new Error('This account does not have a passkey that can be shown.');
       const secret = await unlockSecret(password, data.view);
       if (!secret) throw new Error('Password is wrong');
-      accountCode = secret;
+      shownCode = secret;
     } catch (err) { toast(err.message); }
     finally { busy = false; }
+  }
+
+  function hideCode() {
+    shownCode = '';
   }
 
   async function copyCode(code) {
@@ -237,7 +232,7 @@
       </div>
     </div>
   {:else if page === 'security'}
-    <p class="lead">A passphrase is words you choose. A passkey is a code like V5QT-Q6RM-JATW-6Y37.</p>
+    <p class="lead">A passphrase is words you choose. A passkey is a code like XXXX-XXXX-XXXX-XXXX. The code stays hidden until you enter your password.</p>
     <h3>Passphrase</h3>
     <div class="row">
       <div>
@@ -255,31 +250,20 @@
     </div>
     <button type="button" class="btn brand" disabled={busy} onclick={savePhrase}>Save passphrase</button>
     <h3>Passkeys</h3>
-    <p class="hint">{ui.me?.recovery === 'code' ? 'This account already has a code. Show it with your password, or add a new one to replace it.' : 'Add a passkey to generate a code. Save it somewhere safe. You enter it with your email and password.'}</p>
-    {#if accountCode}
-      <div class="person">
-        <div>
-          <strong>On this account</strong>
-          <em class="secret">{accountCode}</em>
-        </div>
-        <button type="button" class="btn sm" onclick={() => copyCode(accountCode)}>Copy</button>
-        <button type="button" class="btn sm" onclick={() => (accountCode = '')}>Remove</button>
+    <p class="hint">Enter your password, then reveal the code. It is hidden again when you leave this page.</p>
+    <div class="person">
+      <div>
+        <strong>{ui.me?.recovery === 'code' || shownCode ? 'Passkey saved' : 'No passkey yet'}</strong>
+        <em class="secret">{shownCode || '••••-••••-••••-••••'}</em>
       </div>
-    {/if}
-    {#if freshCode && freshCode !== accountCode}
-      <div class="person">
-        <div>
-          <strong>New passkey</strong>
-          <em class="secret">{freshCode}</em>
-        </div>
-        <button type="button" class="btn sm" onclick={() => copyCode(freshCode)}>Copy</button>
-        <button type="button" class="btn sm" onclick={() => (freshCode = '')}>Remove</button>
-      </div>
-    {/if}
-    <div class="picks">
-      <button type="button" class="btn brand" disabled={busy} onclick={addPasskey}>Add a passkey</button>
-      <button type="button" class="btn" disabled={busy} onclick={showAccountCode}>Show account code</button>
+      {#if shownCode}
+        <button type="button" class="btn sm" onclick={() => copyCode(shownCode)}>Copy</button>
+        <button type="button" class="btn sm" onclick={hideCode}>Hide</button>
+      {:else}
+        <button type="button" class="btn sm" disabled={busy} onclick={revealCode}>Reveal</button>
+      {/if}
     </div>
+    <button type="button" class="btn brand" disabled={busy} onclick={addPasskey}>Add a passkey</button>
   {:else if page === 'social'}
     <p class="lead">Who can reach you, and who you have set aside.</p>
     <div class="row stack">
