@@ -319,7 +319,7 @@
           <div class="profile-row"><span><Smile size={14} /> Pronouns</span><strong>{u.pronouns}</strong></div>
         {/if}
       </section>
-      <ProfileFacts birthday={u.birthday} showZodiac={u.showZodiac !== false} location={u.location} languages={u.languages} website={u.website} occupation={u.occupation} relationship={u.relationship} connections={u.connections} />
+      <ProfileFacts birthday={u.birthday} showZodiac={u.showZodiac !== false} location={u.location} languages={u.languages} website={u.website} occupation={u.occupation} relationship={u.relationship} />
       <section class="profile-panel">
         <div class="profile-row"><span><Clock size={14} /> Last seen</span><strong>{profileSeen(u, nowClock.t)}</strong></div>
         {#if localClock(u, nowClock.t)}

@@ -17,7 +17,6 @@
   import { parseSong, parseStamp, formatStamp } from '../song.svelte.js';
   import { ownedBadges, shortBio, bannerFocus, parseBirthday, birthdayLabel, birthdayParts, RELATIONSHIP_OPTIONS } from '../format.js';
   import ProfileFacts from './ProfileFacts.svelte';
-  import Connections from './Connections.svelte';
   import { openLegalLink } from '../site.js';
   import { EMOJI } from '../emoji.js';
   import { api, pinMedia } from '../api.js';
@@ -1450,7 +1449,6 @@
               <div class="field"><label class="with-icon"><MapPin size={14} /> Location</label><input bind:value={form.location} maxlength="40" placeholder="Belgium BE" /></div>
               <div class="field"><label class="with-icon"><Languages size={14} /> Languages</label><input bind:value={form.languages} maxlength="80" placeholder="EN, NL, AR" /><p class="hint">Separate languages with commas.</p></div>
               <div class="field"><label class="with-icon"><Link size={14} /> Website</label><input bind:value={form.website} maxlength="200" placeholder="https://example.com" /></div>
-              <Connections />
               <div class="field"><label class="with-icon"><Briefcase size={14} /> Occupation</label><input bind:value={form.occupation} maxlength="40" placeholder="Student" /></div>
               <div class="field">
                 <label class="with-icon"><Heart size={14} /> Relationship</label>
@@ -1643,7 +1641,7 @@
                   <div class="profile-row"><span><Smile size={14} /> Pronouns</span><strong>{form.pronouns}</strong></div>
                 {/if}
               </section>
-              <ProfileFacts birthday={form.birthday} showZodiac={form.showZodiac} location={form.location} languages={form.languages} website={form.website} occupation={form.occupation} relationship={form.relationship} connections={ui.me?.connections} />
+              <ProfileFacts birthday={form.birthday} showZodiac={form.showZodiac} location={form.location} languages={form.languages} website={form.website} occupation={form.occupation} relationship={form.relationship} />
               <section class="profile-panel">
                 <div class="profile-row"><span><Clock size={14} /> Last seen</span><strong>{profileSeen(ui.me, nowClock.t)}</strong></div>
                 <div class="profile-row"><span><Circle size={14} /> Online status</span><strong><i style="background:{statusColor[form.status] || statusColor.offline}"></i>{statusName[form.status] || 'Offline'}</strong></div>

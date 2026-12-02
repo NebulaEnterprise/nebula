@@ -10,7 +10,6 @@
     website = '',
     occupation = '',
     relationship = '',
-    connections = [],
   } = $props();
 
   const birth = $derived(birthdayParts(birthday));
@@ -25,17 +24,10 @@
       { icon: Heart, label: 'Relationship', value: relationshipLabel(relationship) },
     ].filter((row) => row.value);
   });
-  const linked = $derived((connections || []).filter((row) => row && row.provider === 'epicgames' && row.name));
 </script>
 
-{#if rows.length || linked.length}
+{#if rows.length}
   <section class="profile-panel profile-facts">
-    {#each linked as row (row.provider)}
-      <div class="profile-row">
-        <span><span class="epic-mark sm" aria-hidden="true"><svg viewBox="0 0 32 32" width="14" height="14"><circle cx="16" cy="16" r="15" fill="currentColor"/><path fill="#1a1024" d="M9 22.5 16 7l7 15.5h-3.2L16 13.4 12.2 22.5H9z"/></svg></span> Epic Games</span>
-        <strong>{row.name}</strong>
-      </div>
-    {/each}
     {#each rows as row (row.label)}
       {@const Icon = row.icon}
       <div class="profile-row">

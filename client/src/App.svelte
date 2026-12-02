@@ -200,19 +200,7 @@
     window.addEventListener('popstate', syncRoute);
     const shared = pullSharedTheme();
     if (shared) toast(shared);
-    boot().finally(() => {
-      syncRoute();
-      const params = new URLSearchParams(location.search);
-      const connected = params.get('connection');
-      const connectionError = params.get('connection_error');
-      if (!connected && !connectionError) return;
-      params.delete('connection');
-      params.delete('connection_error');
-      const next = params.toString();
-      history.replaceState(null, '', location.pathname + (next ? '?' + next : '') + location.hash);
-      if (connected === 'epicgames') toast('Epic Games connected');
-      if (connectionError) toast(connectionError);
-    });
+    boot().finally(syncRoute);
     const vv = window.visualViewport;
     const fitKeyboard = () => {
       const phone = window.matchMedia('(max-width: 900px)').matches;

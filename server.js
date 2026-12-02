@@ -3393,16 +3393,6 @@ function cleanWebsite(value) {
 
 const RELATIONSHIP_CHOICES = new Set(['single', 'relationship', 'engaged', 'married', 'complicated']);
 
-function publicConnections(u, self) {
-  const raw = u && u.connections && typeof u.connections === 'object' ? u.connections : {};
-  const row = raw.epicgames;
-  if (!row || !row.accountId || !row.name) return [];
-  if (!self && row.show === false) return [];
-  const item = { provider: 'epicgames', name: String(row.name).slice(0, 64) };
-  if (self) item.show = row.show !== false;
-  return [item];
-}
-
 function publicUser(u, viewer) {
   if (!u) return null;
   const seen = seenFor(u, viewer || u);
@@ -3476,7 +3466,6 @@ function publicUser(u, viewer) {
     showcaseBadge: userOwnsBadge(u, u.showcaseBadge) ? u.showcaseBadge : '',
     showcase: showcaseOf(u),
     tagChoices: tagChoices(u),
-    connections: publicConnections(u, self),
     bot: !!u.bot,
     activity: playingName(u),
     server: SERVER_NAME,
@@ -5182,136 +5171,6 @@ app.use('/uploads', allowMedia, async (req, res, next) => {
 }));
 
 app.get('/api/me', auth, (req, res) => {
-  res.json({ ok: true, user: withRing(req.user) });
-});
-
-const connectionStates = new Map();
-
-function publicApiOrigin(req) {
-  const env = String(process.env.PUBLIC_ORIGIN || '').replace(/\/$/, '');
-  if (env) return env;
-  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
-  const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() || (/ngrok|nebulaapp\.space/i.test(host) ? 'https' : (req.protocol || 'https'));
-  if (host && !/^(localhost|127\.0\.0\.1)(:|$)/.test(host)) return proto + '://' + host;
-  return 'https://scowling-anthill-civil.ngrok-free.dev';
-}
-
-function safeAppOrigin(value) {
-  const fallback = String(process.env.APP_ORIGIN || 'https://nebulaapp.space').replace(/\/$/, '');
-  try {
-    const url = new URL(String(value || ''));
-    const host = url.hostname;
-    const local = host === 'localhost' || host === '127.0.0.1';
-    if ((url.protocol === 'https:' || (local && url.protocol === 'http:')) && (host === 'nebulaapp.space' || host === 'www.nebulaapp.space' || local)) return url.origin;
-  } catch (_) {}
-  return fallback;
-}
-
-function putConnectionState(userId, appOrigin) {
-  const now = Date.now();
-  for (const [key, row] of connectionStates) if (!row || now - row.at > 10 * 60 * 1000) connectionStates.delete(key);
-  const state = crypto.randomBytes(24).toString('hex');
-  connectionStates.set(state, { userId: String(userId), appOrigin, at: now, provider: 'epicgames' });
-  return state;
-}
-
-function takeConnectionState(state) {
-  const row = connectionStates.get(String(state || ''));
-  if (row) connectionStates.delete(String(state || ''));
-  if (!row || Date.now() - row.at > 10 * 60 * 1000) return null;
-  return row;
-}
-
-function epicRedirect(req) {
-  return publicApiOrigin(req) + '/api/connections/epicgames/callback';
-}
-
-async function epicToken(code, redirectUri) {
-  const id = String(process.env.EPIC_CLIENT_ID || '').trim();
-  const secret = String(process.env.EPIC_CLIENT_SECRET || '').trim();
-  const body = new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: redirectUri, scope: 'basic_profile' });
-  if (process.env.EPIC_DEPLOYMENT_ID) body.set('deployment_id', String(process.env.EPIC_DEPLOYMENT_ID).trim());
-  const res = await fetch('https://api.epicgames.dev/epic/oauth/v2/token', {
-    method: 'POST',
-    headers: {
-      Authorization: 'Basic ' + Buffer.from(id + ':' + secret).toString('base64'),
-      'Content-Type': 'application/x-www-form-urlencoded',
-    },
-    body,
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.errorMessage || data.error_description || data.error || 'Epic did not accept that sign-in');
-  return data;
-}
-
-async function epicAccount(token) {
-  const accountId = String(token.account_id || token.accountId || '').trim();
-  if (!accountId) throw new Error('Epic did not share an account');
-  const named = String(token.displayName || token.display_name || '').replace(/\s+/g, ' ').trim();
-  if (named) return { id: accountId.slice(0, 80), name: named.slice(0, 64) };
-  const res = await fetch('https://api.epicgames.dev/epic/id/v2/accounts?accountId=' + encodeURIComponent(accountId), {
-    headers: { Authorization: 'Bearer ' + token.access_token },
-  });
-  const data = await res.json().catch(() => null);
-  const row = Array.isArray(data) ? data[0] : data;
-  const name = String(row && (row.displayName || row.display_name) || '').replace(/\s+/g, ' ').trim();
-  if (!res.ok || !name) throw new Error('Epic did not share a display name');
-  return { id: accountId.slice(0, 80), name: name.slice(0, 64) };
-}
-
-function connectionBack(origin, key, message) {
-  const url = new URL(safeAppOrigin(origin) + '/');
-  url.searchParams.set(key, String(message || '').slice(0, 180));
-  return url.toString();
-}
-
-app.get('/api/connections/epicgames/start', auth, (req, res) => {
-  const clientId = String(process.env.EPIC_CLIENT_ID || '').trim();
-  const secret = String(process.env.EPIC_CLIENT_SECRET || '').trim();
-  const redirect = epicRedirect(req);
-  if (!clientId || !secret) {
-    return res.status(503).json({ error: 'Epic Games is not set up on this server yet. Register this redirect with Epic, then set EPIC_CLIENT_ID and EPIC_CLIENT_SECRET: ' + redirect });
-  }
-  const state = putConnectionState(req.user.id, safeAppOrigin(req.query.return));
-  const url = new URL('https://www.epicgames.com/id/authorize');
-  url.searchParams.set('client_id', clientId);
-  url.searchParams.set('response_type', 'code');
-  url.searchParams.set('scope', 'basic_profile');
-  url.searchParams.set('redirect_uri', redirect);
-  url.searchParams.set('state', state);
-  res.json({ ok: true, url: url.toString(), redirect });
-});
-
-app.get('/api/connections/epicgames/callback', async (req, res) => {
-  const row = takeConnectionState(req.query.state);
-  const origin = row && row.appOrigin;
-  if (!row || row.provider !== 'epicgames') return res.redirect(connectionBack(origin, 'connection_error', 'That Epic sign-in expired. Try connecting again.'));
-  const user = users[row.userId];
-  if (!user) return res.redirect(connectionBack(origin, 'connection_error', 'Sign in to Nebula again, then connect Epic Games.'));
-  if (!req.query.code || req.query.error) return res.redirect(connectionBack(origin, 'connection_error', 'Epic Games did not finish the connection.'));
-  try {
-    const token = await epicToken(String(req.query.code), epicRedirect(req));
-    const account = await epicAccount(token);
-    if (!user.connections || typeof user.connections !== 'object') user.connections = {};
-    user.connections.epicgames = { accountId: account.id, name: account.name, show: true, connectedAt: Date.now() };
-    save(USERS_FILE, users);
-    res.redirect(connectionBack(origin, 'connection', 'epicgames'));
-  } catch (err) {
-    res.redirect(connectionBack(origin, 'connection_error', err.message || 'Could not connect Epic Games'));
-  }
-});
-
-app.delete('/api/connections/epicgames', auth, (req, res) => {
-  if (req.user.connections) delete req.user.connections.epicgames;
-  save(USERS_FILE, users);
-  res.json({ ok: true, user: withRing(req.user) });
-});
-
-app.patch('/api/connections/epicgames', auth, (req, res) => {
-  const row = req.user.connections && req.user.connections.epicgames;
-  if (!row) return res.status(404).json({ error: 'Epic Games is not connected' });
-  if (req.body && req.body.show !== undefined) row.show = !!req.body.show;
-  save(USERS_FILE, users);
   res.json({ ok: true, user: withRing(req.user) });
 });
 
