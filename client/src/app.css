@@ -2774,6 +2774,12 @@ html.paint-mention .mention {
 }
 .profile-facts .birth-value > span { white-space: nowrap; }
 .profile-facts .birth-value em { font-style: normal; font-weight: 650; }
+.connection-row { display: flex; align-items: center; gap: 12px; padding: 8px 0 2px; }
+.connection-row .btn.brand { width: auto; }
+.connection-row .copy { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.connection-row .copy em { color: var(--muted); font-style: normal; font-size: 13px; }
+.epic-mark { width: 36px; height: 36px; display: grid; place-items: center; flex-shrink: 0; }
+.epic-mark.sm { width: 14px; height: 14px; display: inline-grid; }
 .profile-facts .profile-row a { color: inherit; text-decoration: none; }
 .profile-facts .profile-row a:hover { text-decoration: underline; }
 .profile-row .alias-names {
