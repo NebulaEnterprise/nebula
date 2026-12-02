@@ -828,16 +828,32 @@ function noteOpenDm(list) {
   });
 }
 
+function sealedPreview(text) {
+  const value = String(text || '').trim();
+  return !value || isSealedText(value) || value === 'Encrypted message' || value === 'Encrypted file';
+}
+
+function previewForDm(row) {
+  const id = row && row.other && String(row.other.id || '');
+  const snap = id && dmSnippets.get(id);
+  if (snap && snap.preview && !sealedPreview(snap.preview)) return snap.preview;
+  const log = id && roomLogs.get('dm:' + id);
+  const line = log && lastChatLine(log);
+  if (line && line.preview && !sealedPreview(line.preview)) return line.preview;
+  const raw = String((row && row.preview) || '');
+  return sealedPreview(raw) ? '' : raw;
+}
+
 function applyDmSnippets(list) {
   return (list || []).map((row) => {
     const id = row.other && String(row.other.id || '');
     const snap = id && dmSnippets.get(id);
-    if (!snap || !snap.preview) return row;
+    if (!snap || !snap.preview) return { ...row, preview: previewForDm(row) };
     const serverAt = Number(row.updatedAt) || 0;
     const newer = snap.updatedAt >= serverAt - 1500;
-    const placeholder = !row.preview || row.preview === 'Encrypted message' || row.preview === 'Encrypted file';
+    const placeholder = sealedPreview(row.preview);
     const same = snap.lastId && row.lastId && String(snap.lastId) === String(row.lastId);
-    if (!newer && !(placeholder && (same || !row.lastId))) return row;
+    if (!newer && !(placeholder && (same || !row.lastId))) return sealedPreview(row.preview) ? { ...row, preview: '' } : row;
     return {
       ...row,
       preview: snap.preview,
@@ -1531,7 +1547,9 @@ function showCached(id) {
   ui.typers = [];
   const cached = id ? roomLogs.get(id) : null;
   if (cached && logReady(cached)) {
-    ui.messages = withoutDropped(cached).slice();
+    const shown = repairReplies(withoutDropped(cached).slice());
+    roomLogs.set(id, shown);
+    ui.messages = shown;
     ui.chatLoading = false;
     return;
   }
@@ -1606,6 +1624,7 @@ function warmRoom(key, path, where) {
     if (roomLogs.has(key) && logReady(roomLogs.get(key))) return roomLogs.get(key);
     try {
       const data = await api(path);
+      await prepareRoom(where);
       let list = await revealList(data.messages || [], where);
       if (list.some((msg) => msg && msg.locked)) list = await revealList(data.messages || [], where);
       if (!list.length && (data.messages || []).length) return null;
@@ -1948,8 +1967,9 @@ async function applySocketMessage(type, data) {
   }
   const roomKey = currentRoom().replace(/^ch:/, '') || ui.channelId;
   const logKey = currentRoom();
-  const message = await revealMessage(data.message);
-  if (!message || !message.id || droppedIds.has(String(message.id))) return;
+  let message = await revealMessage(data.message);
+  if (message && (message.locked || isSealedText(message.content))) message = await revealMessage(data.message);
+  if (!message || !message.id || message.locked || isSealedText(message.content) || droppedIds.has(String(message.id))) return;
   const idx = ui.messages.findIndex((msg) => msg && msg.id === message.id);
   if (type === 'MESSAGE_UPDATE') {
     if (idx < 0) return;
@@ -2342,6 +2362,7 @@ export async function loadMessages(quiet, live) {
     const previousId = ui.messages.length ? ui.messages[ui.messages.length - 1].id : '';
     acceptTypers(data.typers || []);
     const where = roomWhere();
+    await prepareRoom(where);
     let list = withoutDropped(await revealList(data.messages, where));
     if (list.some((msg) => msg && msg.locked)) list = withoutDropped(await revealList(data.messages, where));
     if (list.some((msg) => msg && (msg.locked || isSealedText(msg.content)))) {
@@ -2942,11 +2963,12 @@ function repairReplies(list) {
       const src = byId.get(reply.id);
       const fromSrc = src && !src.locked ? previewText(src.content) : '';
       if (fromSrc) return { ...reply, preview: fromSrc };
-      if (!isSealedText(reply.preview)) return reply;
+      const known = sealedPreview(reply.preview) ? '' : String(reply.preview || '');
+      if (known) return { ...reply, preview: known };
       if (src && src.files && src.files.length) {
         return { ...reply, preview: src.files.some((file) => file && file.kind === 'audio') ? 'Voice message' : 'Attachment' };
       }
-      return { ...reply, preview: 'Message' };
+      return { ...reply, preview: src ? 'Message' : '' };
     });
     return { ...msg, replies, reply: replies[0] || null };
   });

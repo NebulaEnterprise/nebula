@@ -333,9 +333,9 @@
   }
 
   function replyLine(text) {
-    const value = String(text || '');
-    if (value.startsWith('NEB2.')) return 'Message';
-    return value || 'Message';
+    const value = String(text || '').trim();
+    if (!value || value.startsWith('NEB2.') || value === 'Encrypted message' || value === 'Encrypted file') return '';
+    return value;
   }
 
   function previewText(msg) {
@@ -1871,12 +1871,13 @@
         <div class="reply-stack" class:many={messageReplies(msg).length > 1}>
           {#each messageReplies(msg) as reply (reply.id)}
             {@const person = replyPerson(reply)}
+            {@const line = replyLine(reply.preview)}
             <button type="button" class="reply-ref" onclick={() => jumpTo(reply.id)}>
               <span class="reply-main">
                 <i class="reply-spine"></i>
                 <Avatar user={person} size={messageReplies(msg).length > 1 ? 12 : 16} dot={false} />
                 <strong><Name user={person} /></strong>
-                <em>{replyLine(reply.preview)}</em>
+                {#if line}<em>{line}</em>{/if}
               </span>
             </button>
           {/each}
@@ -1894,9 +1895,7 @@
         {#if msg.forward}
           <p class="forward-tag">Forwarded from {msg.forward.name}</p>
         {/if}
-        {#if msg.locked}
-          <p class="msg-locked">Encrypted message</p>
-        {:else if msg.content && !isSealedText(msg.content)}
+        {#if msg.content && !msg.locked && !isSealedText(msg.content)}
           <div class="msg-content" class:jumbo={emojiScale(msg.content) === 'jumbo'} class:jumbo-mid={emojiScale(msg.content) === 'jumbo-mid'} class:jumbo-sm={emojiScale(msg.content) === 'jumbo-sm'}>{@html formatContent(msg.content, emoji, stickers, namesFor(msg), { plain: !prefs.messageFormatting, stillGifs: !prefs.autoplayGifs })}</div>
           {#each inviteSlugs(msg.content) as slug (slug)}
             <InviteCard {slug} />

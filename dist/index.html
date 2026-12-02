@@ -19,8 +19,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Caveat:wght@600&family=Fraunces:opsz,wght@9..144,650&family=JetBrains+Mono:wght@650&family=Nunito:wght@750&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <title>Nebula</title>
-    <script type="module" crossorigin src="./assets/index-DgIulr-e.js?v=210"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-lOu5KFh3.css?v=210">
+    <script type="module" crossorigin src="./assets/index-DgIulr-e.js?v=211"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-lOu5KFh3.css?v=211">
   </head>
   <body>
     <div id="app"></div>
@@ -43,7 +43,7 @@
         }
         function hardReload() {
           var jobs = [];
-          var script = document.querySelector('script[src*="assets/index-"]');
+          var script = document.querySelector('script[src*="assets/index-"], script[src*="/src/main.js"]');
           var css = document.querySelector('link[href*="assets/index-"]');
           if (script && script.src) jobs.push(fetch(script.src, { cache: 'reload' }).catch(function () {}));
           if (css && css.href) jobs.push(fetch(css.href, { cache: 'reload' }).catch(function () {}));

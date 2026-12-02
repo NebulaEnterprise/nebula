@@ -4,6 +4,7 @@
   import Attachment from './Attachment.svelte';
   import { ui, openQuick, closeQuick, openDm, loadDms, toast, deliveryTone, relation, revealList, prepareRoom, sealRoomText } from '../state.svelte.js';
   import { api } from '../api.js';
+  import { isSealedText } from '../vault.js';
   import { formatContent, emojiScale } from '../format.js';
   import { startCall } from '../voice.js';
 
@@ -83,7 +84,9 @@
     await prepareRoom(where);
     const data = await api('/api/dms/' + encodeURIComponent(id) + '/messages' + query);
     if (mine !== serial || !ui.quickUser || String(ui.quickUser.id) !== String(id)) return;
-    const incoming = await revealList(data.messages || []);
+    let incoming = await revealList(data.messages || [], where);
+    if (incoming.some((msg) => msg && (msg.locked || isSealedText(msg.content)))) incoming = await revealList(data.messages || [], where);
+    incoming = incoming.filter((msg) => msg && !msg.locked && !isSealedText(msg.content));
     const locals = messages.filter((msg) => String(msg.id || '').startsWith('local-'));
     const withLocal = (rows) => {
       if (!locals.length) return rows;
@@ -91,6 +94,10 @@
       return [...rows, ...locals.filter((msg) => !seen.has(msg.id))];
     };
     if (full || !after || data.mode !== 'delta') {
+      if (!incoming.length && (data.messages || []).length && messages.length) {
+        loading = false;
+        return;
+      }
       messages = withLocal(incoming);
     } else if (incoming.length) {
       const seen = new Set(messages.map((msg) => msg.id));
@@ -345,8 +352,7 @@
             {@const mine = msg.author?.id === ui.me?.id}
             {@const text = textOf(msg)}
             <div class="qbubble" class:mine class:theirs={!mine} class:notice={msg.kind === 'clyde'}>
-              {#if msg.locked}<div class="quick-text">Encrypted message</div>
-              {:else if msg.kind === 'call'}<div class="quick-text">{msg.callMissed ? 'Missed call' : msg.callDeclined ? 'Call declined' : 'Call'}</div>
+              {#if msg.kind === 'call'}<div class="quick-text">{msg.callMissed ? 'Missed call' : msg.callDeclined ? 'Call declined' : 'Call'}</div>
               {:else if text}<div class="quick-text" class:jumbo={emojiScale(text) === 'jumbo'} class:jumbo-mid={emojiScale(text) === 'jumbo-mid'} class:jumbo-sm={emojiScale(text) === 'jumbo-sm'}>{@html formatContent(text, emoji, stickers, names)}</div>{/if}
               {#if msg.files?.length}
                 <div class="quick-files">

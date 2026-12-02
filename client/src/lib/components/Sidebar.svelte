@@ -38,8 +38,8 @@
     return !!(note && (Number(note.unread) || Number(note.mentions)));
   }
   function dmLine(text) {
-    const value = String(text || '');
-    if (!value || value.startsWith('NEB2.')) return 'No messages yet';
+    const value = String(text || '').trim();
+    if (!value || value.startsWith('NEB2.') || value === 'Encrypted message' || value === 'Encrypted file') return '';
     return value;
   }
   function dmWhen(ts) {

@@ -7087,14 +7087,17 @@ function dmInbox(userId, seen, seeded) {
   return { counts, heads };
 }
 
-function dmPreview(content) {
-  if (String(content || '').startsWith('NEB2.')) return 'Encrypted message';
-  return String(content || '')
+function dmPreview(content, files) {
+  const text = String(content || '').startsWith('NEB2.') ? '' : String(content || '')
     .replace(/\[\[gif:[^\]]+\]\]/g, 'GIF')
     .replace(/\[\[sticker:([^\]]+)\]\]/g, '$1')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 80);
+  if (text) return text;
+  if (files && files.some((file) => file && file.kind === 'audio')) return 'Voice message';
+  if (files && files.length) return 'Attachment';
+  return '';
 }
 
 function sendDmList(req, res) {
@@ -7131,7 +7134,7 @@ function sendDmList(req, res) {
         id: t.id,
         other: publicUser(users[otherId], req.user),
         updatedAt: Math.max(Number(t.updatedAt) || 0, last && last.createdAt ? Date.parse(last.createdAt) || 0 : 0),
-        preview: last ? (last.seal ? 'Encrypted message' : dmPreview(last.content || (last.poll && last.poll.question) || (last.files && last.files[0] && last.files[0].name) || '')) : '',
+        preview: last ? dmPreview(last.seal ? '' : (last.content || (last.poll && last.poll.question) || ''), last.files) : '',
         lastId: last ? last.id : '',
         lastFrom: last ? last.authorId : '',
         unread: note ? note.unread : 0,
@@ -7264,7 +7267,7 @@ function publicGroup(group, viewer) {
     createdAt: group.createdAt,
     updatedAt: group.updatedAt || Date.parse(group.createdAt) || 0,
     lastId: last ? last.id : '',
-    preview: last ? (last.seal ? 'Encrypted message' : dmPreview(last.content || '')) : '',
+    preview: last ? dmPreview(last.seal ? '' : (last.content || ''), last.files) : '',
   };
 }
 

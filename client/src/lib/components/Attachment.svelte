@@ -347,7 +347,7 @@
   {:else if image}
     {#if src}<button type="button" class="file-open" class:gif-crop={gif} title={label} onclick={showImage}><img class="file-img" class:gif-crop={gif} src={src} alt={label} decoding="async" crossorigin="anonymous" onload={rememberSize} onerror={failed} /></button>{:else}<span class="file-chip">{name}</span>{/if}
   {:else if (file?.lock || file?.enc) && !src}
-    <span class="file-chip">Encrypted file</span>
+    <span class="file-chip">{name}</span>
   {:else}
     <a class="file-chip" href={src || fileUrl(file?.url)} target="_blank" rel="noreferrer">{name}</a>
   {/if}
