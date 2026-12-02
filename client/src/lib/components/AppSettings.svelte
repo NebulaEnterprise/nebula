@@ -1,7 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import { prefs, setPref, savePrefs } from '../prefs.svelte.js';
-  import { ui, toast, friendAct, logout } from '../state.svelte.js';
+  import { ui, toast, friendAct, saveRecovery } from '../state.svelte.js';
   import { api } from '../api.js';
   import { setNotifySounds, notifySounds } from '../sounds.js';
   import { look, setLook } from '../look.svelte.js';
@@ -11,8 +11,7 @@
 
   let security = $state(null);
   let password = $state('');
-  let mfaCode = $state('');
-  let mfaSecret = $state('');
+  let phrase = $state('');
   let storage = $state('');
   let busy = $state(false);
 
@@ -78,56 +77,18 @@
     setLook({ textSize: size });
   }
 
-  async function setupMfa() {
+  async function savePhrase() {
+    const next = phrase.trim();
+    if (!password) return toast('Enter your password');
+    if (next.length < 8) return toast('Use a passphrase of at least 8 characters');
     busy = true;
     try {
-      const data = await api('/api/me/mfa/setup', { method: 'POST', body: { password } });
-      mfaSecret = data.secret || data.otpauth || 'Secret ready';
-      toast('Enter the 6-digit code from your authenticator.');
+      await saveRecovery(next, 'pass', password);
+      phrase = '';
+      password = '';
+      toast('Passphrase saved');
     } catch (err) { toast(err.message); }
     finally { busy = false; }
-  }
-
-  async function enableMfa() {
-    busy = true;
-    try {
-      const data = await api('/api/me/mfa/enable', { method: 'POST', body: { code: mfaCode } });
-      ui.me = { ...ui.me, ...(data.user || {}), mfa: true };
-      mfaSecret = '';
-      mfaCode = '';
-      await loadSecurity();
-      toast('Two-factor authentication is on');
-    } catch (err) { toast(err.message); }
-    finally { busy = false; }
-  }
-
-  async function disableMfa() {
-    busy = true;
-    try {
-      const data = await api('/api/me/mfa/disable', { method: 'POST', body: { password, code: mfaCode } });
-      ui.me = { ...ui.me, ...(data.user || {}), mfa: false };
-      mfaCode = '';
-      await loadSecurity();
-      toast('Two-factor authentication is off');
-    } catch (err) { toast(err.message); }
-    finally { busy = false; }
-  }
-
-  async function endSession(row) {
-    busy = true;
-    try {
-      const data = await api('/api/me/sessions/' + row.id, { method: 'DELETE' });
-      if (data.current) { logout(); return; }
-      security = data;
-      toast('Logged that session out');
-    } catch (err) { toast(err.message); }
-    finally { busy = false; }
-  }
-
-  function trust(row) {
-    const id = String(row.id);
-    prefs.trusted = prefs.trusted.includes(id) ? prefs.trusted.filter((item) => item !== id) : [...prefs.trusted, id];
-    savePrefs();
   }
 
   async function addPasskey() {
@@ -137,6 +98,8 @@
       const credential = await createPasskey(options.publicKey);
       const data = await api('/api/me/passkeys', { method: 'POST', body: { challengeId: options.challengeId, credential } });
       security = data;
+      if (ui.me) ui.me = { ...ui.me, passkeyCount: data.passkeyCount || (data.passkeys || []).length };
+      password = '';
       toast('Passkey saved');
     } catch (err) { toast(err.message); }
     finally { busy = false; }
@@ -145,7 +108,9 @@
   async function removePasskey(row) {
     busy = true;
     try {
-      security = await api('/api/me/passkeys/' + encodeURIComponent(row.id), { method: 'DELETE' });
+      const data = await api('/api/me/passkeys/' + encodeURIComponent(row.id), { method: 'DELETE' });
+      security = data;
+      if (ui.me) ui.me = { ...ui.me, passkeyCount: data.passkeyCount || (data.passkeys || []).length };
       toast('Passkey removed');
     } catch (err) { toast(err.message); }
     finally { busy = false; }
@@ -207,15 +172,27 @@
     } catch (err) { toast(err.message); }
   }
 
+  function stamp(value) {
+    if (typeof value === 'number') return value;
+    const parsed = Date.parse(value || '');
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+
   function ago(value) {
-    const t = Number(value);
-    if (!t) return 'Active now';
+    const t = stamp(value);
+    if (!t) return 'Not used yet';
     const mins = Math.max(0, Math.round((Date.now() - t) / 60000));
-    if (mins < 1) return 'Active now';
+    if (mins < 1) return 'Just now';
     if (mins < 60) return mins + 'm ago';
     const hours = Math.round(mins / 60);
     if (hours < 36) return hours + 'h ago';
     return new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' });
+  }
+
+  function when(value) {
+    const t = stamp(value);
+    if (!t) return 'Unknown date';
+    return new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
   }
 </script>
 
@@ -271,55 +248,34 @@
       </div>
     </div>
   {:else if page === 'security'}
-    <p class="lead">Sign-in, devices, and passkeys. Password changes stay on Account.</p>
+    <p class="lead">Add a passphrase or a passkey to this account. Passkeys stay listed here so you can remove one.</p>
+    <h3>Passphrase</h3>
     <div class="row">
       <div>
-        <strong>Two-factor authentication</strong>
-        <em>{security?.mfa || ui.me?.mfa ? 'An authenticator code is required at sign-in.' : 'Add an authenticator so a password is not enough.'}</em>
+        <strong>{ui.me?.recovery === 'pass' ? 'Passphrase saved' : 'No passphrase yet'}</strong>
+        <em>{ui.me?.recovery === 'pass' ? 'You enter it with your email and password. Saving a new one replaces it.' : 'At least 8 characters. You enter it with your email and password.'}</em>
       </div>
     </div>
     <div class="field">
       <label>Password</label>
       <input type="password" bind:value={password} autocomplete="current-password" />
     </div>
-    {#if mfaSecret}<p class="secret">{mfaSecret}</p>{/if}
     <div class="field">
-      <label>Authenticator code</label>
-      <input bind:value={mfaCode} maxlength="6" inputmode="numeric" autocomplete="one-time-code" />
+      <label>New passphrase</label>
+      <input type="password" bind:value={phrase} autocomplete="new-password" />
     </div>
-    <div class="picks">
-      {#if !(security?.mfa || ui.me?.mfa)}
-        <button type="button" class="btn" disabled={busy} onclick={setupMfa}>Start setup</button>
-        <button type="button" class="btn brand" disabled={busy || mfaCode.length < 6} onclick={enableMfa}>Turn on</button>
-      {:else}
-        <button type="button" class="btn" disabled={busy} onclick={disableMfa}>Turn off</button>
-      {/if}
-      <button type="button" class="btn" onclick={() => (ui.userPage = 'account')}>Password management</button>
-    </div>
-    <div class="row">
-      <div><strong>Login notifications</strong><em>Tell you on this device when a new session appears.</em></div>
-      <button type="button" class="switch" class:on={!!prefs.loginNotifications} aria-pressed={!!prefs.loginNotifications} onclick={() => setPref('loginNotifications', !prefs.loginNotifications)}><i></i></button>
-    </div>
-    <h3>Active sessions</h3>
-    <p class="hint">This list is also the login history Nebula keeps: when the session started and when it was last used.</p>
-    {#each security?.sessions || [] as row (row.id)}
+    <button type="button" class="btn brand" disabled={busy} onclick={savePhrase}>Save passphrase</button>
+    <h3>Passkeys</h3>
+    {#each security?.passkeys || [] as row, index (row.id)}
       <div class="person">
         <div>
-          <strong>{row.current ? 'This device' : 'Signed-in session'}</strong>
-          <em>Started {ago(row.createdAt)} · {ago(row.lastSeen)}{prefs.trusted.includes(String(row.id)) ? ' · Trusted' : ''}</em>
+          <strong>{row.name || 'Passkey'}{security.passkeys.length > 1 ? ' ' + (index + 1) : ''}</strong>
+          <em>Added {when(row.createdAt)} · Last used {ago(row.lastUsed)}</em>
         </div>
-        <button type="button" class="btn sm" onclick={() => trust(row)}>{prefs.trusted.includes(String(row.id)) ? 'Untrust' : 'Trust'}</button>
-        <button type="button" class="btn sm" disabled={busy} onclick={() => endSession(row)}>Log out</button>
-      </div>
-    {/each}
-    <h3>Passkeys</h3>
-    {#each security?.passkeys || [] as row (row.id)}
-      <div class="person">
-        <div><strong>{row.name || 'Passkey'}</strong><em>Last used {ago(row.lastUsed)}</em></div>
         <button type="button" class="btn sm" disabled={busy} onclick={() => removePasskey(row)}>Remove</button>
       </div>
     {:else}
-      <p class="hint">No passkeys yet. Enter your password, then add one.</p>
+      <p class="hint">No passkeys on this account yet.</p>
     {/each}
     <button type="button" class="btn" disabled={busy || !password} onclick={addPasskey}>Add a passkey</button>
   {:else if page === 'social'}
