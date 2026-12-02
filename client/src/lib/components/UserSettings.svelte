@@ -713,6 +713,23 @@
     });
   }
 
+  const defaultWalls = [
+    { id: '', label: 'Space', src: './space.png?v=3' },
+    { id: 'night', label: 'Night', src: './look/night.jpg?v=1' },
+  ];
+
+  function wallOn(id) {
+    const current = look.background || '';
+    if (current === 'idb' || current.startsWith('data:')) return false;
+    return current === id;
+  }
+
+  function wallNote() {
+    if (look.background === 'idb' || String(look.background || '').startsWith('data:')) return 'Your picture sits behind the panels.';
+    if (look.background === 'night') return 'Night sits behind the panels.';
+    return 'Space sits behind the panels.';
+  }
+
   function pickWallpaper() {
     const input = document.createElement('input');
     input.type = 'file';
@@ -1068,13 +1085,23 @@
             </div>
           </div>
           <div class="app-bg">
-            <span class="bg-thumb app-bg-thumb" style:background-image="var(--app-wallpaper)"></span>
             <div class="copy">
               <strong>Background</strong>
-              <em>{look.background ? 'Your picture sits behind the panels.' : 'Nebula’s space picture sits behind the panels.'}</em>
+              <em>{wallNote()}</em>
             </div>
-            <button type="button" class="btn sm" onclick={pickWallpaper}>Change Background</button>
-            {#if look.background}<button type="button" class="btn sm" onclick={() => setLook({ background: '' })}>Remove</button>{/if}
+          </div>
+          <div class="wall-picks">
+            {#each defaultWalls as wall (wall.id)}
+              <button type="button" class="wall-pick" class:on={wallOn(wall.id)} onclick={() => setLook({ background: wall.id })}>
+                {#if wallOn(wall.id)}<span class="tick"><Check size={11} strokeWidth={3} /></span>{/if}
+                <span class="shot" style:background-image={`url(${wall.src})`}></span>
+                {wall.label}
+              </button>
+            {/each}
+          </div>
+          <div class="wall-actions">
+            <button type="button" class="btn sm" onclick={pickWallpaper}>Upload picture</button>
+            {#if look.background === 'idb' || String(look.background || '').startsWith('data:')}<button type="button" class="btn sm" onclick={() => setLook({ background: '' })}>Use Space</button>{/if}
           </div>
           <div class="look-line">
             <div class="copy">

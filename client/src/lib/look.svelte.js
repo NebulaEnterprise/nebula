@@ -65,10 +65,15 @@ function hexAlpha(hex, alpha) {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+function wallpaperFile() {
+  if (look.background === 'night') return 'look/night.jpg?v=1';
+  return 'space.png?v=3';
+}
+
 function wallpaper() {
   if (objectUrl) return `url("${objectUrl}")`;
   if (typeof look.background === 'string' && look.background.startsWith('data:')) return `url("${look.background}")`;
-  try { return `url("${new URL('space.png?v=3', document.baseURI).href}")`; } catch { return 'none'; }
+  try { return `url("${new URL(wallpaperFile(), document.baseURI).href}")`; } catch { return 'none'; }
 }
 
 function mix(hex, amount) {
@@ -306,10 +311,14 @@ export function normalizePack(raw) {
 }
 
 export function setLook(patch) {
-  if (patch && Object.prototype.hasOwnProperty.call(patch, 'background') && !patch.background) {
-    if (objectUrl) URL.revokeObjectURL(objectUrl);
-    objectUrl = '';
-    idb('readwrite', (store) => store.delete('background')).catch(() => {});
+  if (patch && Object.prototype.hasOwnProperty.call(patch, 'background')) {
+    const next = patch.background || '';
+    const custom = next === 'idb' || String(next).startsWith('data:');
+    if (!custom) {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      objectUrl = '';
+      idb('readwrite', (store) => store.delete('background')).catch(() => {});
+    }
   }
   Object.assign(look, patch);
   const pack = {
