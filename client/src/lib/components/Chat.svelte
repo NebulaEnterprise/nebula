@@ -16,7 +16,6 @@
   import { t } from '../i18n.svelte.js';
   import { isSealedText } from '../vault.js';
   import InviteCard from './InviteCard.svelte';
-  import LinkPill from './LinkPill.svelte';
   import { fileUrl, api } from '../api.js';
   import { videoPoster } from '../media.js';
 
@@ -1565,7 +1564,6 @@
     </label>
   </div>
 </div>
-<LinkPill />
 {#if renaming && ui.mode === 'thread'}
   <form class="thread-rename" onsubmit={(e) => { e.preventDefault(); threadAct('rename', { name: threadName }); }}>
     <input bind:value={threadName} maxlength="100" />
