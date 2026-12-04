@@ -3154,8 +3154,7 @@ export async function revealList(list, whereHint) {
 async function postMessage(payload, target) {
   const content = String(payload.content || '').trim();
   const files = payload.files || [];
-  const poll = payload.poll || null;
-  if (!content && !files.length && !poll) return;
+  if (!content && !files.length) return;
   const where = target || { mode: ui.mode, channelId: ui.channelId, dmUserId: ui.dmUser?.id || '', groupId: ui.group?.id || '', threadId: ui.thread?.id || '' };
   const typingToken = stopTyping(false);
   const body = { typingToken };
@@ -3170,7 +3169,6 @@ async function postMessage(payload, target) {
     if (packed && packed.wraps) body.wraps = packed.wraps;
   }
   if (files.length) body.files = files;
-  if (poll) body.poll = poll;
   if (payload.forwardName) body.forwardName = payload.forwardName;
   const replies = (Array.isArray(payload.replies) ? payload.replies : (payload.reply ? [payload.reply] : []))
     .filter((row) => row && row.id)
@@ -3405,20 +3403,6 @@ export async function sendFiles(list) {
     patchLocal(tempId, () => ({ pending: false, failed: true, error: err.message || 'Could not send' }));
     toast(err.message || 'Could not send that file');
     return false;
-  }
-}
-
-export async function sendPoll(poll) {
-  ui.attachOpen = false;
-  try {
-    await postMessage({ poll });
-  } catch (err) {
-    const tone = deliveryTone(err.message);
-    if (tone) {
-      showUndelivered(tone);
-      return;
-    }
-    toast(err.message);
   }
 }
 

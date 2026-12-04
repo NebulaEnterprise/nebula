@@ -291,7 +291,7 @@ export const legalPages = {
           'Recovery. A wrapped vault, salt, and check value, plus whether you use a code or a passphrase. Not the secret itself.',
           'Security. Authenticator secret while two-factor is on, passkey public keys, and login sessions. Session tokens are stored sealed.',
           'Profile. Avatar, banner, bio, about text, pronouns, colors, name style, status, gallery, stories, and an optional profile song. A song can be a file you upload or a YouTube link the server fetches audio for.',
-          'Chat metadata. Room, author, time, reactions, pins, reply ids, and polls. The message body and chat-file bytes are ciphertext. A reply preview of a sealed message is stored as “Encrypted message.”',
+          'Chat metadata. Room, author, time, reactions, pins, and reply ids. The message body and chat-file bytes are ciphertext. A reply preview of a sealed message is stored as “Encrypted message.” Poll questions are not accepted from user accounts.',
           'People. Friends, requests, blocks, and servers you belong to, including roles.',
           'Reports. Reason, a note of up to 500 characters, a message id, who was reported, who reported, and the time. A report does not include the decrypted message. The list is capped.',
           'Bots. Name, owner, token, and the servers it is in.',

@@ -1236,14 +1236,27 @@ const MESSAGE_JOURNAL = path.join(DATA_DIR, 'messages.journal');
 let journalSeq = 0;
 let compactTimer = null;
 let messages = load(MESSAGES_FILE, {});
+function journalRowLeaks(row) {
+  const msg = row && row.msg;
+  if (!msg || msg.bot || msg.webhook) return false;
+  const content = String(msg.content || '');
+  if (content && !content.startsWith('NEB2.')) return true;
+  if (msg.poll) return true;
+  return (msg.files || []).some((file) => file && !file.lock && file.enc !== 1 && file.enc !== '1');
+}
+
 (function replayMessageJournal() {
   if (!fs.existsSync(MESSAGE_JOURNAL)) return;
   let text = '';
   try { text = fs.readFileSync(MESSAGE_JOURNAL, 'utf8'); } catch (_) { return; }
-  for (const line of text.split('\n')) {
-    if (!line) continue;
+  const lines = text.split('\n').filter(Boolean);
+  const kept = [];
+  let dropped = 0;
+  for (const line of lines) {
     let row;
-    try { row = JSON.parse(line); } catch (_) { continue; }
+    try { row = JSON.parse(line); } catch (_) { dropped += 1; continue; }
+    if (journalRowLeaks(row)) { dropped += 1; continue; }
+    kept.push(line);
     if (!row || !row.roomId || !row.msg || !row.msg.id) continue;
     const list = messages[row.roomId] || (messages[row.roomId] = []);
     const idx = list.findIndex((msg) => msg && msg.id === row.msg.id);
@@ -1251,9 +1264,13 @@ let messages = load(MESSAGES_FILE, {});
     else list.push(row.msg);
     if (list.length > 500) messages[row.roomId] = list.slice(-500);
   }
+  if (dropped) {
+    try { fs.writeFileSync(MESSAGE_JOURNAL, kept.length ? kept.join('\n') + '\n' : ''); } catch (_) {}
+    console.log('Journal scrubbed: removed ' + dropped + ' plaintext line(s).');
+  }
 })();
 function rememberMessage(roomId, msg) {
-  stripPlainBody(msg);
+  scrubUserPayload(msg);
   if (!messages[roomId]) messages[roomId] = [];
   messages[roomId].push(msg);
   if (messages[roomId].length > 500) messages[roomId] = messages[roomId].slice(-500);
@@ -2674,18 +2691,61 @@ function stripPlainBody(msg) {
   return changed;
 }
 
+function sealedAttachment(file) {
+  return !!(file && (file.lock || file.enc === 1 || file.enc === '1'));
+}
+
+function scrubUserPayload(msg) {
+  if (!msg || msg.bot || msg.webhook) return false;
+  let changed = stripPlainBody(msg);
+  if (msg.poll) {
+    delete msg.poll;
+    changed = true;
+  }
+  if (Array.isArray(msg.files)) {
+    const next = msg.files.filter(sealedAttachment);
+    if (next.length !== msg.files.length) {
+      msg.files = next;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+function localChatSealed(url) {
+  const raw = String(url || '');
+  const cfg = r2Config();
+  if (cfg && raw.startsWith(cfg.publicBase + '/')) return false;
+  const name = uploadName(raw);
+  if (!name) return true;
+  const full = path.join(UPLOAD_DIR, name);
+  if (!fs.existsSync(full)) return true;
+  let bytes;
+  try { bytes = fs.readFileSync(full); } catch (_) { return false; }
+  if (isSealedFile(bytes)) {
+    try { bytes = openSealedBytes(bytes); } catch (_) { return false; }
+  }
+  return Buffer.isBuffer(bytes) && bytes.length >= 20 && bytes.subarray(0, 4).toString() === 'NEB2';
+}
+
 function messageExtras(body) {
   let content = String(body && body.content || '').trim();
-  if (content && !cipherText(content)) return { error: 'Messages are encrypted on your device before they are sent' };
+  if (content && !cipherText(content)) return { error: 'Message must be sealed' };
   content = content.slice(0, 16000);
-  const files = readFiles(body);
-  let poll = null;
-  if (body && body.poll) {
-    poll = readPoll(body);
-    if (!poll) return { error: 'Add a question and at least two answers' };
+  const rows = body && Array.isArray(body.files) ? body.files : [];
+  for (const row of rows) {
+    if (!row || typeof row !== 'object' || (!row.lock && row.enc !== 1 && row.enc !== '1')) {
+      return { error: 'File must be encrypted' };
+    }
   }
-  if (!content && !files.length && !poll) return { error: 'Empty message' };
-  return { content, files, poll, seal: null };
+  if (body && body.poll) return { error: 'Polls are not available in encrypted chats' };
+  const files = readFiles(body);
+  for (const file of files) {
+    if (!sealedAttachment(file)) return { error: 'File must be encrypted' };
+    if (file.url && !localChatSealed(file.url)) return { error: 'File must be encrypted' };
+  }
+  if (!content && !files.length) return { error: 'Empty message' };
+  return { content, files, poll: null, seal: null };
 }
 
 function readWraps(body) {
@@ -5075,6 +5135,9 @@ app.post('/api/upload', auth, express.raw({ type: () => true, limit: '512mb' }),
     const body = req.body;
     if (!Buffer.isBuffer(body) || !body.length) return res.status(400).json({ error: 'Choose a file' });
     if (body.length > 25 * 1024 * 1024) return res.status(413).json({ error: 'Files can be up to 25 MB' });
+    if (String(req.query.chat || '') === '1' && (body.length < 20 || body.subarray(0, 4).toString() !== 'NEB2')) {
+      return res.status(400).json({ error: 'File must be encrypted' });
+    }
     const safe = String(req.query.name || 'file').replace(/[^\w.\- ()]+/g, '').slice(0, 80) || 'file';
     let ext = (path.extname(safe).toLowerCase().match(/^\.[a-z0-9]{1,8}$/) || [''])[0];
     if (!ext) {
@@ -7644,18 +7707,6 @@ app.post('/api/groups', auth, (req, res) => {
   };
   groups[id] = group;
   save(GROUPS_FILE, groups);
-  const roomId = 'group:' + id;
-  messages[roomId] = [{
-    id: uuidv4(),
-    channelId: roomId,
-    authorId: req.user.id,
-    author: slimAuthor(req.user),
-    content: 'Welcome to the beginning of the ' + name + ' group.',
-    files: [],
-    createdAt: new Date().toISOString(),
-    system: true,
-  }];
-  save(MESSAGES_FILE, messages);
   res.json({ ok: true, group: publicGroup(group, req.user) });
 });
 
@@ -8120,7 +8171,10 @@ app.post('/api/messages/:id/forward', auth, (req, res) => {
   if (raw && !cipherText(raw)) return res.status(400).json({ error: 'That message cannot be forwarded' });
   const text = raw.slice(0, 16000);
   const preview = text ? 'Encrypted message' : ((src.files && src.files.length) ? 'Attachment' : 'Message');
-  const copiedFiles = readFiles({ files: src.files || [] });
+  const copiedFiles = readFiles({ files: src.files || [] }).filter(sealedAttachment);
+  if (copiedFiles.some((file) => file.url && !localChatSealed(file.url))) {
+    return res.status(400).json({ error: 'File must be encrypted' });
+  }
   if (!text && !copiedFiles.length) return res.status(400).json({ error: 'Nothing to forward' });
   const userId = String(req.body && req.body.userId || '');
   const channelId = String(req.body && req.body.channelId || '');
@@ -8370,27 +8424,6 @@ app.post('/api/servers/:id/action', auth, (req, res) => {
       ev.status = 'live';
       ev.start = new Date().toISOString();
       saveGuilds();
-      if (ev.announceChannelId) {
-        try {
-          const channel = (g.channels || []).find((ch) => ch.id === ev.announceChannelId && ch.type !== 'voice');
-          if (channel) {
-            if (!messages[channel.id]) messages[channel.id] = [];
-            const msg = {
-              id: uuidv4(),
-              channelId: channel.id,
-              authorId: req.user.id,
-              author: slimAuthor(req.user),
-              content: 'Event started: ' + (ev.title || 'Event'),
-              files: [],
-              createdAt: new Date().toISOString(),
-            };
-            messages[channel.id].push(msg);
-            if (messages[channel.id].length > 500) messages[channel.id] = messages[channel.id].slice(-500);
-            save(MESSAGES_FILE, messages);
-            publishCreate(channel.id, msg);
-          }
-        } catch (_) {}
-      }
       return res.json({ ok: true, events: fresh() });
     }
     const title = clip(req.body.title, 80).trim();
@@ -11952,12 +11985,17 @@ function sealListedHistory() {
     delete g.roomKey;
     guildsChanged = true;
   }
+  let plainMessages = 0;
   for (const list of Object.values(messages)) {
     if (!Array.isArray(list)) continue;
     for (const msg of list) {
-      if (stripPlainBody(msg)) changed = true;
+      if (!msg || msg.bot || msg.webhook) continue;
+      const leaked = (msg.content && !cipherText(msg.content)) || msg.poll || (msg.files || []).some((file) => file && !sealedAttachment(file));
+      if (leaked) plainMessages += 1;
+      if (scrubUserPayload(msg)) changed = true;
     }
   }
+  if (plainMessages) console.log('Message store: ' + plainMessages + ' user message(s) had plaintext content, a poll, or an unsealed file. Those fields were removed.');
   if (changed || releaseSeal.has(MESSAGES_FILE)) saveNow(MESSAGES_FILE, messages);
   if (guildsChanged) saveNow(GUILDS_FILE, guilds);
   try { fs.writeFileSync(MESSAGE_JOURNAL, ''); } catch (_) {}

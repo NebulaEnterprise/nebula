@@ -1,13 +1,13 @@
 <script>
   import { onMount } from 'svelte';
-  import { AtSign, Hash, Plus, Smile, Sticker, FileUp, BarChart3, Trash2, MoreHorizontal, Reply, Pencil, Forward, SmilePlus, Eye, EyeOff, Search, Phone, PhoneOff, Bell, Pin, Image as ImageIcon, MessagesSquare, UserRound, ChevronLeft, Mic, MicOff, Headphones, HeadphoneOff, Monitor, Link, Flag, Mail, X, Maximize2, PictureInPicture2, Settings, Video, AudioLines, Scissors, Volume2, Square, Megaphone, Hand } from '@lucide/svelte';
+  import { AtSign, Hash, Plus, Smile, Sticker, FileUp, Trash2, MoreHorizontal, Reply, Pencil, Forward, SmilePlus, Eye, EyeOff, Search, Phone, PhoneOff, Bell, Pin, Image as ImageIcon, MessagesSquare, UserRound, ChevronLeft, Mic, MicOff, Headphones, HeadphoneOff, Monitor, Link, Flag, Mail, X, Maximize2, PictureInPicture2, Settings, Video, AudioLines, Scissors, Volume2, Square, Megaphone, Hand } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
   import NameExtras from './NameExtras.svelte';
   import Picker from './Picker.svelte';
   import PollCard from './PollCard.svelte';
   import Attachment from './Attachment.svelte';
-  import { ui, nowClock, sendMessage, sendFiles, sendPoll, openPopout, peekProfile, noteTyping, noteKeyDown, noteKeyUp, noteTypingBlur, typingLine, mentionsMessage, loadMembers, reactTo, removeMessage, forwardMessage, dismissLocal, toast, pinMessage, muteRoom, roomMuted, channelNotify, setChannelNotify, leaveThread, developerMode, copyText, messageLink, markUnread, relation, friendAct, pollActivity, hasPerm } from '../state.svelte.js';
+  import { ui, nowClock, sendMessage, sendFiles, openPopout, peekProfile, noteTyping, noteKeyDown, noteKeyUp, noteTypingBlur, typingLine, mentionsMessage, loadMembers, reactTo, removeMessage, forwardMessage, dismissLocal, toast, pinMessage, muteRoom, roomMuted, channelNotify, setChannelNotify, leaveThread, developerMode, copyText, messageLink, markUnread, relation, friendAct, pollActivity, hasPerm } from '../state.svelte.js';
   import { seenPhrase } from '../seen.js';
   import { startCall, joinOpenCall, joinVoice, leaveVoice, toggleMute, toggleDeafen, toggleShare, changeShare, setWatching, localScreen, remoteScreen, partnerInCall, callDevices, setCallMic, setCallSpeaker, setCallProcessing, takeClip, stageAct, canRunStage } from '../voice.js';
   import Dock from './Dock.svelte';
@@ -843,11 +843,6 @@
     stageFiles(files);
   }
 
-  let pollOpen = $state(false);
-  let pollQuestion = $state('');
-  let pollAnswers = $state(['', '']);
-  let pollHours = $state(24);
-  let pollMulti = $state(false);
 
   function openPicker(tab) {
     ui.attachOpen = false;
@@ -997,22 +992,6 @@
     sendingFiles = true;
     try { await sendFiles([{ file, name: 'Voice message', alt: '', spoiler: false, voice: true }]); }
     finally { sendingFiles = false; }
-  }
-
-  function openPoll() {
-    ui.attachOpen = false;
-    pollQuestion = '';
-    pollAnswers = ['', ''];
-    pollHours = 24;
-    pollMulti = false;
-    pollOpen = true;
-  }
-
-  function postPoll() {
-    const options = pollAnswers.map((text) => text.trim()).filter(Boolean);
-    if (!pollQuestion.trim() || options.length < 2) return;
-    sendPoll({ question: pollQuestion.trim(), options, hours: Number(pollHours), multi: pollMulti });
-    pollOpen = false;
   }
 
   let pinning = false;
@@ -2173,7 +2152,6 @@
         <label class="attach-file" for="nebula-file">
           <FileUp size={16} /> Upload a File
         </label>
-        <button type="button" onclick={openPoll}><BarChart3 size={16} /> Create Poll</button>
       </div>
     {/if}
     <textarea
@@ -2255,46 +2233,6 @@
         {:else}
           <p class="hint">No text channels you can send in.</p>
         {/each}
-      </div>
-    </div>
-  {/if}
-  {#if pollOpen}
-    <div class="poll-overlay" role="presentation" onclick={() => (pollOpen = false)}>
-      <div class="poll-sheet" role="dialog" onclick={(e) => e.stopPropagation()}>
-        <div class="row">
-          <h3>Create a Poll</h3>
-          <button type="button" class="btn icon" onclick={() => (pollOpen = false)}>✕</button>
-        </div>
-        <div class="field">
-          <label for="poll-q">Question</label>
-          <input id="poll-q" bind:value={pollQuestion} maxlength="300" placeholder="What question do you want to ask?" />
-        </div>
-        <p class="label">Answers</p>
-        {#each pollAnswers as answer, index}
-          <div class="poll-answer">
-            <input placeholder="Type your answer" maxlength="100" bind:value={pollAnswers[index]} />
-            {#if pollAnswers.length > 2}
-              <button type="button" class="btn icon" title="Remove" onclick={() => (pollAnswers = pollAnswers.filter((_, i) => i !== index))}><Trash2 size={16} /></button>
-            {/if}
-          </div>
-        {/each}
-        {#if pollAnswers.length < 10}
-          <button type="button" class="btn sm" onclick={() => (pollAnswers = [...pollAnswers, ''])}>+ Add another answer</button>
-        {/if}
-        <div class="field">
-          <label for="poll-hours">Duration</label>
-          <select id="poll-hours" bind:value={pollHours}>
-            <option value={1}>1 hour</option>
-            <option value={4}>4 hours</option>
-            <option value={24}>24 hours</option>
-            <option value={72}>3 days</option>
-            <option value={168}>7 days</option>
-          </select>
-        </div>
-        <label class="check"><input type="checkbox" bind:checked={pollMulti} /> Allow multiple answers</label>
-        <div class="actions">
-          <button type="button" class="btn brand" disabled={!pollQuestion.trim() || pollAnswers.filter((text) => text.trim()).length < 2} onclick={postPoll}>Post</button>
-        </div>
       </div>
     </div>
   {/if}

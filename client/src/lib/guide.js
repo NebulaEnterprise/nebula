@@ -333,7 +333,6 @@ const pages = {
       list([
         { lead: 'Reply.', text: 'Open the message menu and choose Reply. The composer shows who you are answering.' },
         { lead: 'Mention.', text: 'Type @ and pick a person or a role. @everyone and @here are there when the channel allows them.' },
-        { lead: 'Poll.', text: 'The chart button in the composer starts a poll.' },
         { lead: 'Sticker or emoji.', text: 'Open the picker. Custom emoji use :name: in the message.' },
         { lead: 'Voice message.', text: 'Hold the microphone in the composer to record one.' },
         { lead: 'Thread.', text: 'Create Thread on a message starts a side conversation in that channel.' },
