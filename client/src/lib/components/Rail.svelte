@@ -1,5 +1,5 @@
 <script>
-  import { ChevronRight, Compass, Crown, LogOut, MessageSquare, Palette, Server, Settings, User, Users, X } from '@lucide/svelte';
+  import { ChevronRight, Compass, Crown, LogOut, Menu, MessageSquare, Palette, Server, Settings, User, Users, X } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
   import NameExtras from './NameExtras.svelte';
@@ -94,12 +94,10 @@
 </script>
 
 <div class="rail-wrap">
-  <button type="button" class="rail-menu" title="Menu" aria-expanded={accountOpen} aria-haspopup="dialog" onclick={() => (accountOpen = !accountOpen)}>
-    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-      <path d="M15 4.8a7 7 0 1 0 0 14.4 5.4 5.4 0 1 1 0-14.4z" />
-    </svg>
-  </button>
   <aside class="rail">
+  <button type="button" class="rail-menu" title="Menu" aria-expanded={accountOpen} aria-haspopup="dialog" onclick={() => (accountOpen = !accountOpen)}>
+    <Menu size={22} />
+  </button>
   <button class="rail-logo" title="Nebula" onclick={messages}>
     <img src="./logo.webp?v=3" alt="" />
   </button>
