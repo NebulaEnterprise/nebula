@@ -86,7 +86,7 @@ export async function createVault(secret) {
   const pair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
   const priv = await crypto.subtle.exportKey('jwk', pair.privateKey);
   const pub = b64(new Uint8Array(await crypto.subtle.exportKey('spki', pair.publicKey)));
-  const vault = { v: 1, master: b64(master), pub, priv, servers: {}, dms: {}, groups: {} };
+  const vault = { v: 1, master: b64(master), pub, priv, servers: {}, dms: {}, groups: {}, serverPast: {}, serverEpoch: {}, groupPast: {}, groupEpoch: {} };
   const packed = await wrapVault(vault, secret);
   return { ...packed, check: await vaultCheck(vault), pub, vault };
 }
@@ -120,6 +120,10 @@ export async function openVault(wrapped, salt, secret) {
     vault.servers = vault.servers || {};
     vault.dms = vault.dms || {};
     vault.groups = vault.groups || {};
+    vault.serverPast = vault.serverPast || {};
+    vault.serverEpoch = vault.serverEpoch || {};
+    vault.groupPast = vault.groupPast || {};
+    vault.groupEpoch = vault.groupEpoch || {};
     return vault;
   } catch (_) {
     return null;

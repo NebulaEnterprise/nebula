@@ -1756,6 +1756,32 @@ function saveGuilds() {
   save(GUILDS_FILE, guilds);
 }
 
+function markKeyRotation(g) {
+  if (!g) return;
+  const epoch = Number(g.keyEpoch) || 1;
+  g.keyEpoch = epoch;
+  if (!g.keyPending) g.keyPending = epoch + 1;
+  if (!g.keyWraps || typeof g.keyWraps !== 'object' || Array.isArray(g.keyWraps)) g.keyWraps = {};
+  for (const id of Object.keys(g.keyWraps)) {
+    if (!g.members || !g.members[id]) delete g.keyWraps[id];
+  }
+  if (g.prevWraps && typeof g.prevWraps === 'object') {
+    for (const id of Object.keys(g.prevWraps)) {
+      if (!g.members || !g.members[id]) delete g.prevWraps[id];
+    }
+  }
+}
+
+function keyRoster(g, cursor) {
+  const ids = Object.keys(g.members || {}).filter((id) => {
+    const user = users[id];
+    return user && !user.bot && user.vaultPub;
+  }).sort();
+  const offset = Math.max(0, Number(cursor) || 0);
+  const roster = ids.slice(offset, offset + 80).map((id) => ({ id, vaultPub: users[id].vaultPub }));
+  return { roster, next: offset + 80 < ids.length ? String(offset + 80) : '' };
+}
+
 function slugChannel(name) {
   return String(name || '')
     .trim()
@@ -2056,6 +2082,9 @@ function publicServer(g, user) {
     discover: listed,
     slug: serverSlug(g),
     keyWrap: user && g.keyWraps && g.keyWraps[user.id] ? g.keyWraps[user.id] : null,
+    prevWrap: user && g.prevWraps && g.prevWraps[user.id] ? g.prevWraps[user.id] : null,
+    keyEpoch: Number(g.keyEpoch) || 1,
+    keyPending: Number(g.keyPending) || 0,
     memberCount: memberCount(g),
   };
 }
@@ -5704,20 +5733,40 @@ app.post('/api/servers', auth, (req, res) => {
   res.json({ ok: true, server: publicServer(g, req.user), slug: code, invite: code });
 });
 
+function keyStatus(g, userId) {
+  const wraps = g.keyWraps && typeof g.keyWraps === 'object' ? g.keyWraps : {};
+  const prev = g.prevWraps && typeof g.prevWraps === 'object' ? g.prevWraps : {};
+  return {
+    ok: true,
+    epoch: Number(g.keyEpoch) || 1,
+    pending: Number(g.keyPending) || 0,
+    wrap: wraps[userId] || null,
+    prevWrap: prev[userId] || null,
+  };
+}
+
 app.get('/api/servers/:id/key', auth, (req, res) => {
   ensureGuilds();
   const g = guilds.servers[req.params.id];
   if (!g || !g.members || !g.members[req.user.id]) return res.status(403).json({ error: 'You are not in this server' });
   if (!g.keyWraps || typeof g.keyWraps !== 'object') g.keyWraps = {};
-  const missing = [];
-  for (const id of Object.keys(g.members)) {
-    if (g.keyWraps[id]) continue;
-    const user = users[id];
-    if (!user || user.bot || !user.vaultPub) continue;
-    missing.push({ id, vaultPub: user.vaultPub });
-    if (missing.length >= 40) break;
+  const body = keyStatus(g, req.user.id);
+  if (String(req.query.roster || '') === '1') {
+    const page = keyRoster(g, req.query.cursor);
+    body.roster = page.roster;
+    body.next = page.next;
+  } else {
+    const missing = [];
+    for (const id of Object.keys(g.members)) {
+      if (g.keyWraps[id]) continue;
+      const user = users[id];
+      if (!user || user.bot || !user.vaultPub) continue;
+      missing.push({ id, vaultPub: user.vaultPub });
+      if (missing.length >= 80) break;
+    }
+    body.missing = missing;
   }
-  res.json({ ok: true, wrap: g.keyWraps[req.user.id] || null, missing });
+  res.json(body);
 });
 
 app.put('/api/servers/:id/key-wraps', auth, (req, res) => {
@@ -5728,12 +5777,41 @@ app.put('/api/servers/:id/key-wraps', auth, (req, res) => {
   const wraps = readWraps(req.body);
   if (!wraps) return res.status(400).json({ error: 'Bad key' });
   if (!g.keyWraps || typeof g.keyWraps !== 'object') g.keyWraps = {};
+  if (req.body.replace) {
+    const epoch = Number(req.body.epoch);
+    if (!g.keyPending || epoch !== Number(g.keyPending)) {
+      return res.status(409).json({
+        error: 'That key rotation already finished',
+        ...keyStatus(g, req.user.id),
+      });
+    }
+    if (!wraps[req.user.id]) return res.status(400).json({ error: 'Include your own wrapped key' });
+    const prev = {};
+    for (const [id, wrap] of Object.entries(g.keyWraps)) {
+      if (g.members[id]) prev[id] = wrap;
+    }
+    const next = {};
+    for (const [id, wrap] of Object.entries(wraps)) {
+      if (g.members[id]) next[id] = wrap;
+    }
+    g.prevWraps = prev;
+    g.prevEpoch = Number(g.keyEpoch) || 1;
+    g.keyWraps = next;
+    g.keyEpoch = epoch;
+    g.keyPending = 0;
+    saveGuilds();
+    wakeGuild(g);
+    return res.json({ ok: true, ...keyStatus(g, req.user.id) });
+  }
+  if (g.keyPending) {
+    return res.status(409).json({ error: 'This server is waiting for a new key', ...keyStatus(g, req.user.id) });
+  }
   for (const [id, wrap] of Object.entries(wraps)) {
     if (!g.members[id] || g.keyWraps[id]) continue;
     g.keyWraps[id] = wrap;
   }
   saveGuilds();
-  res.json({ ok: true, wrap: g.keyWraps[req.user.id] || null });
+  res.json({ ok: true, ...keyStatus(g, req.user.id) });
 });
 
 app.patch('/api/servers/:id', auth, (req, res) => {
@@ -7405,6 +7483,8 @@ function publicGroup(group, viewer) {
     name: group.name || 'Group',
     iconUrl: group.iconUrl || '',
     ownerId: group.ownerId,
+    keyEpoch: Number(group.keyEpoch) || 1,
+    keyPending: Number(group.keyPending) || 0,
     memberCount: members.length,
     members,
     createdAt: group.createdAt,
@@ -7559,7 +7639,7 @@ app.post('/api/groups/:id/messages', auth, (req, res) => {
   const made = appendRoomMessage('group:' + group.id, req);
   if (made.error) return res.status(400).json({ error: made.error });
   const wraps = readWraps(req.body);
-  if (wraps && !group.wraps) group.wraps = wraps;
+  if (wraps && !group.wraps && !group.keyPending) group.wraps = wraps;
   group.updatedAt = Date.now();
   save(GROUPS_FILE, groups);
   res.json({ ok: true, message: presentMessage(made.message, req.user.id) });
@@ -7598,9 +7678,97 @@ app.post('/api/groups/:id/leave', auth, (req, res) => {
   group.memberIds = (group.memberIds || []).map(String).filter((id) => id !== String(req.user.id));
   group.updatedAt = Date.now();
   if (!group.memberIds.length) delete groups[group.id];
-  else if (String(group.ownerId) === String(req.user.id)) group.ownerId = group.memberIds[0];
+  else {
+    if (String(group.ownerId) === String(req.user.id)) group.ownerId = group.memberIds[0];
+    markGroupRotation(group);
+  }
   save(GROUPS_FILE, groups);
   res.json({ ok: true });
+});
+
+function markGroupRotation(group) {
+  const epoch = Number(group.keyEpoch) || 1;
+  group.keyEpoch = epoch;
+  if (!group.keyPending) group.keyPending = epoch + 1;
+  if (!group.wraps || typeof group.wraps !== 'object') group.wraps = {};
+  const members = new Set((group.memberIds || []).map(String));
+  for (const id of Object.keys(group.wraps)) {
+    if (!members.has(id)) delete group.wraps[id];
+  }
+  if (group.prevWraps && typeof group.prevWraps === 'object') {
+    for (const id of Object.keys(group.prevWraps)) {
+      if (!members.has(id)) delete group.prevWraps[id];
+    }
+  }
+}
+
+function groupKeyStatus(group, userId) {
+  const wraps = group.wraps && typeof group.wraps === 'object' ? group.wraps : {};
+  const prev = group.prevWraps && typeof group.prevWraps === 'object' ? group.prevWraps : {};
+  return {
+    ok: true,
+    epoch: Number(group.keyEpoch) || 1,
+    pending: Number(group.keyPending) || 0,
+    wrap: wraps[userId] || null,
+    prevWrap: prev[userId] || null,
+  };
+}
+
+app.get('/api/groups/:id/key', auth, (req, res) => {
+  const group = groups[req.params.id];
+  if (!group || !(group.memberIds || []).map(String).includes(String(req.user.id))) {
+    return res.status(404).json({ error: 'Group not found' });
+  }
+  const roster = (group.memberIds || []).map(String).map((id) => {
+    const user = users[id];
+    if (!user || user.bot || !user.vaultPub) return null;
+    return { id, vaultPub: user.vaultPub };
+  }).filter(Boolean);
+  res.json({ ...groupKeyStatus(group, req.user.id), roster });
+});
+
+app.put('/api/groups/:id/key-wraps', auth, (req, res) => {
+  const group = groups[req.params.id];
+  if (!group || !(group.memberIds || []).map(String).includes(String(req.user.id))) {
+    return res.status(404).json({ error: 'Group not found' });
+  }
+  if (req.body && (req.body.roomKey || req.body.key || req.body.priv)) return res.status(400).json({ error: 'Send wrapped keys only' });
+  const wraps = readWraps(req.body);
+  if (!wraps) return res.status(400).json({ error: 'Bad key' });
+  const members = new Set((group.memberIds || []).map(String));
+  if (!group.wraps || typeof group.wraps !== 'object') group.wraps = {};
+  if (req.body.replace) {
+    const epoch = Number(req.body.epoch);
+    if (!group.keyPending || epoch !== Number(group.keyPending)) {
+      return res.status(409).json({ error: 'That key rotation already finished', ...groupKeyStatus(group, req.user.id) });
+    }
+    if (!wraps[req.user.id]) return res.status(400).json({ error: 'Include your own wrapped key' });
+    const prev = {};
+    for (const [id, wrap] of Object.entries(group.wraps)) {
+      if (members.has(id)) prev[id] = wrap;
+    }
+    const next = {};
+    for (const [id, wrap] of Object.entries(wraps)) {
+      if (members.has(id)) next[id] = wrap;
+    }
+    group.prevWraps = prev;
+    group.prevEpoch = Number(group.keyEpoch) || 1;
+    group.wraps = next;
+    group.keyEpoch = epoch;
+    group.keyPending = 0;
+    group.updatedAt = Date.now();
+    save(GROUPS_FILE, groups);
+    return res.json({ ok: true, ...groupKeyStatus(group, req.user.id) });
+  }
+  if (group.keyPending) {
+    return res.status(409).json({ error: 'This group is waiting for a new key', ...groupKeyStatus(group, req.user.id) });
+  }
+  for (const [id, wrap] of Object.entries(wraps)) {
+    if (!members.has(id) || group.wraps[id]) continue;
+    group.wraps[id] = wrap;
+  }
+  save(GROUPS_FILE, groups);
+  res.json({ ok: true, ...groupKeyStatus(group, req.user.id) });
 });
 
 app.post('/api/groups/:id', auth, (req, res) => {
@@ -8052,6 +8220,9 @@ function settingsView(g, user) {
     discover: g.discover !== false,
     slug: serverSlug(g),
     keyWrap: g.keyWraps && g.keyWraps[user.id] ? g.keyWraps[user.id] : null,
+    prevWrap: g.prevWraps && g.prevWraps[user.id] ? g.prevWraps[user.id] : null,
+    keyEpoch: Number(g.keyEpoch) || 1,
+    keyPending: Number(g.keyPending) || 0,
     myNick: (g.members[user.id] && g.members[user.id].nick) || '',
   };
   if (!manage) return base;
@@ -8131,6 +8302,7 @@ app.post('/api/servers/:id/action', auth, (req, res) => {
     }
     delete g.members[req.user.id];
     g.ownerIds = remaining;
+    markKeyRotation(g);
     audit(g, req.user, 'left the server');
     saveGuilds();
     noteBotLeave(g, req.user);
@@ -8420,6 +8592,7 @@ app.post('/api/servers/:id/action', auth, (req, res) => {
       g.kicked[userId] = Date.now();
     }
     delete g.members[userId];
+    markKeyRotation(g);
     audit(g, req.user, (type === 'ban' ? 'banned ' : 'kicked ') + name);
     saveGuilds();
     if (users[userId] && users[userId].bot) {
@@ -8427,7 +8600,7 @@ app.post('/api/servers/:id/action', auth, (req, res) => {
     }
     noteBotLeave(g, users[userId] || { id: userId, username: name });
     wakeGuild(g);
-    return res.json({ ok: true });
+    return res.json({ ok: true, ...keyStatus(g, req.user.id) });
   }
   if (type === 'unban') {
     delete g.bans[String(req.body.userId || '')];
@@ -9053,6 +9226,8 @@ app.post('/api/staff/users/:id', auth, (req, res) => {
       guild.kicked[target.id] = Date.now();
     }
     delete guild.members[target.id];
+    markKeyRotation(guild);
+    wakeGuild(guild);
     detail = (guild.name || 'Server') + ' · ' + reason;
   } else if (action === 'unban') {
     if (guild && guild.bans) delete guild.bans[target.id];
@@ -10856,8 +11031,10 @@ botApi.post('/servers/:id/kick', (req, res) => {
   if (!g.members[userId] || !target) return botFail(res, 404, 'Member not found', 'not_found');
   if (isOwner(g, target)) return botFail(res, 403, 'You cannot remove an owner', 'missing_permission');
   delete g.members[userId];
+  markKeyRotation(g);
   audit(g, req.botUser, 'kicked ' + (target.username || userId));
   saveGuilds();
+  wakeGuild(g);
   if (target.bot) pushBotEvent(userId, 'server_remove', { object: 'server', server_id: g.id, name: g.name || 'Server' });
   noteBotLeave(g, target);
   res.json({ ok: true });
@@ -10885,8 +11062,10 @@ botApi.post('/servers/:id/bans', (req, res) => {
   g.bans = g.bans || {};
   g.bans[userId] = { reason: String(req.body?.reason || '').slice(0, 200), at: new Date().toISOString() };
   if (g.members[userId]) delete g.members[userId];
+  markKeyRotation(g);
   audit(g, req.botUser, 'banned ' + (target.username || userId));
   saveGuilds();
+  wakeGuild(g);
   if (target.bot) pushBotEvent(userId, 'server_remove', { object: 'server', server_id: g.id, name: g.name || 'Server' });
   noteBotLeave(g, target);
   res.json({ ok: true });

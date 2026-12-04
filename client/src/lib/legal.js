@@ -314,7 +314,7 @@ export const legalPages = {
       {
         heading: 'Who can see it',
         paragraphs: [
-          'Other users can see your username, profile, badges, and the messages in chats they belong to, after their app decrypts those messages. Server moderators can remove messages and ban people in their server. They do not get a tool that decrypts a direct message they are not part of. Nebula, and staff who can open the server, can read the database, including saved chat keys, and can decrypt messages.',
+          'Other users can see your username, profile, badges, and the messages in chats they belong to, after their app decrypts those messages. Server moderators can remove messages and ban people in their server. They do not get a tool that decrypts a chat they are not part of. When someone leaves, is kicked, or is banned, the remaining members get a new room key. The person who left keeps the old key, so they can still open history they already had, and they cannot open messages sent after that. The server stores ciphertext, public keys, and wrapped room keys. It does not store the room key.',
         ],
       },
       {

@@ -2111,6 +2111,7 @@ function applySocket(packet) {
     return;
   }
   if (type === 'MEMBERS') {
+    if (data.serverId) syncRoomKey('server', data.serverId).catch(() => {});
     if (ui.mode === 'chat' && data.serverId === ui.serverId) loadMembers(true);
     return;
   }
@@ -2658,6 +2659,60 @@ async function pushVault() {
 }
 
 const sharedServers = new Set();
+const rotateJobs = new Map();
+
+function pastName(kind) {
+  return kind === 'group' ? 'groupPast' : 'serverPast';
+}
+
+function epochName(kind) {
+  return kind === 'group' ? 'groupEpoch' : 'serverEpoch';
+}
+
+function bucketName(kind) {
+  return kind === 'group' ? 'groups' : 'servers';
+}
+
+function rememberPast(vault, kind, id, roomKey) {
+  if (!vault || !roomKey) return false;
+  const name = pastName(kind);
+  vault[name] = vault[name] || {};
+  const list = Array.isArray(vault[name][id]) ? vault[name][id].filter((key) => key && key !== roomKey) : [];
+  if (list[0] === roomKey) return false;
+  list.unshift(roomKey);
+  vault[name][id] = list.slice(0, 8);
+  return true;
+}
+
+function holdRoomKey(kind, id, roomKey, epoch) {
+  const vault = liveVault();
+  if (!vault || !id || !roomKey) return;
+  const bucket = bucketName(kind);
+  const current = vault[bucket][id];
+  if (current && current !== roomKey) rememberPast(vault, kind, id, current);
+  vault[bucket][id] = roomKey;
+  if (epoch) {
+    const epochs = epochName(kind);
+    vault[epochs] = vault[epochs] || {};
+    vault[epochs][id] = epoch;
+  }
+  rememberVault(ui.me.id, vault);
+  pushVault().catch(() => {});
+}
+
+async function absorbPrev(kind, id, pack) {
+  const vault = liveVault();
+  if (!vault?.priv || !pack) return;
+  try {
+    const old = await unwrapKey(pack, vault.priv);
+    const current = vault[bucketName(kind)][id];
+    if (!old || old === current) return;
+    if (rememberPast(vault, kind, id, old)) {
+      rememberVault(ui.me.id, vault);
+      pushVault().catch(() => {});
+    }
+  } catch (_) {}
+}
 
 async function publishServerWraps(serverId, roomKey) {
   if (!serverId || !roomKey || sharedServers.has(serverId)) return;
@@ -2666,6 +2721,10 @@ async function publishServerWraps(serverId, roomKey) {
     const vault = liveVault();
     if (!vault?.pub || !ui.me?.id) return;
     const data = await api('/api/servers/' + encodeURIComponent(serverId) + '/key');
+    if (data.pending) {
+      sharedServers.delete(serverId);
+      return;
+    }
     const wraps = {};
     if (!data.wrap) wraps[ui.me.id] = await wrapKeyFor(roomKey, vault.pub);
     for (const member of data.missing || []) {
@@ -2682,11 +2741,7 @@ async function publishServerWraps(serverId, roomKey) {
 export function keepServerKey(serverId, roomKey) {
   const vault = liveVault();
   if (!vault || !serverId || !roomKey) return;
-  if (vault.servers[serverId] !== roomKey) {
-    vault.servers[serverId] = roomKey;
-    rememberVault(ui.me.id, vault);
-    pushVault().catch(() => {});
-  }
+  if (vault.servers[serverId] !== roomKey) holdRoomKey('server', serverId, roomKey, 0);
   publishServerWraps(serverId, roomKey).catch(() => {});
 }
 
@@ -2695,17 +2750,111 @@ function shareHeldServerKeys(servers) {
   if (!vault) return;
   for (const server of servers || []) {
     if (!server?.id) continue;
+    if (server.keyPending) {
+      syncRoomKey('server', server.id).catch(() => {});
+      continue;
+    }
     const saved = vault.servers[server.id];
     if (saved) {
       publishServerWraps(server.id, saved).catch(() => {});
       continue;
     }
-    if (server.keyWrap) {
-      unwrapKey(server.keyWrap, vault.priv).then((key) => {
-        if (key) keepServerKey(server.id, key);
-      }).catch(() => {});
+    if (server.keyWrap || server.prevWrap) {
+      syncRoomKey('server', server.id).catch(() => {});
     }
   }
+}
+
+async function rotationRoster(kind, id) {
+  if (kind === 'group') return api('/api/groups/' + encodeURIComponent(id) + '/key');
+  const roster = [];
+  let cursor = '';
+  let data = null;
+  do {
+    const page = await api('/api/servers/' + encodeURIComponent(id) + '/key?roster=1&cursor=' + encodeURIComponent(cursor));
+    data = page;
+    roster.push(...(page.roster || []));
+    cursor = page.next || '';
+  } while (cursor);
+  return { ...data, roster };
+}
+
+async function rotateRoomNow(kind, id, oldKey, epoch) {
+  const vault = liveVault();
+  if (!vault?.pub || !ui.me?.id) return oldKey;
+  const data = await rotationRoster(kind, id);
+  if (!data.pending || Number(data.pending) !== Number(epoch)) {
+    if (data.wrap) {
+      const key = await unwrapKey(data.wrap, vault.priv);
+      holdRoomKey(kind, id, key, data.epoch);
+      return key;
+    }
+    return oldKey;
+  }
+  const fresh = newRoomKey();
+  const wraps = {};
+  wraps[ui.me.id] = await wrapKeyFor(fresh, vault.pub);
+  for (const member of data.roster || []) {
+    if (!member?.id || !member.vaultPub || String(member.id) === String(ui.me.id)) continue;
+    wraps[member.id] = await wrapKeyFor(fresh, member.vaultPub);
+  }
+  const path = (kind === 'group' ? '/api/groups/' : '/api/servers/') + encodeURIComponent(id) + '/key-wraps';
+  try {
+    const saved = await api(path, { method: 'PUT', body: { wraps, replace: true, epoch } });
+    holdRoomKey(kind, id, fresh, saved.epoch || epoch);
+    if (kind === 'server') {
+      sharedServers.delete(id);
+      publishServerWraps(id, fresh).catch(() => {});
+    }
+    return fresh;
+  } catch (err) {
+    const payload = err && err.payload;
+    if (err && err.status === 409 && payload && payload.wrap) {
+      const key = await unwrapKey(payload.wrap, vault.priv);
+      holdRoomKey(kind, id, key, payload.epoch);
+      return key;
+    }
+    throw err;
+  }
+}
+
+function rotateRoom(kind, id, oldKey, epoch) {
+  const jobKey = kind + ':' + id;
+  if (rotateJobs.has(jobKey)) return rotateJobs.get(jobKey);
+  const job = rotateRoomNow(kind, id, oldKey, epoch).finally(() => rotateJobs.delete(jobKey));
+  rotateJobs.set(jobKey, job);
+  return job;
+}
+
+async function syncRoomKey(kind, id) {
+  const vault = liveVault();
+  if (!vault) throw new Error('Sign in with your recovery code or passphrase');
+  if (!id) return '';
+  const path = (kind === 'group' ? '/api/groups/' : '/api/servers/') + encodeURIComponent(id) + '/key';
+  const data = await api(path);
+  const bucket = bucketName(kind);
+  const epochs = epochName(kind);
+  const current = vault[bucket][id] || '';
+  const localEpoch = Number(vault[epochs]?.[id]) || 0;
+  const epoch = Number(data.epoch) || 1;
+  await absorbPrev(kind, id, data.prevWrap);
+  if (data.wrap && (!current || epoch > localEpoch)) {
+    const key = await unwrapKey(data.wrap, vault.priv);
+    holdRoomKey(kind, id, key, epoch);
+    if (data.pending) return rotateRoom(kind, id, key, data.pending);
+    return key;
+  }
+  if (data.pending && current && (!localEpoch || localEpoch === epoch)) return rotateRoom(kind, id, current, data.pending);
+  if (current) {
+    if (!localEpoch) {
+      vault[epochs] = vault[epochs] || {};
+      vault[epochs][id] = epoch;
+      rememberVault(ui.me.id, vault);
+    }
+    return current;
+  }
+  if (!data.wrap && !data.pending) return '';
+  throw new Error(kind === 'group' ? 'This group is still waiting for a key' : 'Open the invite link that contains this server’s key');
 }
 
 export function serverInvite(slug, serverId) {
@@ -2752,39 +2901,22 @@ async function roomMaster(where) {
   }
   if (mode === 'group') {
     const groupId = where?.groupId || ui.group?.id || '';
-    if (vault.groups[groupId]) return vault.groups[groupId];
+    const synced = await syncRoomKey('group', groupId);
+    if (synced) return synced;
     const data = await api('/api/groups/' + encodeURIComponent(groupId) + '/messages');
-    if (data.wraps && data.wraps[ui.me.id]) {
-      const key = await keepWrap('groups', groupId, data.wraps[ui.me.id]);
-      if (key) return key;
-    }
     const members = data.group?.members || ui.group?.members || [];
     const key = newRoomKey();
     const wraps = {};
     wraps[ui.me.id] = await wrapKeyFor(key, vault.pub);
     for (const member of members) {
-      if (member?.vaultPub && member.id !== ui.me.id) wraps[member.id] = await wrapKeyFor(key, member.vaultPub);
+      if (member?.vaultPub && String(member.id) !== String(ui.me.id)) wraps[member.id] = await wrapKeyFor(key, member.vaultPub);
     }
-    vault.groups[groupId] = key;
-    rememberVault(ui.me.id, vault);
-    pushVault().catch(() => {});
+    holdRoomKey('group', groupId, key, 1);
     return { key, wraps };
   }
   const serverId = where?.serverId || ui.serverId;
-  if (vault.servers[serverId]) return vault.servers[serverId];
-  const known = (ui.servers || []).find((server) => server.id === serverId);
-  const pack = known?.keyWrap || null;
-  if (pack) {
-    const key = await unwrapKey(pack, vault.priv);
-    keepServerKey(serverId, key);
-    return key;
-  }
-  const data = await api('/api/servers/' + encodeURIComponent(serverId) + '/key');
-  if (data.wrap) {
-    const key = await unwrapKey(data.wrap, vault.priv);
-    keepServerKey(serverId, key);
-    return key;
-  }
+  const synced = await syncRoomKey('server', serverId);
+  if (synced) return synced;
   throw new Error('Open the invite link that contains this server’s key');
 }
 
@@ -2804,10 +2936,15 @@ export async function fileRoomKeys(where) {
   };
   try { add(await roomMaster(where)); } catch (_) {}
   const mode = where?.mode || ui.mode;
-  if (mode !== 'dm' && mode !== 'group') {
+  const vault = liveVault();
+  if (mode === 'group') {
+    const groupId = where?.groupId || ui.group?.id || '';
+    add(vault?.groups?.[groupId]);
+    for (const old of vault?.groupPast?.[groupId] || []) add(old);
+  } else if (mode !== 'dm') {
     const serverId = where?.serverId || ui.serverId;
-    const vault = liveVault();
-    if (vault?.servers?.[serverId]) add(vault.servers[serverId]);
+    add(vault?.servers?.[serverId]);
+    for (const old of vault?.serverPast?.[serverId] || []) add(old);
   }
   return keys;
 }
@@ -2945,8 +3082,16 @@ async function revealMessage(message, whereHint) {
       else if (channel.startsWith('group:')) where = { mode: 'group', groupId: channel.slice(6) };
       else where = { mode: 'chat', serverId: ui.serverId };
     }
-    const key = masterOf(await roomMaster(where));
-    content = await openText(key, content);
+    const keys = await fileRoomKeys(where);
+    let opened = null;
+    for (const key of keys) {
+      try {
+        opened = await openText(key, content);
+        break;
+      } catch (_) {}
+    }
+    if (opened == null) return { ...message, content: '', locked: true };
+    content = opened;
     if (isSealedText(content)) return { ...message, content: '', locked: true };
     return decorateCall(message, content) || { ...message, content, locked: false };
   } catch (_) {
@@ -3372,7 +3517,11 @@ export function orderedSections(categories, order) {
 }
 
 export async function guildAction(body) {
-  return api('/api/servers/' + ui.serverId + '/action', { method: 'POST', body });
+  const data = await api('/api/servers/' + ui.serverId + '/action', { method: 'POST', body });
+  if (data && data.pending && (body?.type === 'kick' || body?.type === 'ban')) {
+    syncRoomKey('server', ui.serverId).catch(() => {});
+  }
+  return data;
 }
 
 export async function openServerSettings(page) {
