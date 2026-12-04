@@ -94,10 +94,10 @@
 </script>
 
 <div class="rail-wrap">
-  <aside class="rail">
   <button type="button" class="rail-menu" title="Menu" aria-expanded={accountOpen} aria-haspopup="dialog" onclick={() => (accountOpen = !accountOpen)}>
-    <Menu size={22} />
+    <Menu size={16} />
   </button>
+  <aside class="rail">
   <button class="rail-logo" title="Nebula" onclick={messages}>
     <img src="./logo.webp?v=3" alt="" />
   </button>
