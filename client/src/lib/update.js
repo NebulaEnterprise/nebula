@@ -9,7 +9,8 @@ const TUNNEL = {
 let reloading = false;
 
 function stampFrom(value) {
-  return [...String(value || '').matchAll(/assets\/index-[A-Za-z0-9_-]+\.(?:js|css)\?v=\d+/g)].map((match) => match[0]).sort().join('|');
+  const found = [...String(value || '').matchAll(/assets\/index-[A-Za-z0-9_-]+\.(?:js|css)/g)].map((match) => match[0]);
+  return [...new Set(found)].sort().join('|');
 }
 
 function runningBuild() {
