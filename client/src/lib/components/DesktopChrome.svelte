@@ -5,6 +5,7 @@
   const chrome = typeof window !== 'undefined' ? window.nebulaDesktop : null;
   const overlay = !!(chrome && chrome.overlayTitle);
   const mac = chrome?.platform === 'darwin';
+  if (mac) document.documentElement.classList.add('mac-frame');
   let maximized = $state(false);
   let fullscreen = $state(false);
 

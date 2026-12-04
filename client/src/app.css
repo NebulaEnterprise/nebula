@@ -214,9 +214,10 @@ html[dir="rtl"] .shell { text-align: start; }
 }
 .dock .media-grid .file-card { display: block; }
 .shell {
+  --chrome: 48px;
   height: 100%; min-height: 0; display: flex; min-width: 0; overflow: hidden;
   font-size: var(--ui-size, 14px);
-  gap: 8px; padding: 48px 8px 8px;
+  gap: 8px; padding: var(--chrome) 8px 8px;
   background: transparent;
 }
 .rail, .side, .main, .members {
@@ -254,11 +255,15 @@ html:not(.app-blur) .bell-menu,
 html:not(.app-blur) .thread-menu {
   background: rgba(18, 8, 36, 0.96);
 }
+.rail-wrap {
+  width: 86px; flex-shrink: 0; min-height: 0; display: flex; flex-direction: column;
+  align-self: stretch; position: relative; z-index: 90;
+}
 .rail {
   --bg-rail: transparent;
-  width: 86px; display: flex; flex-direction: column;
-  align-items: center; gap: 6px; padding: 10px 6px 8px; flex-shrink: 0;
-  border-radius: 18px; overflow: visible; position: relative; z-index: 40;
+  width: 100%; flex: 1; min-height: 0; display: flex; flex-direction: column;
+  align-items: center; gap: 6px; padding: 10px 6px 8px;
+  border-radius: 18px; overflow: visible; position: relative;
 }
 .rail-logo {
   width: 48px; height: 48px; border-radius: 0; padding: 0; overflow: visible;
@@ -280,10 +285,13 @@ html:not(.app-blur) .thread-menu {
 .rail-tab.on:hover { filter: brightness(1.08); }
 .rail-spacer { flex: 1; width: 100%; }
 .rail-menu {
+  position: fixed; z-index: 91; top: 6px; left: 30px;
   width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; flex-shrink: 0;
-  color: #f4f0ff; background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #f4f0ff; background: rgba(22, 10, 38, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  -webkit-app-region: no-drag;
 }
+html.mac-frame .rail-menu { left: 78px; }
 .rail-menu:hover, .rail-menu[aria-expanded="true"] { background: rgba(168, 85, 247, 0.38); color: #fff; }
 .rail-user {
   width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 6px;
@@ -292,7 +300,7 @@ html:not(.app-blur) .thread-menu {
 .rail-user:hover { background: #2d2044; }
 .rail-user svg { flex-shrink: 0; color: #b7a8c9; }
 .rail-account {
-  position: absolute; left: calc(100% + 10px); top: 8px; z-index: 80; width: 248px;
+  position: absolute; left: calc(100% + 10px); top: calc(6px - var(--chrome)); z-index: 92; width: 248px;
   padding: 12px; border-radius: 18px; display: flex; flex-direction: column; gap: 2px;
   background: #1a1028; border: 1px solid rgba(186, 140, 255, 0.45);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); backdrop-filter: blur(16px);
@@ -3379,15 +3387,18 @@ html.paint-mention .mention {
   button, a, input, textarea, .channel, .nav-item, .dm-item { touch-action: manipulation; }
   .shell.phone-browse .main,
   .shell.phone-browse .members,
-  .shell.phone-chat .rail,
+  .shell.phone-chat .rail-wrap,
   .shell.phone-chat .side,
   .shell.phone-chat .members,
-  .shell.phone-people .rail,
+  .shell.phone-people .rail-wrap,
   .shell.phone-people .side,
   .shell.phone-people .main,
   .members { display: none; }
   .shell.phone-browse .side { width: auto; flex: 1; min-width: 0; }
-  .shell.phone-browse .rail { width: 76px; padding: 10px 6px; }
+  .shell.phone-browse .rail-wrap { width: 76px; }
+  .shell.phone-browse .rail { width: 100%; padding: 10px 6px; }
+  .rail-menu { position: static; top: auto; left: auto; margin: 8px auto 0; z-index: auto; }
+  .rail-account { top: 0; }
   .rail-tab span, .rail-user svg { display: none; }
   .rail-account { width: min(248px, calc(100vw - 96px)); }
   .rail-tab { min-height: 48px; width: 48px; }
@@ -3395,7 +3406,7 @@ html.paint-mention .mention {
   .rail-user { justify-content: center; padding: 4px; }
   .dm-card, .pal-side, .hub-aside, .hub-strip { display: none; }
   .hub { grid-template-columns: 1fr; }
-  .shell { padding: 0; gap: 0; background: #100818; max-width: 100%; min-width: 0; }
+  .shell { --chrome: 0px; padding: 0; gap: 0; background: #100818; max-width: 100%; min-width: 0; }
   .desk-title.web { display: none; }
   .main, .pal, .pal-main, .hub, .hub-main, .chat-frame, .chat-col { min-width: 0; max-width: 100%; }
   .main, .hub, .pal { overflow-x: hidden; }

@@ -93,10 +93,11 @@
   }
 </script>
 
-<aside class="rail">
+<div class="rail-wrap">
   <button type="button" class="rail-menu" title="Menu" aria-expanded={accountOpen} aria-haspopup="dialog" onclick={() => (accountOpen = !accountOpen)}>
     <Menu size={22} />
   </button>
+  <aside class="rail">
   <button class="rail-logo" title="Nebula" onclick={messages}>
     <img src="./logo.webp?v=3" alt="" />
   </button>
@@ -127,6 +128,7 @@
     <Avatar user={ui.me} size={32} />
     <ChevronRight size={14} />
   </button>
+  </aside>
   {#if accountOpen}
     <div class="rail-account" role="dialog" aria-label="Account">
       <div class="rail-account-head">
@@ -147,4 +149,4 @@
       <button type="button" class="out" onclick={() => { accountOpen = false; logout(); }}><LogOut size={18} /> {t('Log Out')}</button>
     </div>
   {/if}
-</aside>
+</div>
