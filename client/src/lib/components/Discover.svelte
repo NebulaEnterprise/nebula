@@ -1,6 +1,6 @@
 <script>
   import { ChevronLeft, Compass, Flame, Gamepad2, GraduationCap, LayoutGrid, Music, Plus, Search, Star, Users } from '@lucide/svelte';
-  import { ui, openServer, keepServerKey } from '../state.svelte.js';
+  import { ui, openServer } from '../state.svelte.js';
   import { memberLine, serverFace } from '../serverface.js';
   import { api, primeMedia } from '../api.js';
   import Photo from './Photo.svelte';
@@ -21,7 +21,6 @@
   });
 
   async function joinListed(server) {
-    if (server.roomKey) keepServerKey(server.id, server.roomKey);
     const mine = (ui.servers || []).some((row) => row.id === server.id);
     if (!mine && server.slug) {
       await api('/api/invites/' + encodeURIComponent(server.slug) + '/join', { method: 'POST', body: {} });

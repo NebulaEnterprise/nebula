@@ -266,7 +266,7 @@ async function enterApp() {
     ui.channels = ch.channels || [];
     ui.servers = ch.servers || [];
     primeMedia(ui.servers.map((server) => server.iconUrl).filter(Boolean));
-    for (const server of ui.servers) if (server.roomKey) keepServerKey(server.id, server.roomKey);
+    shareHeldServerKeys(ui.servers);
   } catch (_) {}
   await Promise.all([
     loadFriends(),
@@ -1391,8 +1391,8 @@ export async function openServer(id, opts = {}) {
   const data = await api('/api/channels?serverId=' + encodeURIComponent(ui.serverId));
   ui.channels = data.channels || [];
   if (data.servers) ui.servers = data.servers;
-  for (const server of data.servers || []) if (server.roomKey) keepServerKey(server.id, server.roomKey);
-  if (data.server?.roomKey) keepServerKey(data.server.id, data.server.roomKey);
+  shareHeldServerKeys(data.servers);
+  if (data.server) shareHeldServerKeys([data.server]);
   ui.serverPerms = data.permissions || 0;
   ui.roles = data.roles || [];
   ui.categories = data.categories || [];
@@ -2612,11 +2612,6 @@ function peopleFor(where) {
 
 let boxSync = null;
 
-function sameRing(left, right) {
-  if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) return false;
-  return left.every((row, index) => row?.pub && row.pub === right[index]?.pub && row?.priv?.d && row.priv.d === right[index]?.priv?.d);
-}
-
 export async function publishBox() {
   if (!ui.me?.id) return;
   if (boxSync) return boxSync;
@@ -2626,64 +2621,23 @@ export async function publishBox() {
 
 async function syncBox() {
   const id = ui.me.id;
-  let remote = [];
-  let supports = false;
   try {
     const data = await api('/api/me');
-    if (data.user) {
-      supports = Array.isArray(data.user.boxRing);
-      remote = supports ? data.user.boxRing : [];
-      ui.me = takeMe({ ...ui.me, ...data.user });
-    }
+    if (data.user) ui.me = takeMe({ ...ui.me, ...data.user });
   } catch (_) {}
   if (!ui.me?.id) return;
-  const currentPub = ui.me.boxKey || '';
-  const merged = [];
-  const push = (row) => {
-    if (!row?.priv || !row?.pub || merged.some((item) => item.pub === row.pub)) return;
-    merged.push({ priv: row.priv, pub: row.pub });
-  };
-  remote.forEach(push);
-  localKeys(id).forEach(push);
-  if (!merged.length) {
-    if (currentPub) return;
+  let local = localKeys(id);
+  if (!local.length) {
     await ensureBox(id);
-    localKeys(id).forEach(push);
+    local = localKeys(id);
   }
-  if (!merged.length) return;
-  const match = merged.find((row) => row.pub === currentPub);
-  const ordered = match ? [match, ...merged.filter((row) => row.pub !== currentPub)] : merged;
-  saveKeys(id, ordered);
-  const pub = ordered[0].pub;
-  if (!supports) {
-    if (currentPub) {
-      ui.me = { ...ui.me, boxKey: currentPub };
-      return;
-    }
-    const data = await api('/api/me', { method: 'PATCH', body: { boxKey: pub } });
-    if (data.user) ui.me = takeMe({ ...ui.me, ...data.user, boxKey: data.user.boxKey || pub });
-    else ui.me = { ...ui.me, boxKey: pub };
-    return;
-  }
+  if (!local.length) return;
+  const pub = local[0].pub;
   ui.me = { ...ui.me, boxKey: pub };
-  const body = {};
-  if (!sameRing(remote, ordered)) body.boxRing = ordered;
-  if (currentPub !== pub) body.boxKey = pub;
-  if (!Object.keys(body).length) return;
-  const data = await api('/api/me', { method: 'PATCH', body });
-  const ring = Array.isArray(data.user?.boxRing) ? data.user.boxRing : ordered;
-  const kept = [];
-  const keep = (row) => {
-    if (!row?.priv || !row?.pub || kept.some((item) => item.pub === row.pub)) return;
-    kept.push({ priv: row.priv, pub: row.pub });
-  };
-  ring.forEach(keep);
-  ordered.forEach(keep);
-  const nextPub = data.user?.boxKey || pub;
-  const nextMatch = kept.find((row) => row.pub === nextPub);
-  const next = nextMatch ? [nextMatch, ...kept.filter((row) => row.pub !== nextPub)] : kept;
-  saveKeys(id, next);
-  if (data.user) ui.me = takeMe({ ...ui.me, ...data.user, boxKey: nextPub });
+  try {
+    const data = await api('/api/keys', { method: 'POST', body: { boxKey: pub } });
+    if (data.boxKey) ui.me = { ...ui.me, boxKey: data.boxKey };
+  } catch (_) {}
 }
 
 function liveVault() {
@@ -2700,21 +2654,64 @@ async function pushVault() {
     method: 'POST',
     body: { ...packed, check, pub: vault.pub, kind: ui.me.recovery || 'pass', previous: check },
   });
+  api('/api/keys', { method: 'POST', body: { vaultPub: vault.pub } }).catch(() => {});
+}
+
+const sharedServers = new Set();
+
+async function publishServerWraps(serverId, roomKey) {
+  if (!serverId || !roomKey || sharedServers.has(serverId)) return;
+  sharedServers.add(serverId);
+  try {
+    const vault = liveVault();
+    if (!vault?.pub || !ui.me?.id) return;
+    const data = await api('/api/servers/' + encodeURIComponent(serverId) + '/key');
+    const wraps = {};
+    if (!data.wrap) wraps[ui.me.id] = await wrapKeyFor(roomKey, vault.pub);
+    for (const member of data.missing || []) {
+      if (!member?.id || !member.vaultPub) continue;
+      wraps[member.id] = await wrapKeyFor(roomKey, member.vaultPub);
+    }
+    if (!Object.keys(wraps).length) return;
+    await api('/api/servers/' + encodeURIComponent(serverId) + '/key-wraps', { method: 'PUT', body: { wraps } });
+  } catch (_) {
+    sharedServers.delete(serverId);
+  }
 }
 
 export function keepServerKey(serverId, roomKey) {
   const vault = liveVault();
-  if (!vault || !serverId || !roomKey || vault.servers[serverId] === roomKey) return;
-  vault.servers[serverId] = roomKey;
-  rememberVault(ui.me.id, vault);
-  pushVault().catch(() => {});
+  if (!vault || !serverId || !roomKey) return;
+  if (vault.servers[serverId] !== roomKey) {
+    vault.servers[serverId] = roomKey;
+    rememberVault(ui.me.id, vault);
+    pushVault().catch(() => {});
+  }
+  publishServerWraps(serverId, roomKey).catch(() => {});
+}
+
+function shareHeldServerKeys(servers) {
+  const vault = liveVault();
+  if (!vault) return;
+  for (const server of servers || []) {
+    if (!server?.id) continue;
+    const saved = vault.servers[server.id];
+    if (saved) {
+      publishServerWraps(server.id, saved).catch(() => {});
+      continue;
+    }
+    if (server.keyWrap) {
+      unwrapKey(server.keyWrap, vault.priv).then((key) => {
+        if (key) keepServerKey(server.id, key);
+      }).catch(() => {});
+    }
+  }
 }
 
 export function serverInvite(slug, serverId) {
   const id = serverId || ui.serverId;
-  const listed = ui.settings && ui.settings.id === id && ui.settings.discover ? ui.settings.roomKey : '';
   const saved = liveVault()?.servers?.[id] || '';
-  return inviteLink(slug, listed || saved);
+  return inviteLink(slug, saved);
 }
 
 async function keepWrap(bucket, id, pack) {
@@ -2776,9 +2773,17 @@ async function roomMaster(where) {
   const serverId = where?.serverId || ui.serverId;
   if (vault.servers[serverId]) return vault.servers[serverId];
   const known = (ui.servers || []).find((server) => server.id === serverId);
-  if (known?.roomKey) {
-    keepServerKey(serverId, known.roomKey);
-    return known.roomKey;
+  const pack = known?.keyWrap || null;
+  if (pack) {
+    const key = await unwrapKey(pack, vault.priv);
+    keepServerKey(serverId, key);
+    return key;
+  }
+  const data = await api('/api/servers/' + encodeURIComponent(serverId) + '/key');
+  if (data.wrap) {
+    const key = await unwrapKey(data.wrap, vault.priv);
+    keepServerKey(serverId, key);
+    return key;
   }
   throw new Error('Open the invite link that contains this server’s key');
 }
@@ -2801,8 +2806,6 @@ export async function fileRoomKeys(where) {
   const mode = where?.mode || ui.mode;
   if (mode !== 'dm' && mode !== 'group') {
     const serverId = where?.serverId || ui.serverId;
-    const known = (ui.servers || []).find((server) => String(server.id) === String(serverId));
-    if (known?.roomKey) add(known.roomKey);
     const vault = liveVault();
     if (vault?.servers?.[serverId]) add(vault.servers[serverId]);
   }

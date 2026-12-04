@@ -477,7 +477,7 @@
         <div class="group-actions">
           <button class="btn report-cancel" type="button" onclick={close}>Cancel</button>
           <button class="btn report-send" type="button" disabled={busy || !name} onclick={() => go(async () => {
-            await api('/api/reports', { method: 'POST', body: { userId: ui.dialog.user?.id, reason: name, text: extra, messageId: ui.dialog.message?.id || '', excerpt: String(ui.dialog.message?.content || '').slice(0, 240) } });
+            await api('/api/reports', { method: 'POST', body: { userId: ui.dialog.user?.id, reason: name, text: extra, messageId: ui.dialog.message?.id || '' } });
             close();
             toast('Report sent');
           })}>Send report</button>

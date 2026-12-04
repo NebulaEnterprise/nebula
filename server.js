@@ -1060,11 +1060,22 @@ if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 if (!fs.existsSync(FILES_DIR)) fs.mkdirSync(FILES_DIR, { recursive: true });
 
-const sealedFiles = new Set([USERS_FILE, DMS_FILE, FRIENDS_FILE, MESSAGES_FILE]);
+const sealedFiles = new Set([USERS_FILE, DMS_FILE, FRIENDS_FILE]);
 const reseal = new Set();
+const releaseSeal = new Set();
 let dataKeyCache = null;
 function dataKey() {
   if (dataKeyCache) return dataKeyCache;
+  const fromEnv = String(process.env.DATA_KEY || '').trim();
+  if (fromEnv) {
+    const key = Buffer.from(fromEnv, 'base64');
+    if (key.length !== 32) {
+      console.error('DATA_KEY must be 32 bytes, base64-encoded. Account files were not opened.');
+      process.exit(1);
+    }
+    dataKeyCache = key;
+    return key;
+  }
   const keyFile = path.join(__dirname, '.data-key');
   try {
     if (fs.existsSync(keyFile)) {
@@ -1110,8 +1121,12 @@ function load(file, fallback) {
   try {
     if (!fs.existsSync(file)) return fallback;
     const buf = fs.readFileSync(file);
+    if (isSealedFile(buf)) {
+      const data = openSealed(buf);
+      if (!sealedFiles.has(file)) releaseSeal.add(file);
+      return data;
+    }
     if (sealedFiles.has(file)) {
-      if (isSealedFile(buf)) return openSealed(buf);
       const text = buf.toString('utf8').trim();
       if (text.startsWith('{') || text.startsWith('[')) {
         reseal.add(file);
@@ -1195,6 +1210,28 @@ async function flushSaves() {
 }
 
 let users = load(USERS_FILE, {});
+function forgetStoredPrivateKeys() {
+  let changed = false;
+  for (const user of Object.values(users)) {
+    if (!user || !Array.isArray(user.boxRing)) continue;
+    const next = [];
+    const seen = new Set();
+    let hadPriv = false;
+    for (const row of user.boxRing) {
+      if (row && row.priv) hadPriv = true;
+      const pub = cleanBoxKey(row && (row.pub || row));
+      if (!pub || seen.has(pub)) continue;
+      seen.add(pub);
+      next.push({ pub });
+    }
+    if (hadPriv || next.length !== user.boxRing.length) {
+      user.boxRing = next;
+      changed = true;
+    }
+  }
+  if (changed) saveNow(USERS_FILE, users);
+}
+forgetStoredPrivateKeys();
 const MESSAGE_JOURNAL = path.join(DATA_DIR, 'messages.journal');
 let journalSeq = 0;
 let compactTimer = null;
@@ -1216,6 +1253,7 @@ let messages = load(MESSAGES_FILE, {});
   }
 })();
 function rememberMessage(roomId, msg) {
+  stripPlainBody(msg);
   if (!messages[roomId]) messages[roomId] = [];
   messages[roomId].push(msg);
   if (messages[roomId].length > 500) messages[roomId] = messages[roomId].slice(-500);
@@ -1691,8 +1729,7 @@ function hydrateGuild(g) {
   if (!Array.isArray(g.webhooks)) g.webhooks = [];
   if (g.showLobby == null) g.showLobby = false;
   if (g.discover == null) g.discover = true;
-  if (g.discover && !g.roomKey) g.roomKey = crypto.randomBytes(32).toString('base64');
-  if (g.discover === false) g.roomKey = '';
+  if (!g.keyWraps || typeof g.keyWraps !== 'object' || Array.isArray(g.keyWraps)) g.keyWraps = {};
   (g.channels || []).forEach((c) => { if (c.categoryId == null) c.categoryId = ''; });
   if (!Array.isArray(g.roles)) g.roles = [];
   if (!g.roles.some((r) => r.id === 'here')) g.roles.push(hereRole());
@@ -2018,7 +2055,7 @@ function publicServer(g, user) {
     permissions: user ? basePerms(g, user) : 0,
     discover: listed,
     slug: serverSlug(g),
-    roomKey: listed ? (g.roomKey || '') : '',
+    keyWrap: user && g.keyWraps && g.keyWraps[user.id] ? g.keyWraps[user.id] : null,
     memberCount: memberCount(g),
   };
 }
@@ -2113,6 +2150,7 @@ function listMember(g, u, viewer) {
     roleColor: top && top.color ? top.color : '',
     nick: mem.nick || '',
     joinedAt: mem.joinedAt || '',
+    vaultPub: u.vaultPub || '',
     serverOwner: wearsCrown(g, u),
   };
   return typeof clearBotMarks === 'function' ? clearBotMarks(row, u) : row;
@@ -2568,9 +2606,49 @@ function readSeal(body) {
   return { v: 1, iv, data, for: clean };
 }
 
+function cipherText(text) {
+  return String(text || '').startsWith('NEB2.');
+}
+
+const SAFE_PREVIEW = new Set(['', 'Voice message', 'Attachment', 'Poll', 'Message', 'GIF', 'Encrypted message']);
+
+function hidePreview(reply) {
+  if (!reply || SAFE_PREVIEW.has(String(reply.preview || ''))) return;
+  reply.preview = 'Encrypted message';
+}
+
+function stripPlainBody(msg) {
+  if (!msg || msg.bot || msg.webhook) return false;
+  let changed = false;
+  if (msg.seal && msg.seal.data) {
+    if (msg.content) {
+      msg.content = '';
+      changed = true;
+    }
+  } else if (msg.content && !cipherText(msg.content)) {
+    msg.content = '';
+    changed = true;
+  }
+  if (msg.reply) {
+    const before = msg.reply.preview;
+    hidePreview(msg.reply);
+    if (msg.reply.preview !== before) changed = true;
+  }
+  if (Array.isArray(msg.replies)) {
+    for (const reply of msg.replies) {
+      if (!reply) continue;
+      const before = reply.preview;
+      hidePreview(reply);
+      if (reply.preview !== before) changed = true;
+    }
+  }
+  return changed;
+}
+
 function messageExtras(body) {
   let content = String(body && body.content || '').trim();
-  content = content.startsWith('NEB2.') ? content.slice(0, 16000) : content.slice(0, 2000);
+  if (content && !cipherText(content)) return { error: 'Messages are encrypted on your device before they are sent' };
+  content = content.slice(0, 16000);
   const files = readFiles(body);
   let poll = null;
   if (body && body.poll) {
@@ -2638,6 +2716,11 @@ function presentMessage(msg, viewerId, knownGuild) {
   out.reply = replies[0] || null;
   if (msg && msg.poll) out.poll = publicPoll(msg.poll, viewerId);
   out.reactions = publicReactions(msg, viewerId);
+  if (!out.bot && !out.webhook) {
+    if ((out.seal && out.seal.data) || (out.content && !cipherText(out.content))) out.content = '';
+    hidePreview(out.reply);
+    for (const reply of out.replies || []) hidePreview(reply);
+  }
   delete out.seal;
   return out;
 }
@@ -3507,11 +3590,10 @@ function cleanBoxRing(value) {
   const out = [];
   const seen = new Set();
   for (const row of value) {
-    const pub = cleanBoxKey(row && row.pub);
-    const priv = cleanBoxSecret(row && row.priv);
-    if (!pub || !priv || seen.has(pub)) continue;
+    const pub = cleanBoxKey(row && (row.pub || row));
+    if (!pub || seen.has(pub)) continue;
     seen.add(pub);
-    out.push({ pub, priv });
+    out.push({ pub });
     if (out.length >= 6) break;
   }
   return out;
@@ -5174,6 +5256,35 @@ app.get('/api/me', auth, (req, res) => {
   res.json({ ok: true, user: withRing(req.user) });
 });
 
+app.post('/api/keys', auth, (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  if (body.priv || body.d || body.privateKey || body.roomKey) {
+    return res.status(400).json({ error: 'Send a public key only' });
+  }
+  const pub = String(body.vaultPub || '');
+  const box = body.boxKey == null ? '' : cleanBoxKey(body.boxKey);
+  if (pub && (pub.length < 40 || pub.length > 400)) return res.status(400).json({ error: 'Bad public key' });
+  if (body.boxKey != null && String(body.boxKey).trim() && !box) return res.status(400).json({ error: 'Bad public key' });
+  if (!pub && !box) return res.status(400).json({ error: 'Send a public key' });
+  if (pub) req.user.vaultPub = pub;
+  if (box) {
+    req.user.boxKey = box;
+    const ring = cleanBoxRing(req.user.boxRing);
+    if (!ring.some((row) => row.pub === box)) {
+      ring.unshift({ pub: box });
+      req.user.boxRing = ring.slice(0, 6);
+    }
+  }
+  save(USERS_FILE, users);
+  res.json({ ok: true, userId: req.user.id, vaultPub: req.user.vaultPub || '', boxKey: req.user.boxKey || '' });
+});
+
+app.get('/api/keys/:userId', auth, (req, res) => {
+  const user = users[req.params.userId];
+  if (!user) return res.status(404).json({ error: 'User not found' });
+  res.json({ ok: true, userId: user.id, vaultPub: user.vaultPub || '', boxKey: user.boxKey || '' });
+});
+
 app.get('/api/me/vault', auth, (req, res) => {
   const vault = req.user.vault;
   if (!vault || !vault.wrapped || !vault.salt) return res.json({ ok: true, setup: true });
@@ -5325,8 +5436,14 @@ app.patch('/api/me', auth, (req, res) => {
   if (boxKey !== undefined) {
     const next = cleanBoxKey(boxKey);
     if (String(boxKey || '').trim() && !next) return res.status(400).json({ error: 'Bad encryption key' });
-    const ring = cleanBoxRing(req.user.boxRing);
-    if (next && (!ring.length || ring.some((row) => row.pub === next))) req.user.boxKey = next;
+    if (next) {
+      req.user.boxKey = next;
+      const ring = cleanBoxRing(req.user.boxRing);
+      if (!ring.some((row) => row.pub === next)) {
+        ring.unshift({ pub: next });
+        req.user.boxRing = ring.slice(0, 6);
+      }
+    }
   }
   if (nameEffect !== undefined) req.user.nameEffect = cleanNameEffect(nameEffect);
   if (nameFont !== undefined) req.user.nameFont = cleanNameFont(nameFont);
@@ -5546,7 +5663,7 @@ app.get('/api/members', auth, (req, res) => {
 app.get('/api/discover', auth, (req, res) => {
   ensureGuilds();
   const list = Object.values(guilds.servers)
-    .filter((g) => g && g.discover !== false && g.roomKey)
+    .filter((g) => g && g.discover !== false)
     .map((g) => publicServer(g, req.user));
   res.json({ ok: true, servers: list });
 });
@@ -5578,19 +5695,45 @@ app.post('/api/servers', auth, (req, res) => {
     members: { [req.user.id]: { roles: ['everyone', 'owner'], joinedAt: new Date().toISOString() } },
     invites: {},
     discover: req.body?.discover === false ? false : true,
+    keyWraps: {},
   };
-  if (g.discover) {
-    const roomKey = String(req.body?.roomKey || '');
-    if (!/^[A-Za-z0-9+/]{42,44}={0,2}$/.test(roomKey)) {
-      return res.status(400).json({ error: 'This server needs a key from your browser' });
-    }
-    g.roomKey = roomKey;
-  }
   const code = inviteCode();
   g.invites[code] = { code, inviterId: req.user.id, createdAt: new Date().toISOString(), uses: 0 };
   guilds.servers[id] = g;
   saveGuilds();
   res.json({ ok: true, server: publicServer(g, req.user), slug: code, invite: code });
+});
+
+app.get('/api/servers/:id/key', auth, (req, res) => {
+  ensureGuilds();
+  const g = guilds.servers[req.params.id];
+  if (!g || !g.members || !g.members[req.user.id]) return res.status(403).json({ error: 'You are not in this server' });
+  if (!g.keyWraps || typeof g.keyWraps !== 'object') g.keyWraps = {};
+  const missing = [];
+  for (const id of Object.keys(g.members)) {
+    if (g.keyWraps[id]) continue;
+    const user = users[id];
+    if (!user || user.bot || !user.vaultPub) continue;
+    missing.push({ id, vaultPub: user.vaultPub });
+    if (missing.length >= 40) break;
+  }
+  res.json({ ok: true, wrap: g.keyWraps[req.user.id] || null, missing });
+});
+
+app.put('/api/servers/:id/key-wraps', auth, (req, res) => {
+  ensureGuilds();
+  const g = guilds.servers[req.params.id];
+  if (!g || !g.members || !g.members[req.user.id]) return res.status(403).json({ error: 'You are not in this server' });
+  if (req.body && (req.body.roomKey || req.body.key || req.body.priv)) return res.status(400).json({ error: 'Send wrapped keys only' });
+  const wraps = readWraps(req.body);
+  if (!wraps) return res.status(400).json({ error: 'Bad key' });
+  if (!g.keyWraps || typeof g.keyWraps !== 'object') g.keyWraps = {};
+  for (const [id, wrap] of Object.entries(wraps)) {
+    if (!g.members[id] || g.keyWraps[id]) continue;
+    g.keyWraps[id] = wrap;
+  }
+  saveGuilds();
+  res.json({ ok: true, wrap: g.keyWraps[req.user.id] || null });
 });
 
 app.patch('/api/servers/:id', auth, (req, res) => {
@@ -7732,7 +7875,8 @@ app.patch('/api/messages/:id', auth, (req, res) => {
   const found = locateMessage(req.params.id);
   if (!found || !canSeeRoom(req.user, found.roomId)) return res.status(404).json({ error: 'Message not found' });
   let content = String(req.body && req.body.content || '').trim();
-  content = content.startsWith('NEB2.') ? content.slice(0, 16000) : content.slice(0, 2000);
+  if (content && !cipherText(content)) return res.status(400).json({ error: 'Messages are encrypted on your device before they are sent' });
+  content = content.slice(0, 16000);
   const packing = !!(req.body && req.body.reseal) && content.startsWith('NEB2.');
   if (!packing && String(found.msg.authorId) !== String(req.user.id)) return res.status(403).json({ error: 'You can only edit your own messages' });
   if (packing && String(found.msg.content || '').startsWith('NEB2.')) {
@@ -7771,8 +7915,10 @@ app.post('/api/messages/:id/forward', auth, (req, res) => {
   const src = found.msg;
   const name = (src.author && (src.author.displayName || src.author.username)) || 'Someone';
   if (src.seal) return res.status(400).json({ error: 'That message is encrypted' });
-  const text = String(src.content || '').trim().slice(0, 2000);
-  const preview = text.replace(/\[\[(?:gif|sticker):[^\]]+\]\]/g, '').trim().slice(0, 140) || ((src.files && src.files.length) ? 'Attachment' : 'Message');
+  const raw = String(src.content || '').trim();
+  if (raw && !cipherText(raw)) return res.status(400).json({ error: 'That message cannot be forwarded' });
+  const text = raw.slice(0, 16000);
+  const preview = text ? 'Encrypted message' : ((src.files && src.files.length) ? 'Attachment' : 'Message');
   const copiedFiles = readFiles({ files: src.files || [] });
   if (!text && !copiedFiles.length) return res.status(400).json({ error: 'Nothing to forward' });
   const userId = String(req.body && req.body.userId || '');
@@ -7905,7 +8051,7 @@ function settingsView(g, user) {
     official: g.id === OFFICIAL_ID,
     discover: g.discover !== false,
     slug: serverSlug(g),
-    roomKey: g.discover !== false ? (g.roomKey || '') : '',
+    keyWrap: g.keyWraps && g.keyWraps[user.id] ? g.keyWraps[user.id] : null,
     myNick: (g.members[user.id] && g.members[user.id].nick) || '',
   };
   if (!manage) return base;
@@ -8137,18 +8283,7 @@ app.post('/api/servers/:id/action', auth, (req, res) => {
       if (!g.lobby.feedId) g.lobby.feedId = uuidv4();
       if (!g.lobby.feedToken) g.lobby.feedToken = crypto.randomBytes(18).toString('hex');
     }
-    if (b.discover != null) {
-      g.discover = !!b.discover;
-      if (g.discover) {
-        const roomKey = String(b.roomKey || g.roomKey || '');
-        if (!/^[A-Za-z0-9+/]{40,80}={0,2}$/.test(roomKey)) {
-          return res.status(400).json({ error: 'Open this server on a device that already has the key, then list it' });
-        }
-        g.roomKey = roomKey;
-      } else {
-        g.roomKey = '';
-      }
-    }
+    if (b.discover != null) g.discover = !!b.discover;
     if (b.color != null) g.color = clip(b.color, 20);
     if (b.theme && typeof b.theme === 'object') {
       const accent = clip(b.theme.accent, 20) || (g.theme && g.theme.accent) || g.color || '#7c6af7';
@@ -10451,7 +10586,7 @@ botApi.get('/channels/:id/messages', (req, res) => {
       channel_id: msg.channelId,
       author_id: msg.authorId,
       author: (msg.author && (msg.author.displayName || msg.author.username)) || '',
-      content: msg.seal ? '' : String(msg.content || ''),
+      content: (msg.bot || msg.webhook) ? String(msg.content || '') : '',
       created_at: msg.createdAt,
       bot: !!(msg.bot || msg.webhook),
     })),
@@ -10903,7 +11038,7 @@ botApi.get('/channels/:id/messages/:mid', (req, res) => {
     id: msg.id,
     channel_id: msg.channelId,
     author_id: msg.authorId,
-    content: msg.seal ? '' : String(msg.content || ''),
+    content: (msg.bot || msg.webhook) ? String(msg.content || '') : '',
     embeds: msg.embeds || [],
     created_at: msg.createdAt,
   });
@@ -11229,7 +11364,7 @@ function sealListedHistory() {
       if (!Array.isArray(list)) continue;
       for (const msg of list) {
         if (!msg) continue;
-        if (msg.content && !String(msg.content).startsWith('NEB2.')) {
+        if (!msg.bot && !msg.webhook && msg.content && !cipherText(msg.content)) {
           msg.content = 'NEB2.' + neb2Pack(key, Buffer.from(String(msg.content), 'utf8')).toString('base64');
           changed = true;
         }
@@ -11258,22 +11393,27 @@ function sealListedHistory() {
               }
               delete file.alt;
               changed = true;
-            } else if (file.enc && file.kind !== 'image' && file.kind !== 'video' && file.kind !== 'audio') {
-              const plain = openNeb2(key, bytes);
-              const info = plain ? payloadKind(plain) : null;
-              if (info && info.kind && info.kind !== file.kind) {
-                file.kind = info.kind;
-                if (!file.name || file.name === 'file') file.name = info.kind + (info.ext || '');
-                changed = true;
-              }
             }
           } catch (_) {}
         }
       }
     }
   }
-  if (changed) save(MESSAGES_FILE, messages);
-  saveGuilds();
+  let guildsChanged = false;
+  for (const g of Object.values(guilds.servers || {})) {
+    if (!g || !Object.prototype.hasOwnProperty.call(g, 'roomKey')) continue;
+    delete g.roomKey;
+    guildsChanged = true;
+  }
+  for (const list of Object.values(messages)) {
+    if (!Array.isArray(list)) continue;
+    for (const msg of list) {
+      if (stripPlainBody(msg)) changed = true;
+    }
+  }
+  if (changed || releaseSeal.has(MESSAGES_FILE)) saveNow(MESSAGES_FILE, messages);
+  if (guildsChanged) saveNow(GUILDS_FILE, guilds);
+  try { fs.writeFileSync(MESSAGE_JOURNAL, ''); } catch (_) {}
 }
 
 function listen() {

@@ -8,7 +8,7 @@
   import Select from './Select.svelte';
   import { ui, nowClock, guildAction, reloadSettings, toast, loadMembers, keepServerKey, serverInvite, openServer, hasPerm, placeChannel, orderedSections } from '../state.svelte.js';
   import Events from './Events.svelte';
-  import { newRoomKey } from '../vault.js';
+  import { newRoomKey, loadVault } from '../vault.js';
   import { PERM, PERM_GROUPS, TAG_ICONS, hasBit, setBit, initial } from '../format.js';
   import { readSmallImage } from '../image.js';
   import { api, webhookUrl } from '../api.js';
@@ -322,10 +322,10 @@
     const previous = discover;
     discover = next;
     const ok = await run(async () => {
-      let roomKey = s.roomKey || '';
+      let roomKey = (ui.me?.id && loadVault(ui.me.id)?.servers?.[ui.serverId]) || '';
       if (discover && !roomKey) roomKey = newRoomKey();
       if (discover && roomKey) keepServerKey(ui.serverId, roomKey);
-      await guildAction({ type: 'settings', discover, roomKey: discover ? roomKey : '' });
+      await guildAction({ type: 'settings', discover });
     });
     discover = ok ? ui.settings?.discover === true : previous;
   }
