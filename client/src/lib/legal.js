@@ -51,8 +51,8 @@ export const legalPages = {
           'A staff or Developer badge can be removed after a sale if the buyer is not staff. Early Supporter stays on the account.',
           'You may not sell, buy, or trade an account you do not own, a stolen account, or an account in order to get around a ban, timeout, or investigation. Taking payment and not handing over the account is fraud.',
           'Until the buyer can sign in, the seller is responsible for the account. After the buyer can sign in, the buyer is responsible for it.',
-          'You may ask Nebula to delete an account by emailing nebulasmtp@gmail.com. While an account is locked for an investigation, deletion may wait until that is finished. Servers you own can be removed with the account, so hand them over first if you want them to stay. Some information may be kept afterward, as the Privacy Policy describes.',
-          'A full wipe removes the account, its memberships, its direct messages, and messages that account posted. A staff deletion can instead mark an account deleted in a way that can be restored. Those are different actions.',
+          'Delete account, in Settings, removes the account immediately after you enter the password. Nebula deletes the profile, email, password, recovery vault, sessions, friends, memberships, direct messages, messages you sent, files you uploaded, and servers you alone own. The username can be registered again immediately. Other people can no longer open the profile or those messages. Hand a shared server to someone else first if you want that server to stay.',
+          'A staff deletion marks an account deleted and can be restored. That is a different action from Delete account. While an account is locked for an investigation, email nebulasmtp@gmail.com.',
           'New accounts may be limited while spam and ban evasion are slowed down. The app shows the limit when one applies.',
           'Badges such as Early Supporter, Nebula staff, and Developer say something specific about an account. They are not for sale on their own and are not transferable apart from the account they sit on. Nebula may remove a badge if it was granted by mistake or the account no longer qualifies. A staff or developer badge does not mean that person speaks for Nebula, except where Nebula has said they are staff.',
         ],
@@ -335,8 +335,7 @@ export const legalPages = {
       {
         heading: 'How long Nebula keeps it',
         paragraphs: [
-          'Content stays until it is deleted or the account is purged. A deleted message is removed from the channel. It can remain in a backup or in the encrypted cloud copy until that copy is replaced. Sign-up codes expire after 15 minutes. A staff purge deletes the user record, memberships, friend links, that person’s direct-message threads, and messages they authored. A staff “delete” marks the account deleted and can be restored.',
-          'The in-app Delete account control calls a route the server does not implement yet. Until it does, email nebulasmtp@gmail.com.',
+          'Delete account, in Settings, removes the account at once. Nebula deletes the profile, messages, direct messages, uploaded files, and servers that account alone owns, and it does not keep a copy for a waiting period. Other people can no longer open that profile or those messages. The username can be registered again immediately. Sign-up codes expire after 15 minutes. A staff deletion marks the account deleted and can be restored. A staff purge removes the record.',
         ],
       },
       {

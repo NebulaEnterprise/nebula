@@ -1003,7 +1003,7 @@
           <div class="acct-line acct-danger">
             <div>
               <span>Delete account</span>
-              <p>Erases this profile, messages, and servers you alone own. This cannot be undone.</p>
+              <p>Deletes this profile, your messages, your files, and servers you alone own. Other people can no longer see them.</p>
             </div>
             <button type="button" class="acct-edit danger" onclick={() => { deletePassword = ''; accountDialog = 'delete'; }}>Delete</button>
           </div>
@@ -1697,7 +1697,7 @@
             <button type="button" class="btn brand" disabled={accountBusy} onclick={saveEmail}>Done</button>
           </div>
         {:else if accountDialog === 'delete'}
-          <p class="hint">Enter the account password. This cannot be undone. The username stays held for 7 days.</p>
+          <p class="hint">Enter the account password. This deletes the profile, messages, direct messages, files, and servers you alone own right away. The username is free again. This cannot be undone.</p>
           <div class="field"><label>Password</label><input type="password" bind:value={deletePassword} autocomplete="current-password" /></div>
           <div class="modify-actions">
             <button type="button" class="btn" onclick={() => (accountDialog = '')}>Cancel</button>

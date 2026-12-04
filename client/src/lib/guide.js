@@ -660,7 +660,7 @@ const pages = {
     'Delete your account',
     'Open Settings, then Account, and choose Delete on Delete account.',
     [
-      p('Enter the account password. This erases the profile, the messages, and servers you alone own. It cannot be undone. The username stays held for 7 days.'),
+      p('Enter the account password. This deletes the profile, the messages, the direct messages, the files, and servers you alone own. Other people can no longer see them. The username is free again. It cannot be undone.'),
     ],
   ),
   settings: doc(

@@ -2903,6 +2903,39 @@ async function r2Get(cfg, key) {
   return Buffer.from(await res.arrayBuffer());
 }
 
+function r2Delete(cfg, key) {
+  const host = new URL(cfg.endpoint).host;
+  const amzDate = new Date().toISOString().replace(/[:-]|\.\d{3}/g, '');
+  const dateStamp = amzDate.slice(0, 8);
+  const payloadHash = sha256hex(Buffer.alloc(0));
+  const encodedKey = key.split('/').map((part) => encodeURIComponent(part)).join('/');
+  const canonicalUri = '/' + cfg.bucket + '/' + encodedKey;
+  const headers = {
+    host,
+    'x-amz-content-sha256': payloadHash,
+    'x-amz-date': amzDate,
+  };
+  const names = Object.keys(headers).sort();
+  const canonicalHeaders = names.map((name) => name + ':' + String(headers[name]).trim() + '\n').join('');
+  const signedHeaders = names.join(';');
+  const canonicalRequest = ['DELETE', canonicalUri, '', canonicalHeaders, signedHeaders, payloadHash].join('\n');
+  const scope = dateStamp + '/auto/s3/aws4_request';
+  const stringToSign = ['AWS4-HMAC-SHA256', amzDate, scope, sha256hex(canonicalRequest)].join('\n');
+  const signingKey = hmac(hmac(hmac(hmac('AWS4' + cfg.secretKey, dateStamp), 'auto'), 's3'), 'aws4_request');
+  const signature = crypto.createHmac('sha256', signingKey).update(stringToSign).digest('hex');
+  const authorization = 'AWS4-HMAC-SHA256 Credential=' + cfg.accessKey + '/' + scope + ', SignedHeaders=' + signedHeaders + ', Signature=' + signature;
+  return fetch(cfg.endpoint + canonicalUri, {
+    method: 'DELETE',
+    headers: {
+      Authorization: authorization,
+      'x-amz-content-sha256': payloadHash,
+      'x-amz-date': amzDate,
+    },
+  }).then((res) => {
+    if (res.status === 404 || res.ok) return;
+  });
+}
+
 let shipTimer = null;
 let shipPending = null;
 let shipBusy = false;
@@ -9067,28 +9100,363 @@ function leaveGroups(userId) {
   save(GROUPS_FILE, groups);
 }
 
-function deleteOwnAccount(user) {
-  const id = String(user.id);
-  const tombstone = {
-    id,
-    uid: user.uid,
-    username: user.username,
-    displayName: user.username,
-    deleted: true,
-    deletedAt: new Date().toISOString(),
-    passwordHash: '',
-    email: '',
-    emailSalt: '',
-    emailHash: '',
-    createdAt: user.createdAt || new Date().toISOString(),
-    status: 'offline',
+function urlsOnUser(user, into) {
+  if (!user) return;
+  for (const key of ['avatarUrl', 'bannerUrl', 'avatarPath', 'bannerPath', 'songFile']) {
+    if (user[key]) into.add(String(user[key]));
+  }
+  for (const row of [...(user.gallery || []), ...(user.stories || [])]) {
+    if (row && row.url) into.add(String(row.url));
+  }
+}
+
+function urlsOnMessage(msg, into) {
+  if (!msg) return;
+  for (const file of msg.files || []) {
+    if (!file) continue;
+    if (file.url) into.add(String(file.url));
+    if (file.poster) into.add(String(file.poster));
+  }
+}
+
+function messageByAuthors(msg, authorIds) {
+  if (!msg) return false;
+  if (authorIds.has(String(msg.authorId || ''))) return true;
+  return !!(msg.author && authorIds.has(String(msg.author.id || '')));
+}
+
+function copiedContent(msg, bodies, fileUrls) {
+  if (!msg) return false;
+  const text = String(msg.content || '');
+  if (text && bodies.has(text)) return true;
+  return (msg.files || []).some((file) => file && file.url && fileUrls.has(String(file.url)));
+}
+
+function scrubLeftovers(msg, authorIds) {
+  let changed = false;
+  if (Array.isArray(msg.reactions)) {
+    const next = [];
+    for (const row of msg.reactions) {
+      if (!row) continue;
+      const left = (row.users || []).map(String).filter((uid) => !authorIds.has(uid));
+      if (left.length !== (row.users || []).length) changed = true;
+      if (!left.length) continue;
+      row.users = left;
+      next.push(row);
+    }
+    if (next.length !== msg.reactions.length) changed = true;
+    msg.reactions = next;
+  }
+  if (msg.poll && msg.poll.votes && typeof msg.poll.votes === 'object') {
+    for (const key of Object.keys(msg.poll.votes)) {
+      const votes = msg.poll.votes[key];
+      if (!Array.isArray(votes)) continue;
+      const left = votes.map(String).filter((uid) => !authorIds.has(uid));
+      if (left.length !== votes.length) {
+        msg.poll.votes[key] = left;
+        changed = true;
+      }
+    }
+  }
+  const keepReply = (reply) => {
+    if (!reply) return false;
+    if (authorIds.has(String(reply.authorId || ''))) return false;
+    return !(reply.author && authorIds.has(String(reply.author.id || '')));
   };
+  if (Array.isArray(msg.replies)) {
+    const next = msg.replies.filter(keepReply);
+    if (next.length !== msg.replies.length) {
+      msg.replies = next;
+      changed = true;
+    }
+  }
+  if (msg.reply && !keepReply(msg.reply)) {
+    msg.reply = null;
+    changed = true;
+  }
+  if (msg.mentions && Array.isArray(msg.mentions.users)) {
+    const next = msg.mentions.users.map(String).filter((uid) => !authorIds.has(uid));
+    if (next.length !== msg.mentions.users.length) {
+      msg.mentions.users = next;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+function rewriteMessageJournal(drop) {
+  if (!fs.existsSync(MESSAGE_JOURNAL)) return;
+  let text = '';
+  try { text = fs.readFileSync(MESSAGE_JOURNAL, 'utf8'); } catch (_) { return; }
+  const kept = [];
+  for (const line of text.split('\n')) {
+    if (!line) continue;
+    let row;
+    try { row = JSON.parse(line); } catch (_) { kept.push(line); continue; }
+    if (drop(row)) continue;
+    kept.push(line);
+  }
+  try { fs.writeFileSync(MESSAGE_JOURNAL, kept.length ? kept.join('\n') + '\n' : ''); } catch (_) {}
+}
+
+function forgetStoredUrl(url) {
+  const raw = String(url || '').trim();
+  const cfg = r2Config();
+  if (cfg && raw.startsWith(cfg.publicBase + '/')) {
+    const key = raw.slice(cfg.publicBase.length + 1);
+    if (/^(avatars|banners|uploads|sealed\/uploads)\//.test(key) && !key.includes('..')) {
+      r2Delete(cfg, key).catch(() => {});
+    }
+    return;
+  }
+  const upload = raw.match(/\/uploads\/([A-Za-z0-9._-]+)$/);
+  if (upload) {
+    try { fs.unlinkSync(path.join(UPLOAD_DIR, upload[1])); } catch (_) {}
+    if (cfg) {
+      r2Delete(cfg, 'sealed/uploads/' + upload[1]).catch(() => {});
+      r2Delete(cfg, 'uploads/' + upload[1]).catch(() => {});
+    }
+    return;
+  }
+  const rel = raw.match(/^(?:\/files\/|\/)?((?:avatars|banners)\/[A-Za-z0-9_-]+\/[A-Za-z0-9._-]+)$/);
+  if (!rel) return;
+  try { fs.unlinkSync(path.join(FILES_DIR, rel[1])); } catch (_) {}
+  if (cfg) r2Delete(cfg, rel[1]).catch(() => {});
+}
+
+function wipeProfileDir(userId) {
+  const id = String(userId || '').replace(/[^A-Za-z0-9_-]/g, '');
+  if (!id) return;
+  try { fs.rmSync(path.join(FILES_DIR, 'avatars', id), { recursive: true, force: true }); } catch (_) {}
+  try { fs.rmSync(path.join(FILES_DIR, 'banners', id), { recursive: true, force: true }); } catch (_) {}
+}
+
+function eraseAccount(user) {
+  const id = String(user.id);
+  const authorIds = new Set([id]);
+  const profiles = [user];
+  const names = new Set();
+  if (user.username) names.add(String(user.username));
+  if (user.displayName) names.add(String(user.displayName));
+  for (const bot of Object.values(bots || {})) {
+    if (!bot || String(bot.ownerId) !== id) continue;
+    authorIds.add(String(bot.id));
+    const person = users[bot.id];
+    if (person) {
+      profiles.push(person);
+      if (person.username) names.add(String(person.username));
+      if (person.displayName) names.add(String(person.displayName));
+    }
+  }
+  const fileUrls = new Set();
+  const bodies = new Set();
+  for (const person of profiles) urlsOnUser(person, fileUrls);
+  for (const list of Object.values(messages || {})) {
+    if (!Array.isArray(list)) continue;
+    for (const msg of list) {
+      if (!messageByAuthors(msg, authorIds)) continue;
+      urlsOnMessage(msg, fileUrls);
+      const text = String(msg.content || '');
+      if (text) bodies.add(text);
+    }
+  }
   deleteOwnedBots(id);
-  deleteSoleServers(id);
-  leaveGroups(id);
-  purgeAccount(user);
-  users[id] = tombstone;
-  save(USERS_FILE, users);
+  ensureGuilds();
+  const dropRooms = new Set();
+  const touchedGuilds = [];
+  for (const g of Object.values(guilds.servers || {})) {
+    if (!g) continue;
+    const wasMember = !!(g.members && g.members[id]);
+    const otherOwners = (g.ownerIds || []).map(String).filter((oid) => {
+      if (authorIds.has(oid)) return false;
+      const person = users[oid];
+      return person && person.deleted !== true && !person.bot;
+    });
+    const sole = g.id !== OFFICIAL_ID && (g.ownerIds || []).map(String).includes(id) && !otherOwners.length;
+    if (sole) {
+      for (const ch of g.channels || []) if (ch && ch.id) dropRooms.add(String(ch.id));
+      for (const row of [...(g.emoji || []), ...(g.stickers || []), ...(g.webhooks || [])]) {
+        if (row && row.url) fileUrls.add(String(row.url));
+        if (row && row.avatarUrl) fileUrls.add(String(row.avatarUrl));
+      }
+      if (g.iconUrl) fileUrls.add(String(g.iconUrl));
+      for (const ev of g.events || []) if (ev && ev.coverUrl) fileUrls.add(String(ev.coverUrl));
+      for (const [tid, thread] of Object.entries(threads || {})) {
+        if (thread && String(thread.serverId) === String(g.id)) {
+          dropRooms.add('thread:' + tid);
+          delete threads[tid];
+        }
+      }
+      delete guilds.servers[g.id];
+      continue;
+    }
+    let changed = false;
+    for (const aid of authorIds) {
+      if (g.members && g.members[aid]) { delete g.members[aid]; changed = true; }
+      if (g.bans && g.bans[aid]) { delete g.bans[aid]; changed = true; }
+      if (g.kicked && g.kicked[aid]) { delete g.kicked[aid]; changed = true; }
+      if (g.voiceBans && g.voiceBans[aid]) { delete g.voiceBans[aid]; changed = true; }
+    }
+    if (Array.isArray(g.ownerIds)) {
+      const next = g.ownerIds.filter((row) => !authorIds.has(String(row)));
+      if (next.length !== g.ownerIds.length) { g.ownerIds = next; changed = true; }
+    }
+    if (g.invites) {
+      for (const code of Object.keys(g.invites)) {
+        if (g.invites[code] && authorIds.has(String(g.invites[code].inviterId))) {
+          delete g.invites[code];
+          changed = true;
+        }
+      }
+    }
+    if (Array.isArray(g.webhooks)) {
+      const next = g.webhooks.filter((hook) => hook && !authorIds.has(String(hook.createdBy)));
+      if (next.length !== g.webhooks.length) { g.webhooks = next; changed = true; }
+    }
+    if (Array.isArray(g.audit)) {
+      const next = g.audit.filter((row) => row && !authorIds.has(String(row.userId)));
+      if (next.length !== g.audit.length) { g.audit = next; changed = true; }
+    }
+    if (Array.isArray(g.reports)) {
+      const next = g.reports.filter((row) => row && !authorIds.has(String(row.by)) && !authorIds.has(String(row.targetId)));
+      if (next.length !== g.reports.length) { g.reports = next; changed = true; }
+    }
+    if (Array.isArray(g.events)) {
+      const next = [];
+      for (const ev of g.events) {
+        if (!ev || authorIds.has(String(ev.hostId))) { changed = true; continue; }
+        if (Array.isArray(ev.interested)) {
+          const interested = ev.interested.map(String).filter((row) => !authorIds.has(row));
+          if (interested.length !== ev.interested.length) { ev.interested = interested; changed = true; }
+        }
+        next.push(ev);
+      }
+      g.events = next;
+    }
+    if (wasMember) {
+      markKeyRotation(g);
+      noteBotLeave(g, user);
+      changed = true;
+    }
+    if (changed) touchedGuilds.push(g);
+  }
+  if (typeof groups === 'object' && groups) {
+    for (const group of Object.values(groups)) {
+      if (!group) continue;
+      const members = (group.memberIds || []).map(String);
+      if (!members.some((row) => authorIds.has(row))) continue;
+      group.memberIds = members.filter((row) => !authorIds.has(row));
+      group.updatedAt = Date.now();
+      if (!group.memberIds.length) {
+        dropRooms.add('group:' + group.id);
+        delete groups[group.id];
+      } else {
+        if (authorIds.has(String(group.ownerId))) group.ownerId = group.memberIds[0];
+        markGroupRotation(group);
+      }
+    }
+    saveNow(GROUPS_FILE, groups);
+  }
+  if (dmThreads && typeof dmThreads === 'object') {
+    for (const key of Object.keys(dmThreads)) {
+      if (String(key).split(':').some((part) => authorIds.has(part))) {
+        dropRooms.add('dm:' + key);
+        delete dmThreads[key];
+      }
+    }
+    saveNow(DMS_FILE, dmThreads);
+  }
+  if (threads && typeof threads === 'object') {
+    for (const [tid, thread] of Object.entries(threads)) {
+      if (!thread) continue;
+      if (authorIds.has(String(thread.ownerId))) {
+        dropRooms.add('thread:' + tid);
+        delete threads[tid];
+      } else if (Array.isArray(thread.followers)) {
+        thread.followers = thread.followers.filter((row) => !authorIds.has(String(row)));
+      }
+    }
+    saveNow(THREADS_FILE, threads);
+  }
+  const removed = [];
+  const updated = [];
+  if (messages && typeof messages === 'object') {
+    for (const key of Object.keys(messages)) {
+      if (!Array.isArray(messages[key])) continue;
+      const dmWithThem = key.startsWith('dm:') && key.slice(3).split(':').some((part) => authorIds.has(part));
+      if (dropRooms.has(key) || dmWithThem) {
+        for (const msg of messages[key]) if (msg && msg.id) removed.push([key, msg.id]);
+        delete messages[key];
+        continue;
+      }
+      const next = [];
+      for (const msg of messages[key]) {
+        if (!msg || messageByAuthors(msg, authorIds) || copiedContent(msg, bodies, fileUrls)) {
+          if (msg && msg.id) removed.push([key, msg.id]);
+          urlsOnMessage(msg, fileUrls);
+          continue;
+        }
+        if (scrubLeftovers(msg, authorIds)) updated.push([key, msg]);
+        next.push(msg);
+      }
+      messages[key] = next;
+    }
+    saveNow(MESSAGES_FILE, messages);
+  }
+  rewriteMessageJournal((row) => {
+    if (!row || !row.msg) return false;
+    const roomId = String(row.roomId || '');
+    if (dropRooms.has(roomId)) return true;
+    if (roomId.startsWith('dm:') && roomId.slice(3).split(':').some((part) => authorIds.has(part))) return true;
+    return messageByAuthors(row.msg, authorIds) || copiedContent(row.msg, bodies, fileUrls);
+  });
+  if (friendGraph) {
+    for (const aid of authorIds) delete friendGraph[aid];
+    for (const node of Object.values(friendGraph)) {
+      if (!node) continue;
+      for (const key of ['friends', 'incoming', 'outgoing', 'blocked']) {
+        if (Array.isArray(node[key])) node[key] = node[key].filter((row) => !authorIds.has(String(row)));
+      }
+    }
+    saveNow(FRIENDS_FILE, friendGraph);
+  }
+  if (reads && typeof reads === 'object') {
+    for (const aid of authorIds) delete reads[aid];
+    saveNow(READS_FILE, reads);
+  }
+  if (Array.isArray(callLog)) {
+    callLog = callLog.filter((row) => row && !authorIds.has(String(row.from)) && !authorIds.has(String(row.to)));
+    saveNow(CALLS_FILE, callLog.slice(-200));
+  }
+  if (user.emailHash && codes) {
+    for (const key of Object.keys(codes)) {
+      if (codes[key] && codes[key].emailHash === user.emailHash) delete codes[key];
+    }
+    saveNow(CODES_FILE, codes);
+  }
+  if (Array.isArray(guilds.staffAudit)) {
+    guilds.staffAudit = guilds.staffAudit.filter((row) => row && !names.has(String(row.actorName || '')) && !names.has(String(row.targetName || '')));
+  }
+  for (const aid of authorIds) {
+    delete users[aid];
+    wipeProfileDir(aid);
+  }
+  for (const url of fileUrls) forgetStoredUrl(url);
+  saveNow(USERS_FILE, users);
+  saveNow(GUILDS_FILE, guilds);
+  try { briefOnline.delete(id); } catch (_) {}
+  if (typeof app.locals.dropVoiceUser === 'function') {
+    for (const aid of authorIds) app.locals.dropVoiceUser(aid);
+  }
+  for (const [roomId, msgId] of removed) publishDelete(roomId, msgId);
+  for (const [roomId, msg] of updated) publishUpdate(roomId, msg);
+  for (const g of touchedGuilds) wakeGuild(g);
+  touchProfiles();
+  try { pushVoice(); } catch (_) {}
+}
+
+function deleteOwnAccount(user) {
+  eraseAccount(user);
 }
 
 app.get('/api/staff/directory', auth, (req, res) => {
