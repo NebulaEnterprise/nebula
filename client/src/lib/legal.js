@@ -5,7 +5,7 @@ export function legalPageFromPath(pathname) {
   return LEGAL_PAGES.includes(part) ? part : '';
 }
 
-const updated = '29 November 2026';
+const updated = '4 December 2026';
 
 export const legalPages = {
   terms: {
@@ -64,7 +64,7 @@ export const legalPages = {
           '5.2 The license you give Nebula. So Nebula can run, you give a worldwide, non-exclusive, royalty-free license to host, store, copy, transmit, cache, and display your Content, and to adapt it only for technical reasons, such as storing an encrypted file. That license is only to operate, secure, provide, and enforce the rules of Nebula, and to show Content to the people you share it with. It may be passed only to a provider that helps run the Service, and only for that purpose.',
           'The license ends when the Content is deleted, except for copies that must be kept to comply with the law, handle a report or dispute, or protect someone’s safety; Content someone else already copied, quoted, forwarded, or replied to; and backups described in the Privacy Policy.',
           '5.3 Your promises. You promise that you have the rights needed to post your Content and to give this license, and that your Content and your use of Nebula follow these Terms and the law.',
-          '5.4 Encryption, and what it does not hide. Message text and files you send in chat are encrypted on your device before they are uploaded. The server stores that ciphertext and the public keys used to wrap a room key for each member. It does not receive the private keys, and it does not keep a key that can open those messages. A recovery vault is stored wrapped with a secret only you know, so another device can open the same chats after you enter that secret. Profile fields, server names, who messaged whom, and when, are not inside the message seal. Messages posted by a bot or a webhook are written by that bot and are not sealed the same way.',
+          '5.4 Encryption, and what it does not hide. Message text and files you send in chat are encrypted on your device before they are uploaded. The server stores that ciphertext and the public keys used to wrap a room key for each member. It does not receive the private keys, and it does not keep a key that can open those messages. A recovery vault is stored wrapped with a secret only you know, so another device can open the same chats after you enter that secret. When someone leaves a server or group, or is kicked or banned, the remaining members replace the room key. The person who left keeps the previous key, so they can still open history they already had, and they cannot open messages sent after that. An invite link copied on a device that has the key can carry that key in the link fragment. The fragment is not sent to the server. Profile fields, server names, who messaged whom, and when, are not inside the message seal. Messages posted by a bot or a webhook are written by that bot and are not sealed the same way.',
           'Voice and screen sharing travel between the devices in the call. Nebula does not record calls. Who is in a voice channel is visible to the server. Someone in the call can still hear, see, or capture what you share.',
           '5.5 Nebula does not review Content before it is posted, and does not run a general automated scan of images or messages. Content is the responsibility of the person who posted it. Nebula is not responsible for Content posted by others, and the views in it are not Nebula’s. In the United States Nebula relies on 47 U.S.C. § 230, including the right to remove or restrict Content in good faith.',
           '5.6 Feedback. If you send ideas or bug reports, Nebula may use them without owing you anything.',
@@ -135,7 +135,7 @@ export const legalPages = {
       {
         heading: '11. Reports and copyright',
         paragraphs: [
-          'Anyone can report a user from the app. A report stores the reason, a short note, an optional excerpt, a message id if you included one, who was reported, who reported, and the time. It goes to Nebula staff. You can also email nebulasmtp@gmail.com.',
+          'Anyone can report a user from the app. A report stores the reason, a short note, a message id if you included one, who was reported, who reported, and the time. It does not include the decrypted message. It goes to Nebula staff. You can also email nebulasmtp@gmail.com.',
           'If you believe Content infringes your copyright, email nebulasmtp@gmail.com with the subject “Copyright notice.” Include your signature, the work you own, where the material is on Nebula, your contact details, a good-faith statement that the use is not authorized, and a statement that the notice is accurate and that you are the owner or allowed to act for the owner. Nebula has not registered a separate DMCA agent. Notices go to that email. A knowingly false notice can make you liable for damages.',
           'If your Content was removed and you believe that was a mistake, you may send a counter-notice to the same address with your signature, what was removed, a good-faith statement that it was a mistake, and your contact details.',
           'Nebula may close accounts or servers that repeatedly infringe copyright.',
@@ -293,7 +293,7 @@ export const legalPages = {
           'Profile. Avatar, banner, bio, about text, pronouns, colors, name style, status, gallery, stories, and an optional profile song. A song can be a file you upload or a YouTube link the server fetches audio for.',
           'Chat metadata. Room, author, time, reactions, pins, reply ids, and polls. The message body and chat-file bytes are ciphertext. A reply preview of a sealed message is stored as “Encrypted message.”',
           'People. Friends, requests, blocks, and servers you belong to, including roles.',
-          'Reports. Reason, a note of up to 500 characters, an optional excerpt of up to 240 characters, a message id, who was reported, who reported, and the time. The list is capped.',
+          'Reports. Reason, a note of up to 500 characters, a message id, who was reported, who reported, and the time. A report does not include the decrypted message. The list is capped.',
           'Bots. Name, owner, token, and the servers it is in.',
           'Voice. Who is in a voice channel. Not a recording.',
           'Premium. A yes-or-no flag if staff granted it. No card number.',
@@ -349,7 +349,7 @@ export const legalPages = {
       {
         heading: 'Legal requests',
         paragraphs: [
-          'Authorities can email nebulasmtp@gmail.com with “Legal request” in the subject. If someone is in danger of death or serious harm, put “EMERGENCY” in the subject. Nebula does not have call recordings. Nebula can disclose account details, membership, message metadata, and message plaintext that the stored chat keys can open.',
+          'Authorities can email nebulasmtp@gmail.com with “Legal request” in the subject. If someone is in danger of death or serious harm, put “EMERGENCY” in the subject. Nebula does not have call recordings. Nebula can disclose account details, membership, message metadata, and bot or webhook text. Sealed user messages are stored as ciphertext. Nebula does not hold the room key, so it cannot open them.',
         ],
       },
       {
