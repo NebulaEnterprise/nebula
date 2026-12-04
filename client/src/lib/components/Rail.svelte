@@ -1,5 +1,5 @@
 <script>
-  import { ChevronRight, Compass, Crown, LogOut, Menu, MessageSquare, Palette, Server, Settings, User, Users, X } from '@lucide/svelte';
+  import { ChevronRight, Compass, LogOut, Menu, MessageSquare, Palette, Server, Settings, User, Users, X } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
   import NameExtras from './NameExtras.svelte';
@@ -136,7 +136,6 @@
         <span>
           <strong>
             <Name user={ui.me} />
-            {#if Number(ui.me?.uid) === 1 || ui.me?.serverOwner}<Crown size={14} class="owner-crown" />{/if}
             <NameExtras user={ui.me} />
           </strong>
           <em>@{ui.me?.username}</em>
