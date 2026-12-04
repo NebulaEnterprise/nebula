@@ -258,7 +258,7 @@ html:not(.app-blur) .thread-menu {
   --bg-rail: transparent;
   width: 86px; display: flex; flex-direction: column;
   align-items: center; gap: 6px; padding: 10px 6px 8px; flex-shrink: 0;
-  border-radius: 18px; overflow: hidden;
+  border-radius: 18px; overflow: visible; position: relative; z-index: 40;
 }
 .rail-logo {
   width: 48px; height: 48px; border-radius: 0; padding: 0; overflow: visible;
@@ -279,18 +279,42 @@ html:not(.app-blur) .thread-menu {
 .rail-tab.on { color: #fff; background: var(--brand); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.25); }
 .rail-tab.on:hover { filter: brightness(1.08); }
 .rail-spacer { flex: 1; width: 100%; }
+.rail-menu {
+  width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; flex-shrink: 0;
+  color: #f4f0ff; background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.rail-menu:hover, .rail-menu[aria-expanded="true"] { background: rgba(168, 85, 247, 0.38); color: #fff; }
 .rail-user {
-  width: 100%; display: flex; align-items: center; gap: 6px;
-  padding: 6px; border-radius: 14px; background: #241838; color: #efeaf8; text-align: left;
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  padding: 6px 8px; border-radius: 14px; background: #241838; color: #efeaf8; text-align: left;
 }
 .rail-user:hover { background: #2d2044; }
-.rail-user span { min-width: 0; display: flex; flex-direction: column; flex: 1; }
-.rail-user strong, .rail-user em {
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-style: normal; font-size: 10px; color: #b7a8c9;
-}
-.rail-user strong { color: #fff; font-size: 12px; font-weight: 700; }
 .rail-user svg { flex-shrink: 0; color: #b7a8c9; }
+.rail-account {
+  position: absolute; left: calc(100% + 10px); top: 8px; z-index: 80; width: 248px;
+  padding: 12px; border-radius: 18px; display: flex; flex-direction: column; gap: 2px;
+  background: #1a1028; border: 1px solid rgba(186, 140, 255, 0.45);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); backdrop-filter: blur(16px);
+}
+.rail-account-head { display: flex; align-items: center; gap: 10px; padding: 4px 4px 10px; }
+.rail-account-head span { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+.rail-account-head strong {
+  display: flex; align-items: center; gap: 4px; min-width: 0;
+  color: #fff; font-size: 15px; font-weight: 750;
+}
+.rail-account-head strong :global(.name-fx) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail-account-head em { color: #b7a8c9; font-style: normal; font-size: 12px; }
+.rail-account-x {
+  width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: #d7d0e2; flex-shrink: 0;
+}
+.rail-account-x:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+.rail-account > button {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 10px 8px; border-radius: 10px; color: #f4f0ff; font-weight: 650; text-align: left;
+}
+.rail-account > button:hover { background: rgba(255, 255, 255, 0.06); }
+.rail-account > button.out { color: #f4f0ff; }
 .rail-count {
   position: absolute; top: 4px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px;
   border-radius: 999px; background: #7c5cbf; color: #fff; font-size: 10px; font-weight: 700;
@@ -3364,7 +3388,8 @@ html.paint-mention .mention {
   .members { display: none; }
   .shell.phone-browse .side { width: auto; flex: 1; min-width: 0; }
   .shell.phone-browse .rail { width: 76px; padding: 10px 6px; }
-  .rail-tab span, .rail-user strong, .rail-user em, .rail-user svg { display: none; }
+  .rail-tab span, .rail-user svg { display: none; }
+  .rail-account { width: min(248px, calc(100vw - 96px)); }
   .rail-tab { min-height: 48px; width: 48px; }
   .rail-logo { width: 48px; height: 48px; }
   .rail-user { justify-content: center; padding: 4px; }

@@ -1,9 +1,26 @@
 <script>
-  import { ChevronRight, Compass, MessageSquare, Server, Settings, Users } from '@lucide/svelte';
+  import { ChevronRight, Compass, Crown, LogOut, Menu, MessageSquare, Palette, Server, Settings, User, Users, X } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
-  import { ui, showFriends, showMessages, showServers, showDiscover, openDm, phoneBrowse } from '../state.svelte.js';
+  import Name from './Name.svelte';
+  import NameExtras from './NameExtras.svelte';
+  import { ui, showFriends, showMessages, showServers, showDiscover, openDm, phoneBrowse, logout } from '../state.svelte.js';
   import { t } from '../i18n.svelte.js';
-  import { presenceDot } from '../seen.js';
+
+  $effect(() => {
+    if (!accountOpen) return;
+    const onKey = (event) => { if (event.key === 'Escape') accountOpen = false; };
+    const away = (event) => {
+      const node = event.target;
+      if (node instanceof Element && node.closest('.rail-account, .rail-menu')) return;
+      accountOpen = false;
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('pointerdown', away);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('pointerdown', away);
+    };
+  });
 
   const onMessages = $derived(ui.mode === 'dm' || ui.mode === 'group' || ui.mode === 'messages');
   const onPeople = $derived(ui.mode === 'friends' || ui.mode === 'add');
@@ -15,7 +32,13 @@
     return sum + (Number(row?.unread) || 0);
   }, 0));
   const peopleUnread = $derived((ui.incoming || []).length);
-  const status = $derived(presenceDot(ui.me));
+  let accountOpen = $state(false);
+
+  function openAccountPage(page) {
+    accountOpen = false;
+    ui.userPage = page;
+    ui.userSettings = true;
+  }
 
   function latestDm() {
     return [...(ui.dms || [])]
@@ -25,6 +48,7 @@
 
   function messages() {
     ui.menuOpen = false;
+    accountOpen = false;
     if (onMessages) {
       phoneBrowse();
       return;
@@ -36,6 +60,7 @@
 
   function people() {
     ui.menuOpen = false;
+    accountOpen = false;
     if (onPeople) {
       phoneBrowse();
       return;
@@ -45,6 +70,7 @@
 
   function servers() {
     ui.menuOpen = false;
+    accountOpen = false;
     if (ui.mode === 'servers') {
       phoneBrowse();
       return;
@@ -54,6 +80,7 @@
 
   function discover() {
     ui.menuOpen = false;
+    accountOpen = false;
     if (onDiscover) {
       phoneBrowse();
       return;
@@ -67,6 +94,9 @@
 </script>
 
 <aside class="rail">
+  <button type="button" class="rail-menu" title="Menu" aria-expanded={accountOpen} aria-haspopup="dialog" onclick={() => (accountOpen = !accountOpen)}>
+    <Menu size={22} />
+  </button>
   <button class="rail-logo" title="Nebula" onclick={messages}>
     <img src="./logo.webp?v=3" alt="" />
   </button>
@@ -93,12 +123,28 @@
     <Settings size={22} />
     <span>{t('Settings')}</span>
   </button>
-  <button type="button" class="rail-user" title="Account" onclick={() => { ui.userPage = 'profile'; ui.userSettings = true; }}>
+  <button type="button" class="rail-user" title={ui.me?.displayName || ui.me?.username || t('You')} onclick={() => openAccountPage('profile')}>
     <Avatar user={ui.me} size={32} />
-    <span>
-      <strong>{ui.me?.displayName || ui.me?.username || t('You')}</strong>
-      <em>{status === 'dnd' ? t('Busy') : status === 'idle' ? t('Idle') : status === 'online' ? t('Online') : t('Offline')}</em>
-    </span>
     <ChevronRight size={14} />
   </button>
+  {#if accountOpen}
+    <div class="rail-account" role="dialog" aria-label="Account">
+      <div class="rail-account-head">
+        <Avatar user={ui.me} size={42} />
+        <span>
+          <strong>
+            <Name user={ui.me} />
+            {#if Number(ui.me?.uid) === 1 || ui.me?.serverOwner}<Crown size={14} class="owner-crown" />{/if}
+            <NameExtras user={ui.me} />
+          </strong>
+          <em>@{ui.me?.username}</em>
+        </span>
+        <button type="button" class="rail-account-x" aria-label="Close" onclick={() => (accountOpen = false)}><X size={16} /></button>
+      </div>
+      <button type="button" onclick={() => openAccountPage('profile')}><User size={18} /> {t('My Profile')}</button>
+      <button type="button" onclick={() => openAccountPage('profile')}><Settings size={18} /> {t('Settings')}</button>
+      <button type="button" onclick={() => openAccountPage('theme')}><Palette size={18} /> {t('Appearance')}</button>
+      <button type="button" class="out" onclick={() => { accountOpen = false; logout(); }}><LogOut size={18} /> {t('Log Out')}</button>
+    </div>
+  {/if}
 </aside>
