@@ -298,9 +298,8 @@ html.mac-frame .rail-menu { left: 76px; }
   background: #1b102c; border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.48);
 }
-.rail-account-head { display: flex; align-items: center; gap: 12px; padding: 4px 4px 10px; }
-.rail-account-id { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
-.rail-sub { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.rail-account-head { display: flex; align-items: flex-start; gap: 12px; padding: 4px 4px 10px; }
+.rail-account-id { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; padding-top: 2px; }
 .rail-account-head .name-row { display: flex; flex-direction: row; align-items: center; gap: 6px; min-width: 0; flex-wrap: nowrap; }
 .rail-account-head strong {
   display: block; min-width: 0;
@@ -309,13 +308,13 @@ html.mac-frame .rail-menu { left: 76px; }
 .rail-account-head strong :global(.name-fx) { display: inline; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rail-account-head .name-extras { height: 18px; }
 .rail-account-head em {
-  display: block; flex-shrink: 0; max-width: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   color: #a89bb8; font-style: normal; font-size: 13px; font-weight: 500;
 }
 .rail-account-head .dot { border-color: #1b102c; width: 14px; height: 14px; }
 .rail-bio {
-  display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0;
-  margin: 0; padding: 0 8px; height: 24px; border-radius: 8px;
+  display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0;
+  margin: 2px 0 0; padding: 0 8px; height: 26px; border-radius: 8px;
   background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.06);
 }
 .rail-bio input {

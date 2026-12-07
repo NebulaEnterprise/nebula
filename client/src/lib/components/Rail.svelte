@@ -206,13 +206,11 @@
             <strong><Name user={ui.me} /></strong>
             <NameExtras user={ui.me} />
           </span>
-          <span class="rail-sub">
-            <em>@{ui.me?.username}</em>
-            <label class="rail-bio">
-              <input bind:value={bioDraft} maxlength="100" placeholder="Add a bio..." aria-label="Bio" onblur={commitBio} onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); } }} />
-              <span>{bioDraft.length}/100</span>
-            </label>
-          </span>
+          <em>@{ui.me?.username}</em>
+          <label class="rail-bio">
+            <input bind:value={bioDraft} maxlength="100" placeholder="Add a bio..." aria-label="Bio" onblur={commitBio} onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); } }} />
+            <span>{bioDraft.length}/100</span>
+          </label>
         </div>
       </div>
       <div class="rail-statuses">
