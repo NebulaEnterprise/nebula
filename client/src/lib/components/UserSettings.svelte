@@ -688,6 +688,7 @@
   const defaultWalls = [
     { id: '', label: 'Space', src: './space.png?v=3' },
     { id: 'night', label: 'Night', src: './look/night.jpg?v=1' },
+    { id: 'horizon', label: 'Horizon', src: './look/horizon.jpg?v=1' },
   ];
 
   function wallOn(id) {
@@ -699,6 +700,7 @@
   function wallNote() {
     if (look.background === 'idb' || String(look.background || '').startsWith('data:')) return 'Your picture sits behind the panels.';
     if (look.background === 'night') return 'Night sits behind the panels.';
+    if (look.background === 'horizon') return 'Horizon sits behind the panels.';
     return 'Space sits behind the panels.';
   }
 
@@ -1061,7 +1063,7 @@
           </div>
           <div class="app-bg">
             <div class="copy">
-              <strong>Background</strong>
+              <strong>Default themes</strong>
               <em>{wallNote()}</em>
             </div>
           </div>
