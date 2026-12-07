@@ -1,9 +1,10 @@
 <script>
-  import { ChevronRight, Compass, LogOut, Menu, MessageSquare, Palette, Server, Settings, User, Users, X } from '@lucide/svelte';
+  import { ChevronRight, Compass, LogOut, Menu, MessageSquare, Palette, Plus, Server, Settings, User, Users, X } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
   import NameExtras from './NameExtras.svelte';
-  import { ui, showFriends, showMessages, showServers, showDiscover, openDm, phoneBrowse, logout } from '../state.svelte.js';
+  import { ui, showFriends, showMessages, showServers, showDiscover, openDm, phoneBrowse, logout, savedAccounts, switchAccount, addAccount, saveBio, toast } from '../state.svelte.js';
+  import { shortBio } from '../format.js';
   import { t } from '../i18n.svelte.js';
 
   $effect(() => {
@@ -33,11 +34,50 @@
   }, 0));
   const peopleUnread = $derived((ui.incoming || []).length);
   let accountOpen = $state(false);
+  let bioEditing = $state(false);
+  let bioDraft = $state('');
+  let bioBusy = $state(false);
+  const otherAccounts = $derived(savedAccounts().filter((row) => row.id !== ui.me?.id));
 
   function openAccountPage(page) {
     accountOpen = false;
+    bioEditing = false;
     ui.userPage = page;
     ui.userSettings = true;
+  }
+
+  function startBio() {
+    bioDraft = ui.me?.bio || '';
+    bioEditing = true;
+  }
+
+  async function commitBio() {
+    if (bioBusy) return;
+    bioBusy = true;
+    try {
+      await saveBio(bioDraft);
+      bioEditing = false;
+    } catch (err) {
+      toast(err.message || 'Could not save bio');
+    } finally {
+      bioBusy = false;
+    }
+  }
+
+  async function pickAccount(id) {
+    accountOpen = false;
+    bioEditing = false;
+    try {
+      await switchAccount(id);
+    } catch (err) {
+      toast(err.message || 'Could not switch accounts');
+    }
+  }
+
+  function startAdd() {
+    accountOpen = false;
+    bioEditing = false;
+    addAccount();
   }
 
   function latestDm() {
@@ -134,14 +174,34 @@
       <div class="rail-account-head">
         <Avatar user={ui.me} size={42} />
         <span>
-          <strong>
-            <Name user={ui.me} />
+          <strong><Name user={ui.me} /></strong>
+          <em>
+            <b>@{ui.me?.username}</b>
             <NameExtras user={ui.me} />
-          </strong>
-          <em>@{ui.me?.username}</em>
+          </em>
         </span>
         <button type="button" class="rail-account-x" aria-label="Close" onclick={() => (accountOpen = false)}><X size={16} /></button>
       </div>
+      {#if bioEditing}
+        <form class="rail-bio-edit" onsubmit={(event) => { event.preventDefault(); commitBio(); }}>
+          <input bind:value={bioDraft} maxlength="29" placeholder="Add a bio" aria-label="Bio" />
+          <button type="submit" disabled={bioBusy}>Save</button>
+        </form>
+      {:else}
+        <button type="button" class="rail-bio" onclick={startBio}>{shortBio(ui.me?.bio) || 'Add a bio'}</button>
+      {/if}
+      <div class="rail-account-rule"></div>
+      {#each otherAccounts as row (row.id)}
+        <button type="button" class="rail-acct" onclick={() => pickAccount(row.id)}>
+          <Avatar user={row} size={28} />
+          <span>
+            <strong>{row.displayName || row.username}</strong>
+            <em>@{row.username}</em>
+          </span>
+        </button>
+      {/each}
+      <button type="button" class="rail-acct add" onclick={startAdd}><Plus size={18} /> Add account</button>
+      <div class="rail-account-rule"></div>
       <button type="button" onclick={() => openAccountPage('profile')}><User size={18} /> {t('My Profile')}</button>
       <button type="button" onclick={() => openAccountPage('profile')}><Settings size={18} /> {t('Settings')}</button>
       <button type="button" onclick={() => openAccountPage('theme')}><Palette size={18} /> {t('Appearance')}</button>

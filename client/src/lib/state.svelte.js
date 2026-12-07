@@ -3,7 +3,7 @@ import { primeRoomFiles } from './opened.js';
 import { connectGateway, disconnectGateway, gatewayReady, gatewayStale, onGateway, reconnectGateway, subscribeGateway } from './gateway.js';
 import { getPasskey } from './webauthn.js';
 import { fileKind } from './media.js';
-import { PERM, hasBit, inviteCodeFromUrl, inviteLink, stripInviteText } from './format.js';
+import { PERM, hasBit, inviteCodeFromUrl, inviteLink, shortBio, stripInviteText } from './format.js';
 import { rememberServer } from './serverface.js';
 import { playEvent, unlockAudio, notifySounds } from './sounds.js';
 import { prefs, inQuietHours, ignoredUser, noteSessionCount } from './prefs.svelte.js';
@@ -4726,6 +4726,20 @@ function wireOverlay() {
     });
   }
   if (typeof desk.onOverlaySend === 'function') desk.onOverlaySend((text) => { sendOverlayMessage(text); });
+}
+
+export async function saveBio(text) {
+  const bio = shortBio(text);
+  const data = await api('/api/me', { method: 'PATCH', body: { bio } });
+  if (!ui.me) return bio;
+  const next = data.user?.bio ?? bio;
+  ui.me = { ...ui.me, bio: next };
+  ui.members = ui.members.map((member) => member.id === ui.me.id ? { ...member, bio: next } : member);
+  if (ui.popout?.user?.id === ui.me.id) {
+    ui.popout = { ...ui.popout, user: { ...ui.popout.user, bio: next } };
+  }
+  rememberAccount(ui.me, localStorage.getItem('dc_token') || '');
+  return next;
 }
 
 export async function saveMe(body) {
