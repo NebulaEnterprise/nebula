@@ -164,13 +164,13 @@
     <div class="rail-account" role="dialog" aria-label="Account">
       <div class="rail-account-head">
         <Avatar user={ui.me} size={42} />
-        <span>
-          <strong><Name user={ui.me} /></strong>
-          <em>
-            <b>@{ui.me?.username}</b>
+        <div class="rail-account-id">
+          <span class="name-row">
+            <strong><Name user={ui.me} /></strong>
             <NameExtras user={ui.me} />
-          </em>
-        </span>
+          </span>
+          <em>@{ui.me?.username}</em>
+        </div>
         <button type="button" class="rail-account-x" aria-label="Close" onclick={() => (accountOpen = false)}><X size={16} /></button>
       </div>
       {#if bioEditing}
