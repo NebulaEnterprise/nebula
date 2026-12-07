@@ -337,6 +337,8 @@ html.mac-frame .rail-menu { left: 76px; }
 .rail-status .dot { position: static; width: 10px; height: 10px; border: 0; flex-shrink: 0; }
 .rail-status span { flex: 1; min-width: 0; }
 .rail-status svg { flex-shrink: 0; color: #fff; }
+.rail-status-toggle svg { color: #c9bfd6; transition: transform 0.15s ease; }
+.rail-status-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
 .rail-status:hover, .rail-status.on { background: rgba(255, 255, 255, 0.06); }
 .rail-acct {
   display: flex; align-items: center; gap: 10px; width: 100%;

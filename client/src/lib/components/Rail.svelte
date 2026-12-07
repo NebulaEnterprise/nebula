@@ -1,5 +1,5 @@
 <script>
-  import { Check, Compass, LogOut, Menu, MessageSquare, Palette, Plus, Server, Settings, User, Users } from '@lucide/svelte';
+  import { Check, ChevronRight, Compass, LogOut, Menu, MessageSquare, Palette, Plus, Server, Settings, User, Users } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
   import NameExtras from './NameExtras.svelte';
@@ -43,11 +43,13 @@
   let bioDraft = $state('');
   let bioBusy = $state(false);
   let statusBusy = $state(false);
+  let statusOpen = $state(false);
   const otherAccounts = $derived(savedAccounts().filter((row) => row.id !== ui.me?.id));
   const myStatus = $derived.by(() => {
     const choice = ui.me?.statusChoice || ui.me?.status;
     return STATUSES.some((row) => row.id === choice) ? choice : 'online';
   });
+  const currentStatus = $derived(STATUSES.find((row) => row.id === myStatus) || STATUSES[0]);
 
   function openAccountPage(page) {
     closeAccount();
@@ -72,6 +74,7 @@
   function closeAccount() {
     commitBio();
     accountOpen = false;
+    statusOpen = false;
   }
 
   function toggleAccount() {
@@ -80,6 +83,7 @@
       return;
     }
     bioDraft = ui.me?.bio || '';
+    statusOpen = false;
     accountOpen = true;
   }
 
@@ -88,6 +92,7 @@
     const previous = ui.me.statusChoice || ui.me.status || 'online';
     statusBusy = true;
     ui.me = { ...ui.me, statusChoice: id };
+    statusOpen = false;
     try {
       await saveStatus(id);
     } catch (err) {
@@ -210,14 +215,24 @@
           </span>
         </div>
       </div>
-      <div class="rail-statuses" role="listbox" aria-label="Status">
-        {#each STATUSES as row (row.id)}
-          <button type="button" class="rail-status" class:on={myStatus === row.id} role="option" aria-selected={myStatus === row.id} onclick={() => pickStatus(row.id)}>
-            <i class="dot {row.id}"></i>
-            <span>{t(row.label)}</span>
-            {#if myStatus === row.id}<Check size={16} />{/if}
+      <div class="rail-statuses">
+        {#if statusOpen}
+          <div role="listbox" aria-label="Status">
+            {#each STATUSES as row (row.id)}
+              <button type="button" class="rail-status" class:on={myStatus === row.id} role="option" aria-selected={myStatus === row.id} onclick={() => (myStatus === row.id ? (statusOpen = false) : pickStatus(row.id))}>
+                <i class="dot {row.id}"></i>
+                <span>{t(row.label)}</span>
+                {#if myStatus === row.id}<Check size={16} />{/if}
+              </button>
+            {/each}
+          </div>
+        {:else}
+          <button type="button" class="rail-status rail-status-toggle" aria-expanded="false" aria-label="Status" onclick={() => (statusOpen = true)}>
+            <i class="dot {currentStatus.id}"></i>
+            <span>{t(currentStatus.label)}</span>
+            <ChevronRight size={16} />
           </button>
-        {/each}
+        {/if}
       </div>
       {#each otherAccounts as row (row.id)}
         <button type="button" class="rail-acct" onclick={() => pickAccount(row.id)}>
