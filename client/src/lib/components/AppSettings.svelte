@@ -10,7 +10,7 @@
   let password = $state('');
   let phrase = $state('');
   let shownCode = $state('');
-  let askPassword = $state(false);
+  let askMode = $state('');
   let revealPassword = $state('');
   let busy = $state(false);
 
@@ -59,13 +59,21 @@
     finally { busy = false; }
   }
 
+  function openAdd() {
+    revealPassword = '';
+    askMode = 'add';
+  }
+
   async function addPasskey() {
-    if (!password) return toast('Enter your password to add a passkey');
+    const typed = revealPassword;
+    if (!typed) return toast('Enter your password');
     const code = recoveryCode();
     busy = true;
     try {
-      await saveRecovery(code, 'code', password);
+      await saveRecovery(code, 'code', typed);
       shownCode = code;
+      askMode = '';
+      revealPassword = '';
       toast('Passkey saved. Copy it, then hide it.');
     } catch (err) { toast(err.message); }
     finally { busy = false; }
@@ -73,7 +81,7 @@
 
   function openReveal() {
     revealPassword = '';
-    askPassword = true;
+    askMode = 'reveal';
   }
 
   async function revealCode() {
@@ -83,7 +91,7 @@
     try {
       const opened = await revealRecovery(typed);
       shownCode = opened.secret;
-      askPassword = false;
+      askMode = '';
       revealPassword = '';
     } catch (err) { toast(err.message); }
     finally { busy = false; }
@@ -175,7 +183,7 @@
         <button type="button" class="btn sm" disabled={busy} onclick={openReveal}>Reveal</button>
       {/if}
     </div>
-    <button type="button" class="btn brand" disabled={busy} onclick={addPasskey}>Add a passkey</button>
+    <button type="button" class="btn brand" disabled={busy} onclick={openAdd}>Add a passkey</button>
   {:else if page === 'social'}
     <p class="lead">Who can reach you, and who you have set aside.</p>
     <div class="row stack">
@@ -262,18 +270,18 @@
   {/if}
 </div>
 
-{#if askPassword}
-  <div class="poll-overlay" role="presentation" onclick={() => (askPassword = false)}>
-    <form class="poll-sheet acct-dialog" role="dialog" aria-label="View passkey" onclick={(e) => e.stopPropagation()} onsubmit={(e) => { e.preventDefault(); revealCode(); }}>
-      <h3>Enter your password</h3>
-      <p class="hint">Your password is required to view this passkey.</p>
+{#if askMode}
+  <div class="poll-overlay" role="presentation" onclick={() => (askMode = '')}>
+    <form class="poll-sheet acct-dialog" role="dialog" aria-label={askMode === 'add' ? 'Add a passkey' : 'View passkey'} onclick={(e) => e.stopPropagation()} onsubmit={(e) => { e.preventDefault(); askMode === 'add' ? addPasskey() : revealCode(); }}>
+      <h3>{askMode === 'add' ? 'Add a passkey' : 'Enter your password'}</h3>
+      <p class="hint">{askMode === 'add' ? 'Enter your password. Nebula will make a code like XXXX-XXXX-XXXX-XXXX.' : 'Your password is required to view this passkey.'}</p>
       <div class="field">
         <label for="passkey-password">Password</label>
         <input id="passkey-password" type="password" bind:value={revealPassword} autocomplete="current-password" autofocus />
       </div>
       <div class="picks">
-        <button type="submit" class="btn brand" disabled={busy}>Reveal</button>
-        <button type="button" class="btn" onclick={() => (askPassword = false)}>Cancel</button>
+        <button type="submit" class="btn brand" disabled={busy}>{askMode === 'add' ? 'Add' : 'Reveal'}</button>
+        <button type="button" class="btn" onclick={() => (askMode = '')}>Cancel</button>
       </div>
     </form>
   </div>

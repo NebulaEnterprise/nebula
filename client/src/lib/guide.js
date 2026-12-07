@@ -638,7 +638,7 @@ const pages = {
     'Change your password',
     'Open Settings, then Account, and choose Edit on Password.',
     [
-      p('Enter the current password, the new password, and the new password again. The recovery code or passphrase is separate. Edit Recovery on the same page to replace that secret. You still need it the next time you sign in.'),
+      p('Enter the current password, the new password, and the new password again. The passphrase is separate. Edit Passphrase on the same page to replace it. A passkey is added in Security, and it asks for your password before it makes a code like XXXX-XXXX-XXXX-XXXX.'),
     ],
   ),
   'profile/passkeys': doc(
@@ -667,7 +667,7 @@ const pages = {
     'Open Settings from the left rail, or click your picture at the bottom of the rail.',
     [
       list([
-        { lead: 'Account.', text: 'Username, email, password, recovery secret, signed-in sessions, and delete account.' },
+        { lead: 'Account.', text: 'Username, email, password, passphrase, signed-in sessions, and delete account.' },
         { lead: 'Profile.', text: 'Identity, looks, about, badges, and privacy.', id: 'profile' },
         { lead: 'Media.', text: 'How pictures and files are handled.' },
         { lead: 'Theme.', text: 'App colors. Profile colors stay on the profile.' },

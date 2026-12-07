@@ -3,7 +3,7 @@
   import Language from './Language.svelte';
   import { t } from '../i18n.svelte.js';
   import { ui, nowClock, saveMe, logout, toast, saveRecovery, revealRecovery, savedAccounts, switchAccount, addAccount } from '../state.svelte.js';
-  import { loadSecret, recoveryCode } from '../vault.js';
+  import { loadSecret } from '../vault.js';
   import { profileSeen } from '../seen.js';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
@@ -36,29 +36,20 @@
   const timeZones = typeof Intl !== 'undefined' && Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : ['UTC', 'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles', 'Europe/London', 'Europe/Paris', 'Asia/Tokyo', 'Australia/Sydney'];
   let emailShown = $state(false);
   let recoverOpen = $state(false);
-  let recoverMethod = $state('pass');
   let recoverSecret = $state('');
-  let recoverCode = $state('');
   let recoverPassword = $state('');
   let revealed = $state('');
   let recoverBusy = $state(false);
 
-  function pickRecover(next) {
-    recoverMethod = next;
-    revealed = '';
-    if (next === 'code' && !recoverCode) recoverCode = recoveryCode();
-  }
-
   async function saveUnlock() {
-    const secret = recoverMethod === 'code' ? recoverCode : recoverSecret.trim();
+    const secret = recoverSecret.trim();
     if (!recoverPassword) throw new Error('Enter your password');
-    if (recoverMethod === 'code' && !secret) throw new Error('Make a recovery code first');
-    if (recoverMethod === 'pass' && secret.length < 8) throw new Error('Use a passphrase of at least 8 characters');
-    await saveRecovery(secret, recoverMethod, recoverPassword);
+    if (secret.length < 8) throw new Error('Use a passphrase of at least 8 characters');
+    await saveRecovery(secret, 'pass', recoverPassword);
     revealed = secret;
     recoverSecret = '';
     recoverPassword = '';
-    toast(recoverMethod === 'code' ? 'Recovery code saved.' : 'Passphrase saved.');
+    toast('Passphrase saved.');
   }
 
   async function showRecovery() {
@@ -66,8 +57,8 @@
     recoverBusy = true;
     try {
       const opened = await revealRecovery(recoverPassword);
+      if (opened.kind === 'code') throw new Error('Passkeys are in Security');
       revealed = opened.secret;
-      if (opened.kind === 'code' || opened.kind === 'pass') recoverMethod = opened.kind;
       recoverPassword = '';
     } finally {
       recoverBusy = false;
@@ -901,8 +892,8 @@
             <button type="button" class="look-back" onclick={() => (recoverOpen = false)} aria-label="Back to Account"><ChevronLeft size={18} /></button>
             <i class="look-mark"><KeyRound size={18} /></i>
             <div>
-              <h2>Recovery</h2>
-              <p>The code or passphrase you enter with your email and password.</p>
+              <h2>Passphrase</h2>
+              <p>The words you enter with your email and password.</p>
             </div>
           </div>
         {:else if page === 'media'}
@@ -926,26 +917,16 @@
         <Language />
       {:else if page === 'account' && recoverOpen}
         <section class="recover-page">
-          <p class="hint">You enter this with your email and password. It stays hidden until you type the account password.</p>
+          <p class="hint">You enter this with your email and password. It stays hidden until you type the account password. Passkeys are added in Security.</p>
           {#if revealed}
             <div class="recover-secret">{revealed}</div>
             <button type="button" class="btn sm" onclick={() => (revealed = '')}>Hide</button>
           {/if}
           <div class="field"><label>Password</label><input type="password" bind:value={recoverPassword} autocomplete="current-password" /></div>
-          <button type="button" class="btn" disabled={recoverBusy} onclick={() => showRecovery().catch((err) => toast(err.message))}>Show secret</button>
-          <p class="label">Replace it</p>
-          <div class="recover-choice">
-            <button type="button" class="btn" class:brand={recoverMethod === 'pass'} onclick={() => pickRecover('pass')}>Passphrase</button>
-            <button type="button" class="btn" class:brand={recoverMethod === 'code'} onclick={() => pickRecover('code')}>Recovery code</button>
-          </div>
-          {#if recoverMethod === 'pass'}
-            <div class="field"><label>New passphrase</label><input bind:value={recoverSecret} type="password" autocomplete="new-password" /></div>
-          {:else}
-            <div class="recover-secret">{recoverCode || 'Make a code'}</div>
-            <button type="button" class="btn sm" onclick={() => (recoverCode = recoveryCode())}>Make another code</button>
-          {/if}
+          <button type="button" class="btn" disabled={recoverBusy} onclick={() => showRecovery().catch((err) => toast(err.message))}>Show passphrase</button>
+          <div class="field"><label>New passphrase</label><input bind:value={recoverSecret} type="password" autocomplete="new-password" /></div>
           <div class="recover-actions">
-            <button type="button" class="btn brand" disabled={recoverBusy} onclick={() => saveUnlock().catch((err) => toast(err.message))}>Save recovery</button>
+            <button type="button" class="btn brand" disabled={recoverBusy} onclick={() => saveUnlock().catch((err) => toast(err.message))}>Save passphrase</button>
           </div>
         </section>
       {:else if page === 'account'}
@@ -978,8 +959,8 @@
           </div>
           <div class="acct-line">
             <div>
-              <span>Recovery</span>
-              <p>{ui.me?.recovery === 'code' ? 'Recovery code set' : ui.me?.recovery === 'pass' ? 'Passphrase set' : 'Not set up'}</p>
+              <span>Passphrase</span>
+              <p>{ui.me?.recovery === 'pass' ? 'Passphrase set' : 'Not set up'}</p>
             </div>
             <button type="button" class="acct-edit" onclick={() => (recoverOpen = true)}>Edit</button>
           </div>
