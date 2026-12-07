@@ -333,6 +333,33 @@ async function finishLogin(data) {
 
 let holdTicket = '';
 let holdVault = null;
+let holdPassword = '';
+
+async function keepRecoveryCopy(password, secret) {
+  if (!password || !secret) return;
+  try {
+    const view = await lockSecret(password, secret);
+    await api('/api/me/recovery/show', { method: 'POST', body: { password, view } });
+  } catch (_) { /* the account is open either way */ }
+}
+
+export async function revealRecovery(password) {
+  const typed = String(password || '');
+  if (!typed) throw new Error('Enter your password');
+  const local = ui.me?.id ? loadSecret(ui.me.id) : '';
+  const body = { password: typed };
+  if (local) body.view = await lockSecret(typed, local);
+  const data = await api('/api/me/recovery/show', { method: 'POST', body });
+  let secret = data.view ? await unlockSecret(typed, data.view) : '';
+  if (!secret && local) secret = local;
+  if (!secret) {
+    throw new Error(data.view
+      ? 'Password is wrong'
+      : 'This passkey was saved before it could be shown. Sign in with it on this device, then reveal it again.');
+  }
+  if (ui.me?.id) rememberSecret(ui.me.id, secret);
+  return { secret, kind: data.kind || '' };
+}
 
 function keepUnlock(data) {
   if (data.setup) {
@@ -353,6 +380,7 @@ function keepUnlock(data) {
 
 export async function login(email, password) {
   ui.authError = '';
+  holdPassword = String(password || '');
   let data;
   try {
     data = await api('/api/auth/login', { method: 'POST', body: { email, password } });
@@ -377,6 +405,7 @@ export async function login(email, password) {
     } catch (_) { /* the account still opens */ }
   }
   if (keepUnlock(data)) return;
+  holdPassword = '';
   await finishLogin(data);
 }
 
@@ -407,7 +436,10 @@ export async function unlockAccount(secret) {
   }
   rememberVault(data.user.id, vault);
   rememberSecret(data.user.id, opened.secret);
+  const password = holdPassword;
+  holdPassword = '';
   await finishLogin(data);
+  await keepRecoveryCopy(password, opened.secret);
   pushVault().catch(() => {});
 }
 
@@ -441,6 +473,7 @@ export async function submitMfa(code) {
   ui.authError = '';
   const data = await api('/api/auth/mfa', { method: 'POST', body: { ticket: ui.mfa?.ticket, code } });
   if (keepUnlock(data)) return;
+  holdPassword = '';
   await finishLogin(data);
 }
 

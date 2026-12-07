@@ -4365,7 +4365,7 @@ function sessionFor(user, req) {
 function finishAuth(user, req, withView) {
   if (user.recovery === 'passkey' && user.vault && user.vault.wrapped) {
     const opened = sessionFor(user, req);
-    if (withView && user.recoveryView) opened.view = user.recoveryView;
+    if (withView && storedRecoveryView(user)) opened.view = storedRecoveryView(user);
     return opened;
   }
   return vaultGate(user);
@@ -4572,14 +4572,30 @@ app.post('/api/me/recovery', auth, (req, res) => {
   res.json({ ok: true, recovery: vault.kind, user: publicUser(req.user) });
 });
 
+function storedRecoveryView(user) {
+  const view = user && (user.recoveryView || user.view);
+  if (!view || typeof view !== 'object') return null;
+  const salt = String(view.salt || '');
+  const wrapped = String(view.wrapped || '');
+  if (salt.length < 8 || salt.length > 80 || wrapped.length < 16 || wrapped.length > 4000) return null;
+  return { salt, wrapped };
+}
+
 app.post('/api/me/recovery/show', auth, (req, res) => {
   if (!checkPassword(String(req.body && req.body.password || ''), req.user.passwordHash)) {
     return res.status(400).json({ error: 'Password is wrong' });
   }
+  if (!storedRecoveryView(req.user)) {
+    const view = cleanView(req.body || {});
+    if (view) {
+      req.user.recoveryView = view;
+      save(USERS_FILE, users);
+    }
+  }
   res.json({
     ok: true,
     kind: req.user.recovery || '',
-    view: req.user.recoveryView || null,
+    view: storedRecoveryView(req.user),
   });
 });
 

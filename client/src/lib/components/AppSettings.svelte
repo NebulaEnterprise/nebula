@@ -1,9 +1,9 @@
 <script>
   import { prefs, setPref, savePrefs } from '../prefs.svelte.js';
-  import { ui, toast, friendAct, saveRecovery } from '../state.svelte.js';
+  import { ui, toast, friendAct, saveRecovery, revealRecovery } from '../state.svelte.js';
   import { api } from '../api.js';
   import { look, setLook } from '../look.svelte.js';
-  import { recoveryCode, unlockSecret } from '../vault.js';
+  import { recoveryCode } from '../vault.js';
 
   let { page = 'messages' } = $props();
 
@@ -98,11 +98,8 @@
     if (!typed) return toast('Enter your password');
     busy = true;
     try {
-      const data = await api('/api/me/recovery/show', { method: 'POST', body: { password: typed } });
-      if (!data.view) throw new Error('This account does not have a passkey that can be shown.');
-      const secret = await unlockSecret(typed, data.view);
-      if (!secret) throw new Error('Password is wrong');
-      shownCode = secret;
+      const opened = await revealRecovery(typed);
+      shownCode = opened.secret;
       askPassword = false;
       revealPassword = '';
     } catch (err) { toast(err.message); }

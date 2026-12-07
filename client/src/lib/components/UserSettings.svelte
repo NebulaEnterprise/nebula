@@ -2,8 +2,8 @@
   import { ChevronLeft, ChevronRight, X, Check, User, AtSign, Tags, Smile, Clock, Circle, Palette, Shield, Eye, EyeOff, Image, Images, Music, Moon, Sun, Sparkles, Droplet, Monitor, Award, Code, Flag, Plus, Users, KeyRound, Volume2, Headphones, Keyboard, Languages, Cake, MapPin, Link, Briefcase, Heart, Layers, MessageSquare, Database, Accessibility } from '@lucide/svelte';
   import Language from './Language.svelte';
   import { t } from '../i18n.svelte.js';
-  import { ui, nowClock, saveMe, logout, toast, saveRecovery, savedAccounts, switchAccount, addAccount } from '../state.svelte.js';
-  import { loadSecret, recoveryCode, unlockSecret } from '../vault.js';
+  import { ui, nowClock, saveMe, logout, toast, saveRecovery, revealRecovery, savedAccounts, switchAccount, addAccount } from '../state.svelte.js';
+  import { loadSecret, recoveryCode } from '../vault.js';
   import { profileSeen } from '../seen.js';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
@@ -65,12 +65,9 @@
     if (!recoverPassword) throw new Error('Enter your password');
     recoverBusy = true;
     try {
-      const data = await api('/api/me/recovery/show', { method: 'POST', body: { password: recoverPassword } });
-      if (!data.view) throw new Error('Save a new recovery secret first. This one was stored before it could be shown.');
-      const secret = await unlockSecret(recoverPassword, data.view);
-      if (!secret) throw new Error('Password is wrong');
-      revealed = secret;
-      if (data.kind === 'code' || data.kind === 'pass') recoverMethod = data.kind;
+      const opened = await revealRecovery(recoverPassword);
+      revealed = opened.secret;
+      if (opened.kind === 'code' || opened.kind === 'pass') recoverMethod = opened.kind;
       recoverPassword = '';
     } finally {
       recoverBusy = false;
