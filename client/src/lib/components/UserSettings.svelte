@@ -1482,7 +1482,7 @@
                 <div class="look-panel">
                   <div class="bio-compose">
                     <button type="button" class="bio-emoji" title="Emoji" onclick={() => (bioEmojiOpen = !bioEmojiOpen)}>{splitBio(form.bio).emoji || '😀'}</button>
-                    <input value={splitBio(form.bio).text} maxlength="29" placeholder="A short line" oninput={(event) => setBioText(event.currentTarget.value)} />
+                    <input value={splitBio(form.bio).text} maxlength="100" placeholder="A short line" oninput={(event) => setBioText(event.currentTarget.value)} />
                   </div>
                   {#if bioEmojiOpen}
                     <div class="bio-emoji-grid">

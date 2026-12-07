@@ -1,19 +1,25 @@
 <script>
-  import { Compass, LogOut, Menu, MessageSquare, Palette, Plus, Server, Settings, User, Users, X } from '@lucide/svelte';
+  import { Check, Compass, LogOut, Menu, MessageSquare, Palette, Plus, Server, Settings, User, Users } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
   import NameExtras from './NameExtras.svelte';
-  import { ui, showFriends, showMessages, showServers, showDiscover, openDm, phoneBrowse, logout, savedAccounts, switchAccount, addAccount, saveBio, toast } from '../state.svelte.js';
-  import { shortBio } from '../format.js';
+  import { ui, showFriends, showMessages, showServers, showDiscover, openDm, phoneBrowse, logout, savedAccounts, switchAccount, addAccount, saveBio, saveStatus, toast } from '../state.svelte.js';
   import { t } from '../i18n.svelte.js';
+
+  const STATUSES = [
+    { id: 'online', label: 'Online' },
+    { id: 'idle', label: 'Idle' },
+    { id: 'dnd', label: 'Do Not Disturb' },
+    { id: 'offline', label: 'Invisible' },
+  ];
 
   $effect(() => {
     if (!accountOpen) return;
-    const onKey = (event) => { if (event.key === 'Escape') accountOpen = false; };
+    const onKey = (event) => { if (event.key === 'Escape') closeAccount(); };
     const away = (event) => {
       const node = event.target;
       if (node instanceof Element && node.closest('.rail-account, .rail-menu')) return;
-      accountOpen = false;
+      closeAccount();
     };
     window.addEventListener('keydown', onKey);
     window.addEventListener('pointerdown', away);
@@ -34,29 +40,28 @@
   }, 0));
   const peopleUnread = $derived((ui.incoming || []).length);
   let accountOpen = $state(false);
-  let bioEditing = $state(false);
   let bioDraft = $state('');
   let bioBusy = $state(false);
+  let statusBusy = $state(false);
   const otherAccounts = $derived(savedAccounts().filter((row) => row.id !== ui.me?.id));
+  const myStatus = $derived.by(() => {
+    const choice = ui.me?.statusChoice || ui.me?.status;
+    return STATUSES.some((row) => row.id === choice) ? choice : 'online';
+  });
 
   function openAccountPage(page) {
-    accountOpen = false;
-    bioEditing = false;
+    closeAccount();
     ui.userPage = page;
     ui.userSettings = true;
   }
 
-  function startBio() {
-    bioDraft = ui.me?.bio || '';
-    bioEditing = true;
-  }
-
   async function commitBio() {
     if (bioBusy) return;
+    if (bioDraft === (ui.me?.bio || '')) return;
     bioBusy = true;
     try {
-      await saveBio(bioDraft);
-      bioEditing = false;
+      const saved = await saveBio(bioDraft);
+      bioDraft = saved || '';
     } catch (err) {
       toast(err.message || 'Could not save bio');
     } finally {
@@ -64,9 +69,37 @@
     }
   }
 
-  async function pickAccount(id) {
+  function closeAccount() {
+    commitBio();
     accountOpen = false;
-    bioEditing = false;
+  }
+
+  function toggleAccount() {
+    if (accountOpen) {
+      closeAccount();
+      return;
+    }
+    bioDraft = ui.me?.bio || '';
+    accountOpen = true;
+  }
+
+  async function pickStatus(id) {
+    if (!ui.me || statusBusy || myStatus === id) return;
+    const previous = ui.me.statusChoice || ui.me.status || 'online';
+    statusBusy = true;
+    ui.me = { ...ui.me, statusChoice: id };
+    try {
+      await saveStatus(id);
+    } catch (err) {
+      if (ui.me) ui.me = { ...ui.me, statusChoice: previous };
+      toast(err.message || 'Could not update status');
+    } finally {
+      statusBusy = false;
+    }
+  }
+
+  async function pickAccount(id) {
+    closeAccount();
     try {
       await switchAccount(id);
     } catch (err) {
@@ -75,8 +108,7 @@
   }
 
   function startAdd() {
-    accountOpen = false;
-    bioEditing = false;
+    closeAccount();
     addAccount();
   }
 
@@ -88,7 +120,7 @@
 
   function messages() {
     ui.menuOpen = false;
-    accountOpen = false;
+    closeAccount();
     if (onMessages) {
       phoneBrowse();
       return;
@@ -100,7 +132,7 @@
 
   function people() {
     ui.menuOpen = false;
-    accountOpen = false;
+    closeAccount();
     if (onPeople) {
       phoneBrowse();
       return;
@@ -110,7 +142,7 @@
 
   function servers() {
     ui.menuOpen = false;
-    accountOpen = false;
+    closeAccount();
     if (ui.mode === 'servers') {
       phoneBrowse();
       return;
@@ -120,7 +152,7 @@
 
   function discover() {
     ui.menuOpen = false;
-    accountOpen = false;
+    closeAccount();
     if (onDiscover) {
       phoneBrowse();
       return;
@@ -134,7 +166,7 @@
 </script>
 
 <div class="rail-wrap">
-  <button type="button" class="rail-menu" title="Menu" aria-expanded={accountOpen} aria-haspopup="dialog" onclick={() => (accountOpen = !accountOpen)}>
+  <button type="button" class="rail-menu" title="Menu" aria-expanded={accountOpen} aria-haspopup="dialog" onclick={toggleAccount}>
     <Menu size={16} />
   </button>
   <aside class="rail">
@@ -163,7 +195,7 @@
   {#if accountOpen}
     <div class="rail-account" role="dialog" aria-label="Account">
       <div class="rail-account-head">
-        <Avatar user={ui.me} size={42} />
+        <Avatar user={ui.me} size={56} />
         <div class="rail-account-id">
           <span class="name-row">
             <strong><Name user={ui.me} /></strong>
@@ -171,32 +203,34 @@
           </span>
           <em>@{ui.me?.username}</em>
         </div>
-        <button type="button" class="rail-account-x" aria-label="Close" onclick={() => (accountOpen = false)}><X size={16} /></button>
       </div>
-      {#if bioEditing}
-        <form class="rail-bio-edit" onsubmit={(event) => { event.preventDefault(); commitBio(); }}>
-          <input bind:value={bioDraft} maxlength="29" placeholder="Add a bio" aria-label="Bio" />
-          <button type="submit" disabled={bioBusy}>Save</button>
-        </form>
-      {:else}
-        <button type="button" class="rail-bio" onclick={startBio}>{shortBio(ui.me?.bio) || 'Add a bio'}</button>
-      {/if}
-      <div class="rail-account-rule"></div>
+      <label class="rail-bio">
+        <input bind:value={bioDraft} maxlength="100" placeholder="Add a bio..." aria-label="Bio" onblur={commitBio} onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); } }} />
+        <span>{bioDraft.length}/100</span>
+      </label>
+      <div class="rail-statuses" role="listbox" aria-label="Status">
+        {#each STATUSES as row (row.id)}
+          <button type="button" class="rail-status" class:on={myStatus === row.id} role="option" aria-selected={myStatus === row.id} onclick={() => pickStatus(row.id)}>
+            <i class="dot {row.id}"></i>
+            <span>{t(row.label)}</span>
+            {#if myStatus === row.id}<Check size={16} />{/if}
+          </button>
+        {/each}
+      </div>
       {#each otherAccounts as row (row.id)}
         <button type="button" class="rail-acct" onclick={() => pickAccount(row.id)}>
-          <Avatar user={row} size={28} />
+          <Avatar user={row} size={28} dot={false} />
           <span>
             <strong>{row.displayName || row.username}</strong>
             <em>@{row.username}</em>
           </span>
         </button>
       {/each}
-      <button type="button" class="rail-acct add" onclick={startAdd}><Plus size={18} /> Add account</button>
-      <div class="rail-account-rule"></div>
-      <button type="button" onclick={() => openAccountPage('profile')}><User size={18} /> {t('My Profile')}</button>
-      <button type="button" onclick={() => openAccountPage('profile')}><Settings size={18} /> {t('Settings')}</button>
-      <button type="button" onclick={() => openAccountPage('theme')}><Palette size={18} /> {t('Appearance')}</button>
-      <button type="button" class="out" onclick={() => { accountOpen = false; logout(); }}><LogOut size={18} /> {t('Log Out')}</button>
+      <button type="button" class="rail-account-action" onclick={startAdd}><Plus size={18} /> Add account</button>
+      <button type="button" class="rail-account-action" onclick={() => openAccountPage('profile')}><User size={18} /> {t('My Profile')}</button>
+      <button type="button" class="rail-account-action" onclick={() => openAccountPage('profile')}><Settings size={18} /> {t('Settings')}</button>
+      <button type="button" class="rail-account-action" onclick={() => openAccountPage('theme')}><Palette size={18} /> {t('Appearance')}</button>
+      <button type="button" class="rail-account-action out" onclick={() => { closeAccount(); logout(); }}><LogOut size={18} /> {t('Log Out')}</button>
     </div>
   {/if}
 </div>

@@ -4747,6 +4747,26 @@ function wireOverlay() {
   if (typeof desk.onOverlaySend === 'function') desk.onOverlaySend((text) => { sendOverlayMessage(text); });
 }
 
+export async function saveStatus(status) {
+  const next = ['online', 'idle', 'dnd', 'offline'].includes(status) ? status : 'online';
+  const data = await api('/api/me', { method: 'PATCH', body: { status: next } });
+  if (!ui.me) return next;
+  const saved = data.user?.statusChoice || next;
+  ui.me = {
+    ...ui.me,
+    status: data.user?.status ?? ui.me.status,
+    statusChoice: saved,
+    lastSeen: data.user?.lastSeen ?? ui.me.lastSeen,
+    onlineUntil: data.user?.onlineUntil ?? ui.me.onlineUntil,
+  };
+  ui.members = ui.members.map((member) => member.id === ui.me.id ? { ...member, status: ui.me.status, lastSeen: ui.me.lastSeen, onlineUntil: ui.me.onlineUntil } : member);
+  if (ui.popout?.user?.id === ui.me.id) {
+    ui.popout = { ...ui.popout, user: { ...ui.popout.user, status: ui.me.status, lastSeen: ui.me.lastSeen, onlineUntil: ui.me.onlineUntil } };
+  }
+  rememberAccount(ui.me, localStorage.getItem('dc_token') || '');
+  return saved;
+}
+
 export async function saveBio(text) {
   const bio = shortBio(text);
   const data = await api('/api/me', { method: 'PATCH', body: { bio } });

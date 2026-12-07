@@ -2171,7 +2171,7 @@ function listMember(g, u, viewer) {
     bannerUrl: mediaUrl(u, 'banner'),
     avatarColor: u.avatarColor || '#7c5cff',
     accentColor: u.accentColor || '#7c5cff',
-    bio: String(u.bio || '').replace(/\s+/g, ' ').trim().slice(0, 29),
+    bio: String(u.bio || '').replace(/\s+/g, ' ').trim().slice(0, 100),
     status: seen.status,
     lastSeen: seen.lastSeen,
     seen: seen.seen,
@@ -3608,7 +3608,7 @@ function publicUser(u, viewer) {
     username: u.username,
     displayName: u.displayName || u.username,
     email: self ? String(u.email || '') : '',
-    bio: String(u.bio || '').replace(/\s+/g, ' ').trim().slice(0, 29),
+    bio: String(u.bio || '').replace(/\s+/g, ' ').trim().slice(0, 100),
     aboutMe: u.aboutMe || '',
     pronouns: u.pronouns || '',
     birthday: cleanBirthday(u.birthday),
@@ -5458,7 +5458,7 @@ app.patch('/api/me', auth, (req, res) => {
   if (aliases !== undefined) req.user.aliases = cleanAliases(aliases);
 
   if (displayName !== undefined) req.user.displayName = String(displayName).slice(0, 32);
-  if (bio !== undefined) req.user.bio = String(bio).replace(/\s+/g, ' ').trim().slice(0, 29);
+  if (bio !== undefined) req.user.bio = String(bio).replace(/\s+/g, ' ').trim().slice(0, 100);
   if (aboutMe !== undefined) req.user.aboutMe = String(aboutMe).slice(0, 190);
   if (pronouns !== undefined) req.user.pronouns = String(pronouns).slice(0, 40);
   const detailBody = req.body || {};
