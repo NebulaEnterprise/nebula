@@ -3,7 +3,6 @@ const THEMES_KEY = 'nebula-themes';
 const DB = 'nebula-look';
 const SHARE_ORIGIN = 'https://nebulaapp.space';
 let objectUrl = '';
-export const wall = $state({ href: '' });
 
 function openDb() {
   return new Promise((resolve, reject) => {
@@ -86,19 +85,14 @@ function hexAlpha(hex, alpha) {
 
 function wallpaperFile() {
   if (look.background === 'night') return 'look/night.jpg?v=1';
-  if (look.background === 'horizon') return 'look/horizon.jpg?v=3';
+  if (look.background === 'horizon') return 'look/horizon.jpg?v=1';
   return 'space.png?v=3';
 }
 
-function wallpaperHref() {
-  if (objectUrl) return objectUrl;
-  if (typeof look.background === 'string' && look.background.startsWith('data:')) return look.background;
-  try { return new URL(wallpaperFile(), document.baseURI).href; } catch { return ''; }
-}
-
 function wallpaper() {
-  const href = wallpaperHref();
-  return href ? `url("${href}")` : 'none';
+  if (objectUrl) return `url("${objectUrl}")`;
+  if (typeof look.background === 'string' && look.background.startsWith('data:')) return `url("${look.background}")`;
+  try { return `url("${new URL(wallpaperFile(), document.baseURI).href}")`; } catch { return 'none'; }
 }
 
 function panelAlpha() {
@@ -127,7 +121,6 @@ export function applyLook() {
   root.style.setProperty('--bg-active', hexAlpha(accent, 0.28));
   root.style.setProperty('--ui-size', SIZES[look.textSize] || '14px');
   root.style.setProperty('--panel-alpha', String(panelAlpha()));
-  wall.href = wallpaperHref();
   root.style.setProperty('--app-wallpaper', wallpaper());
   root.style.removeProperty('--bg-main');
   root.classList.toggle('app-blur', !!look.blur);
