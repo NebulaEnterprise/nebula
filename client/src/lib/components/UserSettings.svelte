@@ -1,5 +1,5 @@
 <script>
-  import { ChevronLeft, ChevronRight, X, Check, User, AtSign, Tags, Smile, Clock, Circle, Palette, Shield, Eye, EyeOff, Image, Images, Music, Moon, Sun, Sparkles, Droplet, Monitor, Award, Code, Flag, Plus, Users, KeyRound, Volume2, Headphones, Keyboard, Languages, Cake, MapPin, Link, Briefcase, Heart, Layers, MessageSquare, Database, Accessibility } from '@lucide/svelte';
+  import { ChevronLeft, ChevronRight, X, Check, User, AtSign, Tags, Smile, Clock, Circle, Palette, Shield, Eye, EyeOff, Image, Images, Music, Moon, Sun, Sparkles, Droplet, Monitor, Award, Code, Flag, Plus, Users, KeyRound, Volume2, Headphones, Keyboard, Languages, Cake, MapPin, Link, Briefcase, Heart, Layers, MessageSquare, Accessibility } from '@lucide/svelte';
   import Language from './Language.svelte';
   import { t } from '../i18n.svelte.js';
   import { ui, nowClock, saveMe, logout, toast, saveRecovery, revealRecovery, savedAccounts, switchAccount, addAccount } from '../state.svelte.js';
@@ -74,7 +74,7 @@
     }
   }
 
-  const titles = { profile: 'Profile', look: 'Appearance', theme: 'Theme', privacy: 'Privacy', account: 'Account', admin: 'Admin', accounts: 'Switch accounts', developer: 'Developer', devdocs: 'Developers', media: 'Media', sounds: 'Sounds', voice: 'Voice & Audio', keybinds: 'Keybinds', desktop: 'Desktop app', overlay: 'Overlay', language: 'Language', messages: 'Chat & Messages', security: 'Security', social: 'Friends & Social', access: 'Accessibility', data: 'Data & Storage' };
+  const titles = { profile: 'Profile', look: 'Appearance', theme: 'Theme', privacy: 'Privacy', account: 'Account', admin: 'Admin', accounts: 'Switch accounts', developer: 'Developer', devdocs: 'Developers', media: 'Media', sounds: 'Sounds', voice: 'Voice & Audio', keybinds: 'Keybinds', desktop: 'Desktop app', overlay: 'Overlay', language: 'Language', messages: 'Chat & Messages', security: 'Security', social: 'Friends & Social', access: 'Accessibility' };
   const desktopApp = typeof window !== 'undefined' && !!window.nebulaDesktop;
 
   async function useSaved(id) {
@@ -117,6 +117,21 @@
     : ''
   );
   const nameReady = $derived(nameStatus === 'available' || nameStatus === 'yours');
+
+  async function downloadData() {
+    try {
+      const [me, friends] = await Promise.all([
+        api('/api/me'),
+        api('/api/friends'),
+      ]);
+      const blob = new Blob([JSON.stringify({ user: me.user, friends: friends.friends, blocked: friends.blocked, savedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'nebula-data.json';
+      link.click();
+      URL.revokeObjectURL(link.href);
+    } catch (err) { toast(err.message); }
+  }
 
   function openAccount(kind) {
     accountDialog = kind;
@@ -225,7 +240,7 @@
   }
   let portalOpen = $state(false);
   let profilePart = $state('identity');
-  const page = $derived(ui.userPage === 'look' || ui.userPage === 'privacy' || !ui.userPage ? 'profile' : ui.userPage === 'advanced' ? 'developer' : ui.userPage === 'notify' ? 'sounds' : ui.userPage === 'alerts' ? 'messages' : ui.userPage);
+  const page = $derived(ui.userPage === 'look' || ui.userPage === 'privacy' || !ui.userPage ? 'profile' : ui.userPage === 'advanced' ? 'developer' : ui.userPage === 'notify' ? 'sounds' : ui.userPage === 'alerts' ? 'messages' : ui.userPage === 'data' ? 'account' : ui.userPage);
   $effect(() => {
     if (page !== 'account') {
       securityOpen = false;
@@ -854,7 +869,6 @@
       <button class:on={page === 'security'} onclick={() => (ui.userPage = 'security')}><Shield size={16} /> Security</button>
       <button class:on={page === 'social'} onclick={() => (ui.userPage = 'social')}><Users size={16} /> Friends & Social</button>
       <button class:on={page === 'access'} onclick={() => (ui.userPage = 'access')}><Accessibility size={16} /> Accessibility</button>
-      <button class:on={page === 'data'} onclick={() => (ui.userPage = 'data')}><Database size={16} /> Data & Storage</button>
       <button class:on={page === 'sounds'} onclick={() => (ui.userPage = 'sounds')}><Volume2 size={16} /> {t('Sounds')}</button>
       <button class:on={page === 'voice'} onclick={() => (ui.userPage = 'voice')}><Headphones size={16} /> {t('Voice & Audio')}</button>
       <button class:on={page === 'keybinds'} onclick={() => (ui.userPage = 'keybinds')}><Keyboard size={16} /> {t('Keybinds')}</button>
@@ -970,6 +984,13 @@
             <button type="button" class="acct-edit" onclick={() => (recoverOpen = true)}>Edit</button>
           </div>
           <Security bind:open={securityOpen} />
+          <div class="acct-line">
+            <div>
+              <span>Your data</span>
+              <p class="acct-note">A JSON file with your profile, friends, and blocked list. It does not include your password.</p>
+            </div>
+            <button type="button" class="acct-edit" onclick={downloadData}>Download</button>
+          </div>
           <div class="acct-line acct-danger">
             <div>
               <span>Delete account</span>
@@ -1008,7 +1029,7 @@
         <Developer docs={page === 'devdocs'} portal={portalOpen || page === 'devdocs'} onopen={() => (portalOpen = true)} />
       {:else if page === 'media'}
         <Media />
-      {:else if page === 'messages' || page === 'security' || page === 'social' || page === 'access' || page === 'data'}
+      {:else if page === 'messages' || page === 'security' || page === 'social' || page === 'access'}
         <AppSettings {page} />
       {:else if page === 'sounds'}
         <Sounds />

@@ -12,7 +12,6 @@
   let shownCode = $state('');
   let askPassword = $state(false);
   let revealPassword = $state('');
-  let storage = $state('');
   let busy = $state(false);
 
   const messageChoices = [
@@ -25,22 +24,6 @@
     ['servers', 'People in my servers'],
     ['nobody', 'Nobody'],
   ];
-
-  $effect(() => {
-    if (page === 'data') loadStorage();
-  });
-
-  async function loadStorage() {
-    try {
-      if (!navigator.storage?.estimate) { storage = 'This browser does not report storage.'; return; }
-      const estimate = await navigator.storage.estimate();
-      const used = Math.round((estimate.usage || 0) / 1024 / 1024);
-      const quota = Math.round((estimate.quota || 0) / 1024 / 1024);
-      storage = quota ? `${used} MB used of about ${quota} MB` : `${used} MB used on this device`;
-    } catch (_) {
-      storage = 'Storage use is unavailable.';
-    }
-  }
 
   async function setPrivacy(body, ok) {
     try {
@@ -128,48 +111,6 @@
     try {
       await friendAct('unblock', { userId: person.id });
       toast('Unblocked ' + (person.displayName || person.username || 'that person'));
-    } catch (err) { toast(err.message); }
-  }
-
-  async function downloadData() {
-    try {
-      const [me, friends] = await Promise.all([
-        api('/api/me'),
-        api('/api/friends'),
-      ]);
-      const blob = new Blob([JSON.stringify({ user: me.user, friends: friends.friends, blocked: friends.blocked, savedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' });
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(blob);
-      link.download = 'nebula-data.json';
-      link.click();
-      URL.revokeObjectURL(link.href);
-    } catch (err) { toast(err.message); }
-  }
-
-  function exportChat() {
-    const rows = (ui.messages || []).filter((msg) => msg && !msg.pending).map((msg) => ({
-      id: msg.id,
-      at: msg.createdAt,
-      author: msg.author?.username || msg.author?.displayName || '',
-      content: msg.content || '',
-    }));
-    const blob = new Blob([JSON.stringify(rows, null, 2)], { type: 'application/json' });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = 'nebula-chat.json';
-    link.click();
-    URL.revokeObjectURL(link.href);
-    toast(rows.length ? 'Downloaded the chat you have open' : 'This chat has no messages to export');
-  }
-
-  async function clearCache() {
-    try {
-      if (window.caches) {
-        const keys = await caches.keys();
-        await Promise.all(keys.map((key) => caches.delete(key)));
-      }
-      toast('Cleared cached files on this device');
-      loadStorage();
     } catch (err) { toast(err.message); }
   }
 
@@ -317,32 +258,6 @@
     <div class="row">
       <div><strong>Keyboard navigation</strong><em>Draws a clear outline on the control you have focused.</em></div>
       <button type="button" class="switch" class:on={!!prefs.keyboardNav} aria-pressed={!!prefs.keyboardNav} onclick={() => setPref('keyboardNav', !prefs.keyboardNav)}><i></i></button>
-    </div>
-  {:else if page === 'data'}
-    <p class="lead">Copies of your data stay on this device until you download them.</p>
-    <div class="row">
-      <div><strong>Download your data</strong><em>A JSON file with your profile, friends, and blocked list. It does not include your password.</em></div>
-      <button type="button" class="btn" onclick={downloadData}>Download</button>
-    </div>
-    <div class="row">
-      <div><strong>Export chat history</strong><em>Downloads the messages currently open in this chat.</em></div>
-      <button type="button" class="btn" onclick={exportChat}>Export</button>
-    </div>
-    <div class="row">
-      <div><strong>Clear cached files</strong><em>Removes files the browser kept for Nebula. You stay signed in.</em></div>
-      <button type="button" class="btn" onclick={clearCache}>Clear</button>
-    </div>
-    <div class="row">
-      <div><strong>Automatic media downloads</strong><em>When off, staged videos do not start by themselves.</em></div>
-      <button type="button" class="switch" class:on={prefs.autoMedia !== false} aria-pressed={prefs.autoMedia !== false} onclick={() => setPref('autoMedia', !(prefs.autoMedia !== false))}><i></i></button>
-    </div>
-    <div class="row">
-      <div><strong>Storage usage</strong><em>{storage || 'Checking this device…'}</em></div>
-      <button type="button" class="btn" onclick={loadStorage}>Refresh</button>
-    </div>
-    <div class="row">
-      <div><strong>Manage uploaded files</strong><em>Opens your Media library.</em></div>
-      <button type="button" class="btn" onclick={() => (ui.userPage = 'media')}>Open</button>
     </div>
   {/if}
 </div>
