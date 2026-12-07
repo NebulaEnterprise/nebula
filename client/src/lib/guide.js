@@ -200,7 +200,7 @@ const pages = {
       list([
         { lead: 'Profile.', text: 'Name, picture, about, status, badges, and who can reach you.', id: 'profile' },
         { lead: 'Theme.', text: 'App colors. Profile colors stay on the profile.' },
-        { lead: 'Language.', text: 'The language of the app.' },
+        { lead: 'Language.', text: 'The language of the app. Right to left is a switch, and the layout stays left to right until it is on.' },
         { lead: 'Sounds.', text: 'Which events make a sound.' },
         { lead: 'Voice & Audio.', text: 'Microphone, speakers, and whether you join a call muted.' },
         { lead: 'Keybinds.', text: 'Shortcuts, including push to talk, mute, and the quick switcher.' },
@@ -671,7 +671,7 @@ const pages = {
         { lead: 'Profile.', text: 'Identity, looks, about, badges, and privacy.', id: 'profile' },
         { lead: 'Media.', text: 'How pictures and files are handled.' },
         { lead: 'Theme.', text: 'App colors. Profile colors stay on the profile.' },
-        { lead: 'Language.', text: 'The language of the app.' },
+        { lead: 'Language.', text: 'The language of the app. Right to left is a switch, and the layout stays left to right until it is on.' },
         { lead: 'Sounds.', text: 'Which events make a sound.' },
         { lead: 'Voice & Audio.', text: 'Microphone, speakers, and whether you join muted.' },
         { lead: 'Keybinds.', text: 'Shortcuts. Click one, then press the keys or mouse button. Esc cancels.' },

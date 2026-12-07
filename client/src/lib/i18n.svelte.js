@@ -1,4 +1,5 @@
 const SAVED = 'nebula-lang';
+const RTL = 'nebula-rtl';
 
 export const languages = [
   { code: 'en', native: 'English', english: 'English', dir: 'ltr' },
@@ -62,21 +63,34 @@ function savedCode() {
   }
 }
 
-export const locale = $state({ code: 'en' });
+export const locale = $state({ code: 'en', rtl: false });
 
 export function languageByCode(code) {
   return byCode.get(String(code || '').toLowerCase()) || languages[0];
+}
+
+function savedRtl() {
+  try { return localStorage.getItem(RTL) === '1'; } catch (_) { return false; }
+}
+
+function paintDir() {
+  if (typeof document === 'undefined') return;
+  document.documentElement.lang = locale.code;
+  document.documentElement.dir = locale.rtl ? 'rtl' : 'ltr';
 }
 
 export function applyLanguage(code) {
   const next = matchLanguage(code);
   locale.code = next;
   try { localStorage.setItem(SAVED, next); } catch (_) {}
-  if (typeof document === 'undefined') return next;
-  const row = languageByCode(next);
-  document.documentElement.lang = next;
-  document.documentElement.dir = row.dir;
+  paintDir();
   return next;
+}
+
+export function setRightToLeft(on) {
+  locale.rtl = !!on;
+  try { localStorage.setItem(RTL, locale.rtl ? '1' : '0'); } catch (_) {}
+  paintDir();
 }
 
 export function t(text) {
@@ -105,6 +119,7 @@ const packs = {
     'Language': '语言', 'App language': '应用语言',
     'Pick a language. Menus, buttons, and the rest of Nebula follow it.': '选择一种语言。菜单、按钮和 Nebula 的其余部分都会跟着改变。',
     'Search languages': '搜索语言', 'Right to left': '从右到左',
+    'Turn this on to show menus and settings from right to left.': '打开后，菜单和设置会从右向左显示。',
     'Account': '账户', 'Appearance': '外观', 'Theme': '主题', 'Privacy': '隐私', 'Sounds': '声音',
     'Voice & Audio': '语音和音频', 'Keybinds': '快捷键', 'Desktop app': '桌面应用', 'Developer': '开发者', 'Developers': '开发者',
     'Admin': '管理', 'Switch accounts': '切换账户', 'Sign out': '退出登录', 'User settings': '用户设置', 'Nebula staff': 'Nebula 工作人员',
@@ -131,6 +146,7 @@ const packs = {
     'Language': '語言', 'App language': '應用程式語言',
     'Pick a language. Menus, buttons, and the rest of Nebula follow it.': '選擇一種語言。選單、按鈕和 Nebula 的其餘部分都會跟著改變。',
     'Search languages': '搜尋語言', 'Right to left': '由右至左',
+    'Turn this on to show menus and settings from right to left.': '開啟後，選單和設定會由右至左顯示。',
     'Account': '帳戶', 'Appearance': '外觀', 'Theme': '主題', 'Privacy': '隱私', 'Sounds': '音效',
     'Voice & Audio': '語音和音訊', 'Keybinds': '快速鍵', 'Desktop app': '桌面應用程式', 'Developer': '開發者', 'Developers': '開發者',
     'Admin': '管理', 'Switch accounts': '切換帳戶', 'Sign out': '登出', 'User settings': '使用者設定', 'Nebula staff': 'Nebula 工作人員',
@@ -157,6 +173,7 @@ const packs = {
     'Language': 'Idioma', 'App language': 'Idioma de la aplicación',
     'Pick a language. Menus, buttons, and the rest of Nebula follow it.': 'Elige un idioma. Los menús, los botones y el resto de Nebula lo seguirán.',
     'Search languages': 'Buscar idiomas', 'Right to left': 'De derecha a izquierda',
+    'Turn this on to show menus and settings from right to left.': 'Actívalo para mostrar los menús y los ajustes de derecha a izquierda.',
     'Account': 'Cuenta', 'Appearance': 'Apariencia', 'Theme': 'Tema', 'Privacy': 'Privacidad', 'Sounds': 'Sonidos',
     'Voice & Audio': 'Voz y audio', 'Keybinds': 'Atajos', 'Desktop app': 'Aplicación de escritorio', 'Developer': 'Desarrollador', 'Developers': 'Desarrolladores',
     'Admin': 'Admin', 'Switch accounts': 'Cambiar de cuenta', 'Sign out': 'Cerrar sesión', 'User settings': 'Ajustes de usuario', 'Nebula staff': 'Equipo de Nebula',
@@ -183,6 +200,7 @@ const packs = {
     'Language': 'भाषा', 'App language': 'ऐप की भाषा',
     'Pick a language. Menus, buttons, and the rest of Nebula follow it.': 'एक भाषा चुनें। मेनू, बटन और बाकी Nebula उसी का अनुसरण करेंगे।',
     'Search languages': 'भाषाएँ खोजें', 'Right to left': 'दाएँ से बाएँ',
+    'Turn this on to show menus and settings from right to left.': 'इसे चालू करें ताकि मेनू और सेटिंग दाएँ से बाएँ दिखें।',
     'Account': 'खाता', 'Appearance': 'दिखावट', 'Theme': 'थीम', 'Privacy': 'गोपनीयता', 'Sounds': 'ध्वनियाँ',
     'Voice & Audio': 'वॉइस और ऑडियो', 'Keybinds': 'कीबाइंड', 'Desktop app': 'डेस्कटॉप ऐप', 'Developer': 'डेवलपर', 'Developers': 'डेवलपर',
     'Admin': 'एडमिन', 'Switch accounts': 'खाते बदलें', 'Sign out': 'साइन आउट', 'User settings': 'उपयोगकर्ता सेटिंग्स', 'Nebula staff': 'Nebula स्टाफ',
@@ -209,6 +227,7 @@ const packs = {
     'Language': 'اللغة', 'App language': 'لغة التطبيق',
     'Pick a language. Menus, buttons, and the rest of Nebula follow it.': 'اختر لغة. القوائم والأزرار وبقية Nebula ستتبعها.',
     'Search languages': 'البحث في اللغات', 'Right to left': 'من اليمين إلى اليسار',
+    'Turn this on to show menus and settings from right to left.': 'فعّله لعرض القوائم والإعدادات من اليمين إلى اليسار.',
     'Account': 'الحساب', 'Appearance': 'المظهر', 'Theme': 'السمة', 'Privacy': 'الخصوصية', 'Sounds': 'الأصوات',
     'Voice & Audio': 'الصوت', 'Keybinds': 'اختصارات', 'Desktop app': 'تطبيق سطح المكتب', 'Developer': 'مطوّر', 'Developers': 'المطوّرون',
     'Admin': 'إدارة', 'Switch accounts': 'تبديل الحسابات', 'Sign out': 'تسجيل الخروج', 'User settings': 'إعدادات المستخدم', 'Nebula staff': 'فريق Nebula',
@@ -235,6 +254,7 @@ const packs = {
     'Language': 'Langue', 'App language': 'Langue de l’application',
     'Pick a language. Menus, buttons, and the rest of Nebula follow it.': 'Choisissez une langue. Les menus, les boutons et le reste de Nebula suivront.',
     'Search languages': 'Rechercher une langue', 'Right to left': 'De droite à gauche',
+    'Turn this on to show menus and settings from right to left.': 'Activez-le pour afficher les menus et les réglages de droite à gauche.',
     'Account': 'Compte', 'Appearance': 'Apparence', 'Theme': 'Thème', 'Privacy': 'Confidentialité', 'Sounds': 'Sons',
     'Voice & Audio': 'Voix et audio', 'Keybinds': 'Raccourcis', 'Desktop app': 'Application de bureau', 'Developer': 'Développeur', 'Developers': 'Développeurs',
     'Admin': 'Admin', 'Switch accounts': 'Changer de compte', 'Sign out': 'Se déconnecter', 'User settings': 'Paramètres utilisateur', 'Nebula staff': 'Équipe Nebula',
@@ -261,6 +281,7 @@ const packs = {
     'Language': 'Idioma', 'App language': 'Idioma do aplicativo',
     'Pick a language. Menus, buttons, and the rest of Nebula follow it.': 'Escolha um idioma. Menus, botões e o resto do Nebula vão seguir.',
     'Search languages': 'Buscar idiomas', 'Right to left': 'Da direita para a esquerda',
+    'Turn this on to show menus and settings from right to left.': 'Ative para mostrar menus e configurações da direita para a esquerda.',
     'Account': 'Conta', 'Appearance': 'Aparência', 'Theme': 'Tema', 'Privacy': 'Privacidade', 'Sounds': 'Sons',
     'Voice & Audio': 'Voz e áudio', 'Keybinds': 'Atalhos', 'Desktop app': 'App para computador', 'Developer': 'Desenvolvedor', 'Developers': 'Desenvolvedores',
     'Admin': 'Admin', 'Switch accounts': 'Trocar de conta', 'Sign out': 'Sair', 'User settings': 'Configurações do usuário', 'Nebula staff': 'Equipe Nebula',
@@ -287,6 +308,7 @@ const packs = {
     'Language': 'Idioma', 'App language': 'Idioma da aplicação',
     'Pick a language. Menus, buttons, and the rest of Nebula follow it.': 'Escolhe um idioma. Os menus, os botões e o resto do Nebula seguem-no.',
     'Search languages': 'Procurar idiomas', 'Right to left': 'Da direita para a esquerda',
+    'Turn this on to show menus and settings from right to left.': 'Ative para mostrar os menus e as definições da direita para a esquerda.',
     'Account': 'Conta', 'Appearance': 'Aparência', 'Theme': 'Tema', 'Privacy': 'Privacidade', 'Sounds': 'Sons',
     'Voice & Audio': 'Voz e áudio', 'Keybinds': 'Atalhos', 'Desktop app': 'Aplicação para computador', 'Developer': 'Programador', 'Developers': 'Programadores',
     'Admin': 'Admin', 'Switch accounts': 'Mudar de conta', 'Sign out': 'Terminar sessão', 'User settings': 'Definições do utilizador', 'Nebula staff': 'Equipa Nebula',
@@ -313,6 +335,7 @@ const packs = {
     'Language': 'ভাষা', 'App language': 'অ্যাপের ভাষা',
     'Pick a language. Menus, buttons, and the rest of Nebula follow it.': 'একটি ভাষা বেছে নিন। মেনু, বোতাম এবং Nebula-র বাকি অংশ সেটি অনুসরণ করবে।',
     'Search languages': 'ভাষা খুঁজুন', 'Right to left': 'ডান থেকে বাম',
+    'Turn this on to show menus and settings from right to left.': 'চালু করলে মেনু ও সেটিংস ডান থেকে বামে দেখাবে।',
     'Account': 'অ্যাকাউন্ট', 'Appearance': 'চেহারা', 'Theme': 'থিম', 'Privacy': 'গোপনীয়তা', 'Sounds': 'শব্দ',
     'Voice & Audio': 'ভয়েস ও অডিও', 'Keybinds': 'কীবোর্ড শর্টকাট', 'Desktop app': 'ডেস্কটপ অ্যাপ', 'Developer': 'ডেভেলপার', 'Developers': 'ডেভেলপার',
     'Admin': 'অ্যাডমিন', 'Switch accounts': 'অ্যাকাউন্ট বদলান', 'Sign out': 'সাইন আউট', 'User settings': 'ব্যবহারকারীর সেটিংস', 'Nebula staff': 'Nebula কর্মী',
@@ -339,6 +362,7 @@ const packs = {
     'Language': 'Язык', 'App language': 'Язык приложения',
     'Pick a language. Menus, buttons, and the rest of Nebula follow it.': 'Выберите язык. Меню, кнопки и остальной Nebula переключатся на него.',
     'Search languages': 'Поиск языка', 'Right to left': 'Справа налево',
+    'Turn this on to show menus and settings from right to left.': 'Включите, чтобы меню и настройки шли справа налево.',
     'Account': 'Аккаунт', 'Appearance': 'Оформление', 'Theme': 'Тема', 'Privacy': 'Конфиденциальность', 'Sounds': 'Звуки',
     'Voice & Audio': 'Голос и звук', 'Keybinds': 'Клавиши', 'Desktop app': 'Приложение для компьютера', 'Developer': 'Разработчик', 'Developers': 'Разработчики',
     'Admin': 'Админ', 'Switch accounts': 'Сменить аккаунт', 'Sign out': 'Выйти', 'User settings': 'Настройки пользователя', 'Nebula staff': 'Команда Nebula',
@@ -365,6 +389,7 @@ const packs = {
     'Language': 'زبان', 'App language': 'ایپ کی زبان',
     'Pick a language. Menus, buttons, and the rest of Nebula follow it.': 'ایک زبان منتخب کریں۔ مینیو، بٹن اور باقی Nebula اسی کے مطابق ہوں گے۔',
     'Search languages': 'زبانیں تلاش کریں', 'Right to left': 'دائیں سے بائیں',
+    'Turn this on to show menus and settings from right to left.': 'اسے آن کریں تاکہ مینو اور سیٹنگز دائیں سے بائیں دکھیں۔',
     'Account': 'اکاؤنٹ', 'Appearance': 'ظاہری شکل', 'Theme': 'تھیم', 'Privacy': 'رازداری', 'Sounds': 'آوازیں',
     'Voice & Audio': 'آواز اور آڈیو', 'Keybinds': 'کی بائنڈز', 'Desktop app': 'ڈیسک ٹاپ ایپ', 'Developer': 'ڈویلپر', 'Developers': 'ڈویلپرز',
     'Admin': 'ایڈمن', 'Switch accounts': 'اکاؤنٹ بدلیں', 'Sign out': 'سائن آؤٹ', 'User settings': 'صارف کی ترتیبات', 'Nebula staff': 'Nebula عملہ',
@@ -391,6 +416,7 @@ const packs = {
     'Language': 'Bahasa', 'App language': 'Bahasa aplikasi',
     'Pick a language. Menus, buttons, and the rest of Nebula follow it.': 'Pilih bahasa. Menu, tombol, dan seluruh Nebula akan mengikutinya.',
     'Search languages': 'Cari bahasa', 'Right to left': 'Kanan ke kiri',
+    'Turn this on to show menus and settings from right to left.': 'Nyalakan agar menu dan pengaturan tampil dari kanan ke kiri.',
     'Account': 'Akun', 'Appearance': 'Tampilan', 'Theme': 'Tema', 'Privacy': 'Privasi', 'Sounds': 'Suara',
     'Voice & Audio': 'Suara dan audio', 'Keybinds': 'Tombol pintas', 'Desktop app': 'Aplikasi desktop', 'Developer': 'Pengembang', 'Developers': 'Pengembang',
     'Admin': 'Admin', 'Switch accounts': 'Ganti akun', 'Sign out': 'Keluar', 'User settings': 'Pengaturan pengguna', 'Nebula staff': 'Staf Nebula',
@@ -417,6 +443,7 @@ const packs = {
     'Language': 'Sprache', 'App language': 'Sprache der App',
     'Pick a language. Menus, buttons, and the rest of Nebula follow it.': 'Wähle eine Sprache. Menüs, Schaltflächen und der Rest von Nebula folgen ihr.',
     'Search languages': 'Sprachen suchen', 'Right to left': 'Von rechts nach links',
+    'Turn this on to show menus and settings from right to left.': 'Einschalten, damit Menüs und Einstellungen von rechts nach links laufen.',
     'Account': 'Konto', 'Appearance': 'Erscheinungsbild', 'Theme': 'Design', 'Privacy': 'Datenschutz', 'Sounds': 'Töne',
     'Voice & Audio': 'Sprache und Audio', 'Keybinds': 'Tastenbelegung', 'Desktop app': 'Desktop-App', 'Developer': 'Entwickler', 'Developers': 'Entwickler',
     'Admin': 'Admin', 'Switch accounts': 'Konto wechseln', 'Sign out': 'Abmelden', 'User settings': 'Benutzereinstellungen', 'Nebula staff': 'Nebula-Team',
@@ -443,6 +470,7 @@ const packs = {
     'Language': '言語', 'App language': 'アプリの言語',
     'Pick a language. Menus, buttons, and the rest of Nebula follow it.': '言語を選ぶと、メニューやボタンなど Nebula 全体がその言語になります。',
     'Search languages': '言語を検索', 'Right to left': '右から左',
+    'Turn this on to show menus and settings from right to left.': 'オンにすると、メニューと設定が右から左に表示されます。',
     'Account': 'アカウント', 'Appearance': '外観', 'Theme': 'テーマ', 'Privacy': 'プライバシー', 'Sounds': 'サウンド',
     'Voice & Audio': 'ボイスとオーディオ', 'Keybinds': 'キー設定', 'Desktop app': 'デスクトップアプリ', 'Developer': '開発者', 'Developers': '開発者',
     'Admin': '管理', 'Switch accounts': 'アカウントを切り替え', 'Sign out': 'ログアウト', 'User settings': 'ユーザー設定', 'Nebula staff': 'Nebula スタッフ',
@@ -469,6 +497,7 @@ const packs = {
     'Language': '언어', 'App language': '앱 언어',
     'Pick a language. Menus, buttons, and the rest of Nebula follow it.': '언어를 고르면 메뉴, 버튼, 그리고 Nebula의 나머지 부분이 그 언어로 바뀝니다.',
     'Search languages': '언어 검색', 'Right to left': '오른쪽에서 왼쪽',
+    'Turn this on to show menus and settings from right to left.': '켜면 메뉴와 설정이 오른쪽에서 왼쪽으로 표시됩니다.',
     'Account': '계정', 'Appearance': '모양', 'Theme': '테마', 'Privacy': '개인정보', 'Sounds': '소리',
     'Voice & Audio': '음성 및 오디오', 'Keybinds': '단축키', 'Desktop app': '데스크톱 앱', 'Developer': '개발자', 'Developers': '개발자',
     'Admin': '관리', 'Switch accounts': '계정 전환', 'Sign out': '로그아웃', 'User settings': '사용자 설정', 'Nebula staff': 'Nebula 스태프',
@@ -495,6 +524,7 @@ const packs = {
     'Language': 'Ngôn ngữ', 'App language': 'Ngôn ngữ ứng dụng',
     'Pick a language. Menus, buttons, and the rest of Nebula follow it.': 'Chọn một ngôn ngữ. Menu, nút và phần còn lại của Nebula sẽ theo ngôn ngữ đó.',
     'Search languages': 'Tìm ngôn ngữ', 'Right to left': 'Phải sang trái',
+    'Turn this on to show menus and settings from right to left.': 'Bật để menu và cài đặt hiển thị từ phải sang trái.',
     'Account': 'Tài khoản', 'Appearance': 'Giao diện', 'Theme': 'Chủ đề', 'Privacy': 'Quyền riêng tư', 'Sounds': 'Âm thanh',
     'Voice & Audio': 'Giọng nói và âm thanh', 'Keybinds': 'Phím tắt', 'Desktop app': 'Ứng dụng máy tính', 'Developer': 'Nhà phát triển', 'Developers': 'Nhà phát triển',
     'Admin': 'Quản trị', 'Switch accounts': 'Đổi tài khoản', 'Sign out': 'Đăng xuất', 'User settings': 'Cài đặt người dùng', 'Nebula staff': 'Nhân viên Nebula',
@@ -521,6 +551,7 @@ const packs = {
     'Language': 'Dil', 'App language': 'Uygulama dili',
     'Pick a language. Menus, buttons, and the rest of Nebula follow it.': 'Bir dil seç. Menüler, düğmeler ve Nebula’nın geri kalanı ona uyar.',
     'Search languages': 'Dil ara', 'Right to left': 'Sağdan sola',
+    'Turn this on to show menus and settings from right to left.': 'Menüler ve ayarlar sağdan sola görünsün diye açın.',
     'Account': 'Hesap', 'Appearance': 'Görünüm', 'Theme': 'Tema', 'Privacy': 'Gizlilik', 'Sounds': 'Sesler',
     'Voice & Audio': 'Ses ve ses düzeyi', 'Keybinds': 'Tuşlar', 'Desktop app': 'Masaüstü uygulaması', 'Developer': 'Geliştirici', 'Developers': 'Geliştiriciler',
     'Admin': 'Yönetici', 'Switch accounts': 'Hesap değiştir', 'Sign out': 'Çıkış yap', 'User settings': 'Kullanıcı ayarları', 'Nebula staff': 'Nebula ekibi',
@@ -547,6 +578,7 @@ const packs = {
     'Language': 'زبان', 'App language': 'زبان برنامه',
     'Pick a language. Menus, buttons, and the rest of Nebula follow it.': 'یک زبان انتخاب کنید. منوها، دکمه‌ها و بقیهٔ Nebula از آن پیروی می‌کنند.',
     'Search languages': 'جستجوی زبان‌ها', 'Right to left': 'راست به چپ',
+    'Turn this on to show menus and settings from right to left.': 'روشن کنید تا منوها و تنظیمات از راست به چپ نمایش داده شوند.',
     'Account': 'حساب', 'Appearance': 'ظاهر', 'Theme': 'پوسته', 'Privacy': 'حریم خصوصی', 'Sounds': 'صداها',
     'Voice & Audio': 'صدا و صوت', 'Keybinds': 'میانبرها', 'Desktop app': 'برنامهٔ رایانه', 'Developer': 'توسعه‌دهنده', 'Developers': 'توسعه‌دهندگان',
     'Admin': 'مدیر', 'Switch accounts': 'تعویض حساب', 'Sign out': 'خروج', 'User settings': 'تنظیمات کاربر', 'Nebula staff': 'تیم Nebula',
@@ -573,6 +605,7 @@ const packs = {
     'Language': 'Taal', 'App language': 'Taal van de app',
     'Pick a language. Menus, buttons, and the rest of Nebula follow it.': 'Kies een taal. Menu’s, knoppen en de rest van Nebula volgen die.',
     'Search languages': 'Talen zoeken', 'Right to left': 'Rechts naar links',
+    'Turn this on to show menus and settings from right to left.': 'Zet dit aan om menu’s en instellingen van rechts naar links te tonen.',
     'Account': 'Account', 'Appearance': 'Uiterlijk', 'Theme': 'Thema', 'Privacy': 'Privacy', 'Sounds': 'Geluiden',
     'Voice & Audio': 'Spraak en audio', 'Keybinds': 'Sneltoetsen', 'Desktop app': 'Desktop-app', 'Developer': 'Ontwikkelaar', 'Developers': 'Ontwikkelaars',
     'Admin': 'Beheer', 'Switch accounts': 'Account wisselen', 'Sign out': 'Afmelden', 'User settings': 'Gebruikersinstellingen', 'Nebula staff': 'Nebula-team',
@@ -599,6 +632,7 @@ const packs = {
     'Language': 'Lingua', 'App language': 'Lingua dell’app',
     'Pick a language. Menus, buttons, and the rest of Nebula follow it.': 'Scegli una lingua. Menu, pulsanti e il resto di Nebula la seguiranno.',
     'Search languages': 'Cerca lingue', 'Right to left': 'Da destra a sinistra',
+    'Turn this on to show menus and settings from right to left.': 'Attivalo per mostrare menu e impostazioni da destra a sinistra.',
     'Account': 'Account', 'Appearance': 'Aspetto', 'Theme': 'Tema', 'Privacy': 'Privacy', 'Sounds': 'Suoni',
     'Voice & Audio': 'Voce e audio', 'Keybinds': 'Scorciatoie', 'Desktop app': 'App desktop', 'Developer': 'Sviluppatore', 'Developers': 'Sviluppatori',
     'Admin': 'Admin', 'Switch accounts': 'Cambia account', 'Sign out': 'Esci', 'User settings': 'Impostazioni utente', 'Nebula staff': 'Team Nebula',
@@ -625,6 +659,7 @@ const packs = {
     'Language': 'ภาษา', 'App language': 'ภาษาของแอป',
     'Pick a language. Menus, buttons, and the rest of Nebula follow it.': 'เลือกภาษา เมนู ปุ่ม และส่วนที่เหลือของ Nebula จะเปลี่ยนตาม',
     'Search languages': 'ค้นหาภาษา', 'Right to left': 'ขวาไปซ้าย',
+    'Turn this on to show menus and settings from right to left.': 'เปิดเพื่อให้เมนูและการตั้งค่าแสดงจากขวาไปซ้าย',
     'Account': 'บัญชี', 'Appearance': 'รูปลักษณ์', 'Theme': 'ธีม', 'Privacy': 'ความเป็นส่วนตัว', 'Sounds': 'เสียง',
     'Voice & Audio': 'เสียงและเครื่องเสียง', 'Keybinds': 'ปุ่มลัด', 'Desktop app': 'แอปเดสก์ท็อป', 'Developer': 'นักพัฒนา', 'Developers': 'นักพัฒนา',
     'Admin': 'ผู้ดูแล', 'Switch accounts': 'สลับบัญชี', 'Sign out': 'ออกจากระบบ', 'User settings': 'การตั้งค่าผู้ใช้', 'Nebula staff': 'ทีม Nebula',
@@ -651,6 +686,7 @@ const packs = {
     'Language': 'Мова', 'App language': 'Мова застосунку',
     'Pick a language. Menus, buttons, and the rest of Nebula follow it.': 'Оберіть мову. Меню, кнопки та решта Nebula перейдуть на неї.',
     'Search languages': 'Пошук мови', 'Right to left': 'Справа наліво',
+    'Turn this on to show menus and settings from right to left.': 'Увімкніть, щоб меню й налаштування йшли справа наліво.',
     'Account': 'Обліковий запис', 'Appearance': 'Вигляд', 'Theme': 'Тема', 'Privacy': 'Приватність', 'Sounds': 'Звуки',
     'Voice & Audio': 'Голос і звук', 'Keybinds': 'Клавіші', 'Desktop app': 'Застосунок для комп’ютера', 'Developer': 'Розробник', 'Developers': 'Розробники',
     'Admin': 'Адмін', 'Switch accounts': 'Змінити обліковий запис', 'Sign out': 'Вийти', 'User settings': 'Налаштування користувача', 'Nebula staff': 'Команда Nebula',
@@ -677,6 +713,7 @@ const packs = {
     'Language': 'Język', 'App language': 'Język aplikacji',
     'Pick a language. Menus, buttons, and the rest of Nebula follow it.': 'Wybierz język. Menu, przyciski i reszta Nebuli się do niego dostosują.',
     'Search languages': 'Szukaj języka', 'Right to left': 'Od prawej do lewej',
+    'Turn this on to show menus and settings from right to left.': 'Włącz, aby menu i ustawienia szły od prawej do lewej.',
     'Account': 'Konto', 'Appearance': 'Wygląd', 'Theme': 'Motyw', 'Privacy': 'Prywatność', 'Sounds': 'Dźwięki',
     'Voice & Audio': 'Głos i dźwięk', 'Keybinds': 'Skróty', 'Desktop app': 'Aplikacja na komputer', 'Developer': 'Deweloper', 'Developers': 'Deweloperzy',
     'Admin': 'Admin', 'Switch accounts': 'Zmień konto', 'Sign out': 'Wyloguj', 'User settings': 'Ustawienia użytkownika', 'Nebula staff': 'Zespół Nebuli',
@@ -703,6 +740,7 @@ const packs = {
     'Language': 'Lugha', 'App language': 'Lugha ya programu',
     'Pick a language. Menus, buttons, and the rest of Nebula follow it.': 'Chagua lugha. Menyu, vitufe, na sehemu nyingine ya Nebula vitafuata.',
     'Search languages': 'Tafuta lugha', 'Right to left': 'Kulia kwenda kushoto',
+    'Turn this on to show menus and settings from right to left.': 'Washa ili menyu na mipangilio ionekane kutoka kulia kwenda kushoto.',
     'Account': 'Akaunti', 'Appearance': 'Muonekano', 'Theme': 'Mandhari', 'Privacy': 'Faragha', 'Sounds': 'Sauti',
     'Voice & Audio': 'Sauti na sauti', 'Keybinds': 'Vifungo', 'Desktop app': 'Programu ya kompyuta', 'Developer': 'Mtengenezaji', 'Developers': 'Watengenezaji',
     'Admin': 'Msimamizi', 'Switch accounts': 'Badilisha akaunti', 'Sign out': 'Toka', 'User settings': 'Mipangilio ya mtumiaji', 'Nebula staff': 'Timu ya Nebula',
@@ -729,6 +767,7 @@ const packs = {
     'Language': 'ژبه', 'App language': 'د اپ ژبه',
     'Pick a language. Menus, buttons, and the rest of Nebula follow it.': 'یوه ژبه وټاکئ. مینو، تڼۍ او پاتې Nebula به ورسره بدل شي.',
     'Search languages': 'ژبې ولټوئ', 'Right to left': 'له ښي څخه کیڼ ته',
+    'Turn this on to show menus and settings from right to left.': 'دا چالان کړئ ترڅو مینو او تنظیمات له ښي څخه کیڼ ته ښکاره شي.',
     'Account': 'حساب', 'Appearance': 'بڼه', 'Theme': 'موضوع', 'Privacy': 'محرمیت', 'Sounds': 'غږونه',
     'Voice & Audio': 'غږ او آډیو', 'Keybinds': 'لنډلارې', 'Desktop app': 'ډیسکټاپ اپ', 'Developer': 'پراختیا کوونکی', 'Developers': 'پراختیا کوونکي',
     'Admin': 'اداره', 'Switch accounts': 'حساب بدل کړئ', 'Sign out': 'وتل', 'User settings': 'د کارونکي تنظیمات', 'Nebula staff': 'د Nebula ټیم',
@@ -755,6 +794,7 @@ const packs = {
     'Language': 'Забон', 'App language': 'Забони барнома',
     'Pick a language. Menus, buttons, and the rest of Nebula follow it.': 'Забон интихоб кунед. Менюҳо, тугмаҳо ва боқимондаи Nebula ба он мегузаранд.',
     'Search languages': 'Ҷустуҷӯи забон', 'Right to left': 'Аз рост ба чап',
+    'Turn this on to show menus and settings from right to left.': 'Фаъол кунед, то меню ва танзимот аз рост ба чап нишон дода шаванд.',
     'Account': 'Ҳисоб', 'Appearance': 'Намуд', 'Theme': 'Мавзӯъ', 'Privacy': 'Махфият', 'Sounds': 'Садоҳо',
     'Voice & Audio': 'Овоз ва аудио', 'Keybinds': 'Тугмаҳо', 'Desktop app': 'Барномаи компютер', 'Developer': 'Таҳиягар', 'Developers': 'Таҳиягарон',
     'Admin': 'Маъмур', 'Switch accounts': 'Ивази ҳисоб', 'Sign out': 'Баромад', 'User settings': 'Танзимоти корбар', 'Nebula staff': 'Дастаи Nebula',
@@ -781,6 +821,7 @@ const packs = {
     'Language': 'Језик', 'App language': 'Језик апликације',
     'Pick a language. Menus, buttons, and the rest of Nebula follow it.': 'Изаберите језик. Менији, дугмад и остатак Nebula прате га.',
     'Search languages': 'Претражи језике', 'Right to left': 'Здесна налево',
+    'Turn this on to show menus and settings from right to left.': 'Укључите да би менији и подешавања ишли здесна налево.',
     'Account': 'Налог', 'Appearance': 'Изглед', 'Theme': 'Тема', 'Privacy': 'Приватност', 'Sounds': 'Звукови',
     'Voice & Audio': 'Глас и звук', 'Keybinds': 'Пречице', 'Desktop app': 'Апликација за рачунар', 'Developer': 'Програмер', 'Developers': 'Програмери',
     'Admin': 'Админ', 'Switch accounts': 'Промени налог', 'Sign out': 'Одјава', 'User settings': 'Корисничка подешавања', 'Nebula staff': 'Тим Nebula',
@@ -807,6 +848,7 @@ const packs = {
     'Language': 'Jezik', 'App language': 'Jezik aplikacije',
     'Pick a language. Menus, buttons, and the rest of Nebula follow it.': 'Izaberite jezik. Meniji, dugmad i ostatak Nebula prate ga.',
     'Search languages': 'Pretraži jezike', 'Right to left': 'Zdesna nalevo',
+    'Turn this on to show menus and settings from right to left.': 'Uključite da bi meniji i podešavanja išli zdesna nalevo.',
     'Account': 'Nalog', 'Appearance': 'Izgled', 'Theme': 'Tema', 'Privacy': 'Privatnost', 'Sounds': 'Zvukovi',
     'Voice & Audio': 'Glas i zvuk', 'Keybinds': 'Prečice', 'Desktop app': 'Aplikacija za računar', 'Developer': 'Programer', 'Developers': 'Programeri',
     'Admin': 'Admin', 'Switch accounts': 'Promeni nalog', 'Sign out': 'Odjava', 'User settings': 'Korisnička podešavanja', 'Nebula staff': 'Tim Nebula',
@@ -850,4 +892,5 @@ const more = {
 };
 for (const code of Object.keys(more)) Object.assign(packs[code], more[code]);
 
+locale.rtl = savedRtl();
 applyLanguage(savedCode());

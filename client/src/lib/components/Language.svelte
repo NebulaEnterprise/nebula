@@ -1,6 +1,6 @@
 <script>
   import { Check } from '@lucide/svelte';
-  import { languages, locale, applyLanguage, t } from '../i18n.svelte.js';
+  import { languages, locale, applyLanguage, setRightToLeft, t } from '../i18n.svelte.js';
 
   let q = $state('');
   const rows = $derived.by(() => {
@@ -16,6 +16,13 @@
 <section class="lang-page">
   <h2>{t('App language')}</h2>
   <p>{t('Pick a language. Menus, buttons, and the rest of Nebula follow it.')}</p>
+  <div class="lang-rtl">
+    <div>
+      <strong>{t('Right to left')}</strong>
+      <em>{t('Turn this on to show menus and settings from right to left.')}</em>
+    </div>
+    <button type="button" class="switch" class:on={locale.rtl} aria-pressed={locale.rtl} onclick={() => setRightToLeft(!locale.rtl)}><i></i></button>
+  </div>
   <input class="lang-search" placeholder={t('Search languages')} bind:value={q} />
   <div class="lang-list">
     {#each rows as row (row.code)}

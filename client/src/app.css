@@ -184,6 +184,13 @@ html[dir="rtl"] .shell { text-align: start; }
 .lang-page { max-width: 560px; display: flex; flex-direction: column; gap: 10px; }
 .lang-page h2 { margin: 0; font-size: 22px; }
 .lang-page p { margin: 0; color: var(--muted); }
+.lang-rtl {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line);
+  background: rgba(255,255,255,0.03);
+}
+.lang-rtl strong { display: block; font-size: 15px; }
+.lang-rtl em { display: block; margin-top: 4px; color: var(--muted); font-style: normal; font-size: 13px; line-height: 1.35; }
 .lang-search {
   height: 40px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1);
   background: #1a1b20; color: var(--text); padding: 0 12px;
