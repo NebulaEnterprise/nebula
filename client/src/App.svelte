@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { UserRound, Flag, Hash, FolderPlus, Bell, Pencil, Trash2, MicOff, HeadphoneOff, MessageSquare, Clock, Phone, X, Ban, DoorOpen, ChevronUp, ChevronDown } from '@lucide/svelte';
   import { ui, boot, unlockSound, copyText, staffReport, applySiteTitle, openPopout, muteRoom, roomMuted, togglePin, closeConversation, pinnedChats, developerMode, markChannelRead, deleteChannel, openVoiceRoom, pollActivity, confirmSwitch, cancelSwitch, canModerateMembers, guildAction, loadMembers, toast, stepTextChannel, markServerRead, reloadSettings } from './lib/state.svelte.js';
-  import { pullSharedTheme, wall } from './lib/look.svelte.js';
+  import { pullSharedTheme } from './lib/look.svelte.js';
   import { answerCall, declineCall, joinVoice, toggleMute, toggleDeafen } from './lib/voice.js';
   import { matchBind, isRecordingBind, pttKeyDown, pttChord, chordUsesMouse, mouseName } from './lib/keybinds.js';
   import { playEvent } from './lib/sounds.js';
@@ -405,7 +405,6 @@
   });
 </script>
 
-{#if wall.href}<img class="app-wall" alt="" src={wall.href} draggable="false" />{/if}
 <DesktopChrome />
 {#if ui.booting}
   <div class="boot" role="status" aria-label="Nebula">

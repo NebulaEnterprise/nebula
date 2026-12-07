@@ -1080,8 +1080,8 @@
           </div>
           <div class="look-line">
             <div class="copy">
-              <strong>Blur background</strong>
-              <em>Soften the wallpaper behind the panels.</em>
+              <strong>Glass panels</strong>
+              <em>Show the wallpaper through the panels.</em>
             </div>
             <button type="button" class="switch" class:on={look.blur} aria-pressed={look.blur} onclick={() => setLook({ blur: !look.blur })}><i></i></button>
           </div>
