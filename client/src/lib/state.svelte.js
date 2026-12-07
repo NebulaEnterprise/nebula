@@ -865,20 +865,74 @@ function lastChatLine(list) {
   return null;
 }
 
+function paintDmLine(id, snap) {
+  const key = String(id || '');
+  if (!key) return;
+  if (snap && snap.preview) dmSnippets.set(key, snap);
+  else dmSnippets.delete(key);
+  const current = ui.dms || [];
+  const row = current.find((dm) => dm.other && String(dm.other.id) === key);
+  if (!row) return;
+  const preview = snap && snap.preview ? snap.preview : '';
+  const lastId = snap && snap.lastId ? snap.lastId : '';
+  const updatedAt = snap && snap.updatedAt ? snap.updatedAt : row.updatedAt;
+  if (row.preview === preview && String(row.lastId || '') === String(lastId || '')) return;
+  ui.dms = current.map((dm) => {
+    if (!dm.other || String(dm.other.id) !== key) return dm;
+    return { ...dm, preview, updatedAt, lastId };
+  });
+}
+
+function pinOpenPreview(message) {
+  if (!message || !message.id || ui.mode !== 'dm' || !ui.dmUser || !ui.dmUser.id) return;
+  if (String(message.authorId || (message.author && message.author.id) || '') !== String(ui.me?.id || '')) return;
+  const id = String(ui.dmUser.id);
+  const prev = dmSnippets.get(id);
+  if (!prev || !prev.preview || prev.lastId) return;
+  paintDmLine(id, { ...prev, lastId: message.id });
+}
+
 function noteOpenDm(list) {
   if (ui.mode !== 'dm' || !ui.dmUser || !ui.dmUser.id) return;
-  const snap = lastChatLine(list);
-  if (!snap) return;
   const id = String(ui.dmUser.id);
-  dmSnippets.set(id, snap);
-  const current = ui.dms || [];
-  const row = current.find((dm) => dm.other && String(dm.other.id) === id);
-  if (!row) return;
-  if (row.preview === snap.preview && Number(row.updatedAt) === snap.updatedAt && (!snap.lastId || row.lastId === snap.lastId)) return;
-  ui.dms = current.map((dm) => {
-    if (!dm.other || String(dm.other.id) !== id) return dm;
-    return { ...dm, preview: snap.preview, updatedAt: snap.updatedAt || dm.updatedAt, lastId: snap.lastId || dm.lastId };
-  });
+  const snap = lastChatLine(list);
+  if (snap) {
+    paintDmLine(id, snap);
+    return;
+  }
+  const prev = dmSnippets.get(id);
+  const row = (ui.dms || []).find((dm) => dm.other && String(dm.other.id) === id);
+  const shownId = String((prev && prev.lastId) || (row && row.lastId) || '');
+  if (shownId && (list || []).some((msg) => msg && String(msg.id) === shownId)) return;
+  if (!shownId && prev && !prev.lastId) {
+    const holding = (list || []).some((msg) => msg && !msg.failed && (msg.pending || msg.locked || isSealedText(msg.content) || !!lineOf(msg)));
+    if (holding) return;
+  }
+  if (!prev && !(row && (row.preview || row.lastId))) return;
+  paintDmLine(id, null);
+}
+
+function dropDmPreview(messageId, roomId) {
+  const id = String(messageId || '');
+  if (!id) return;
+  const mine = String(ui.me?.id || '');
+  const room = String(roomId || '');
+  const keys = new Set();
+  if (room.startsWith('dm:') && mine) {
+    const other = room.slice(3).split(':').find((part) => part && part !== mine);
+    if (other) keys.add(other);
+  }
+  for (const [key, snap] of dmSnippets) {
+    if (snap && String(snap.lastId) === id) keys.add(key);
+  }
+  for (const dm of ui.dms || []) {
+    if (dm && dm.other && String(dm.lastId) === id) keys.add(String(dm.other.id));
+  }
+  for (const key of keys) {
+    const open = ui.mode === 'dm' && ui.dmUser && String(ui.dmUser.id) === key;
+    const log = (open ? ui.messages : (roomLogs.get('dm:' + key) || [])).filter((msg) => msg && String(msg.id) !== id);
+    paintDmLine(key, lastChatLine(log));
+  }
 }
 
 function sealedPreview(text) {
@@ -1614,8 +1668,13 @@ function showCached(id) {
 
 function rememberLog(id, list) {
   if (!id) return;
-  const clean = withoutDropped((list || []).filter((msg) => msg && !msg.pending && !msg.failed && !String(msg.id || '').startsWith('local-') && !isSealedText(msg.content)));
+  const source = list || [];
+  const clean = withoutDropped(source.filter((msg) => msg && !msg.pending && !msg.failed && !String(msg.id || '').startsWith('local-') && !isSealedText(msg.content)));
   const prev = roomLogs.get(id);
+  if (!source.length) {
+    roomLogs.delete(id);
+    return;
+  }
   if (!clean.length && prev && prev.length && logReady(prev)) return;
   if (!logReady(clean)) return;
   roomLogs.set(id, clean);
@@ -2004,11 +2063,13 @@ async function applySocketMessage(type, data) {
     return;
   }
   if (type === 'MESSAGE_DELETE') {
+    const messageId = String((data && (data.id || data.messageId || (data.message && data.message.id))) || '');
     const roomKey = currentRoom().replace(/^ch:/, '') || ui.channelId;
-    forgetMessage(data && data.id);
+    forgetMessage(messageId);
+    dropDmPreview(messageId, data && data.roomId);
     if (viewingRoom(data && data.roomId)) {
       noteOpenDm(ui.messages);
-      if (roomHeard[roomKey] === (data && data.id)) {
+      if (roomHeard[roomKey] === messageId) {
         const last = [...ui.messages].reverse().find((msg) => msg && !msg.pending && !msg.failed);
         roomHeard[roomKey] = last ? last.id : '';
       }
@@ -2024,7 +2085,10 @@ async function applySocketMessage(type, data) {
   const logKey = currentRoom();
   let message = await revealMessage(data.message);
   if (message && (message.locked || isSealedText(message.content))) message = await revealMessage(data.message);
-  if (!message || !message.id || message.locked || isSealedText(message.content) || droppedIds.has(String(message.id))) return;
+  if (!message || !message.id || message.locked || isSealedText(message.content) || droppedIds.has(String(message.id))) {
+    if (message && message.id && (message.locked || isSealedText(message.content))) pinOpenPreview(message);
+    return;
+  }
   const idx = ui.messages.findIndex((msg) => msg && msg.id === message.id);
   if (type === 'MESSAGE_UPDATE') {
     if (idx < 0) return;
@@ -2195,22 +2259,17 @@ async function watchChat() {
   let followed = '';
   while (true) {
     const looking = !!localStorage.getItem('dc_token') && (ui.mode === 'chat' || ui.mode === 'dm' || ui.mode === 'group' || ui.mode === 'thread');
-    if (gatewayReady()) {
+    const query = looking ? roomWatch() : {};
+    const key = JSON.stringify(query);
+    if (gatewayReady() && key !== followed) subscribeGateway(query);
+    if (key !== followed) {
+      followed = key;
       if (liveCtrl) {
         liveCtrl.abort();
         liveCtrl = null;
       }
-      const query = looking ? roomWatch() : {};
-      const key = JSON.stringify(query);
-      if (key !== followed) {
-        followed = key;
-        subscribeGateway(query);
-      }
-      await sleep(400);
-      continue;
     }
-    followed = '';
-    if (!looking || !gatewayStale()) {
+    if (!looking || (!gatewayReady() && !gatewayStale())) {
       await sleep(400);
       continue;
     }
@@ -2418,10 +2477,24 @@ export async function loadMessages(quiet, live) {
     const previousId = ui.messages.length ? ui.messages[ui.messages.length - 1].id : '';
     acceptTypers(data.typers || []);
     const where = roomWhere();
+    const serverCount = data.messages.length;
     await prepareRoom(where);
     let list = withoutDropped(await revealList(data.messages, where));
     if (list.some((msg) => msg && msg.locked)) list = withoutDropped(await revealList(data.messages, where));
     if (list.some((msg) => msg && (msg.locked || isSealedText(msg.content)))) {
+      const serverIds = new Set((data.messages || []).map((msg) => msg && String(msg.id || '')).filter(Boolean));
+      const kept = ui.messages.filter((msg) => {
+        if (!msg) return false;
+        if (msg.pending || msg.failed || String(msg.id || '').startsWith('local-')) return true;
+        return serverIds.has(String(msg.id));
+      });
+      if (kept.length !== ui.messages.length) {
+        ui.messages = kept;
+        rememberLog(currentRoom(), kept);
+        noteOpenDm(kept);
+        ui.chatLoading = false;
+        return 'changed';
+      }
       const cached = withoutDropped(roomLogs.get(currentRoom()));
       if (cached && logReady(cached) && cached.length) {
         if (!sameLog(ui.messages, cached)) ui.messages = cached.slice();
@@ -2448,7 +2521,15 @@ export async function loadMessages(quiet, live) {
     const roomKey = currentRoom().replace(/^ch:/, '') || ui.channelId;
     const logKey = currentRoom();
     const hadReal = ui.messages.some((msg) => msg && !msg.pending && !msg.failed && !String(msg.id || '').startsWith('local-'));
-    if (!list.length && hadReal) return 'same';
+    if (!list.length && hadReal && serverCount) return 'same';
+    if (!list.length && hadReal) {
+      const pending = ui.messages.filter((msg) => msg && String(msg.id || '').startsWith('local-') && (msg.roomKey === logKey || !msg.roomKey));
+      ui.messages = pending;
+      rememberLog(logKey, []);
+      noteOpenDm(pending);
+      ui.chatLoading = false;
+      return 'changed';
+    }
     if (newest && newest.id && ui.readHold !== roomKey) markSeen(roomKey, newest.id);
     const next = stitchLog(list, logKey);
     if (!sameLog(ui.messages, next)) ui.messages = next;
@@ -2613,6 +2694,7 @@ function settleSent(tempId, message) {
   }
   ui.messages = repairReplies(ui.messages);
   rememberLog(currentRoom(), ui.messages);
+  if (message && (message.locked || isSealedText(message.content))) pinOpenPreview(message);
   noteOpenDm(ui.messages);
 }
 
@@ -3329,6 +3411,8 @@ export async function removeMessage(messageId) {
     if (Array.isArray(list) && list.some((msg) => msg && String(msg.id) === id)) logs.push([key, list.slice()]);
   }
   forgetMessage(id);
+  const dmRoom = ui.mode === 'dm' && ui.me && ui.dmUser ? 'dm:' + [String(ui.me.id), String(ui.dmUser.id)].sort().join(':') : '';
+  dropDmPreview(id, dmRoom);
   noteOpenDm(ui.messages);
   if (roomHeard[roomKey] === id) {
     const last = [...ui.messages].reverse().find((msg) => msg && !msg.pending && !msg.failed);

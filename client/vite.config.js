@@ -7,7 +7,7 @@ export default defineConfig({
   server: {
     port: 4178,
     strictPort: true,
-    proxy: { '/api': 'http://127.0.0.1:3850' },
+    proxy: { '/api': { target: 'http://127.0.0.1:3850', ws: true } },
   },
   build: {
     outDir: '../dist',
