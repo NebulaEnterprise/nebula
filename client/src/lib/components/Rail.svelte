@@ -1,5 +1,5 @@
 <script>
-  import { ChevronRight, Compass, LogOut, Menu, MessageSquare, Palette, Plus, Server, Settings, User, Users, X } from '@lucide/svelte';
+  import { Compass, LogOut, Menu, MessageSquare, Palette, Plus, Server, Settings, User, Users, X } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
   import NameExtras from './NameExtras.svelte';
@@ -158,15 +158,6 @@
   <button class="rail-tab" class:on={onDiscover} title={t('Discover')} onclick={discover}>
     <Compass size={22} />
     <span>{t('Discover')}</span>
-  </button>
-  <div class="rail-spacer"></div>
-  <button class="rail-tab" class:on={ui.userSettings} title={t('Settings')} onclick={() => { ui.userPage = 'profile'; ui.userSettings = true; }}>
-    <Settings size={22} />
-    <span>{t('Settings')}</span>
-  </button>
-  <button type="button" class="rail-user" title={ui.me?.displayName || ui.me?.username || t('You')} onclick={() => openAccountPage('profile')}>
-    <Avatar user={ui.me} size={32} />
-    <ChevronRight size={14} />
   </button>
   </aside>
   {#if accountOpen}

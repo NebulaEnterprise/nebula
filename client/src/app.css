@@ -292,12 +292,6 @@ html:not(.app-blur) .thread-menu {
 }
 html.mac-frame .rail-menu { left: 76px; }
 .rail-menu:hover, .rail-menu[aria-expanded="true"] { color: #fff; background: rgba(255, 255, 255, 0.08); }
-.rail-user {
-  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 6px;
-  padding: 6px 8px; border-radius: 14px; background: #241838; color: #efeaf8; text-align: left;
-}
-.rail-user:hover { background: #2d2044; }
-.rail-user svg { flex-shrink: 0; color: #b7a8c9; }
 .rail-account {
   position: absolute; left: -8px; top: 8px; z-index: 92; width: 280px;
   padding: 6px; border-radius: 6px; display: flex; flex-direction: column; gap: 1px;
@@ -3429,11 +3423,10 @@ html.paint-mention .mention {
   .shell.phone-browse .rail { width: 100%; padding: 10px 6px; }
   .rail-menu { position: static; top: auto; left: auto; width: 42px; height: 36px; margin: 0; border-radius: 12px; }
   .rail-account { top: 0; }
-  .rail-tab span, .rail-user svg { display: none; }
+  .rail-tab span { display: none; }
   .rail-account { width: min(280px, calc(100vw - 96px)); }
   .rail-tab { min-height: 48px; width: 48px; }
   .rail-logo { width: 48px; height: 48px; }
-  .rail-user { justify-content: center; padding: 4px; }
   .dm-card, .pal-side, .hub-aside, .hub-strip { display: none; }
   .hub { grid-template-columns: 1fr; }
   .shell { --chrome: 0px; padding: 0; gap: 0; background: #100818; max-width: 100%; min-width: 0; }
