@@ -201,13 +201,15 @@
             <strong><Name user={ui.me} /></strong>
             <NameExtras user={ui.me} />
           </span>
-          <em>@{ui.me?.username}</em>
+          <span class="rail-sub">
+            <em>@{ui.me?.username}</em>
+            <label class="rail-bio">
+              <input bind:value={bioDraft} maxlength="100" placeholder="Add a bio..." aria-label="Bio" onblur={commitBio} onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); } }} />
+              <span>{bioDraft.length}/100</span>
+            </label>
+          </span>
         </div>
       </div>
-      <label class="rail-bio">
-        <input bind:value={bioDraft} maxlength="100" placeholder="Add a bio..." aria-label="Bio" onblur={commitBio} onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); } }} />
-        <span>{bioDraft.length}/100</span>
-      </label>
       <div class="rail-statuses" role="listbox" aria-label="Status">
         {#each STATUSES as row (row.id)}
           <button type="button" class="rail-status" class:on={myStatus === row.id} role="option" aria-selected={myStatus === row.id} onclick={() => pickStatus(row.id)}>
