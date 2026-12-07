@@ -1,5 +1,5 @@
 <script>
-  import { Check, ChevronRight, Compass, LogOut, Menu, MessageSquare, Palette, Plus, Server, Settings, User, Users } from '@lucide/svelte';
+  import { Check, ChevronRight, Compass, LogOut, Menu, MessageSquare, Plus, Server, Settings, Users } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
   import NameExtras from './NameExtras.svelte';
@@ -242,9 +242,7 @@
         </button>
       {/each}
       <button type="button" class="rail-account-action" onclick={startAdd}><Plus size={18} /> Add account</button>
-      <button type="button" class="rail-account-action" onclick={() => openAccountPage('profile')}><User size={18} /> {t('My Profile')}</button>
       <button type="button" class="rail-account-action" onclick={() => openAccountPage('profile')}><Settings size={18} /> {t('Settings')}</button>
-      <button type="button" class="rail-account-action" onclick={() => openAccountPage('theme')}><Palette size={18} /> {t('Appearance')}</button>
       <button type="button" class="rail-account-action out" onclick={() => { closeAccount(); logout(); }}><LogOut size={18} /> {t('Log Out')}</button>
     </div>
   {/if}
