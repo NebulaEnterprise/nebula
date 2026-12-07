@@ -375,7 +375,22 @@
   .row.stack { align-items: flex-start; flex-direction: column; }
   .row strong, .person strong { display: block; font-size: 15px; }
   .row em, .person em { display: block; margin-top: 4px; color: var(--muted); font-style: normal; font-size: 13px; }
-  .inline, .picks, .pair { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .inline, .pair { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .picks {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+  .picks .btn, .picks .btn.brand {
+    width: auto;
+    min-width: 0;
+    min-height: 40px;
+    padding: 8px 12px;
+    white-space: normal;
+    line-height: 1.25;
+    text-align: center;
+  }
   .inline label { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
   .inline input, .field input { background: var(--bg-elev, #21222b); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font: inherit; }
   .field { display: flex; flex-direction: column; gap: 6px; }
