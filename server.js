@@ -11859,6 +11859,7 @@ function git(args, timeout = 20000) {
 }
 
 let pulling = false;
+let restarting = false;
 async function pullUpdates() {
   if (pulling || !fs.existsSync(path.join(__dirname, '.git'))) return;
   pulling = true;
@@ -11873,7 +11874,7 @@ async function pullUpdates() {
     }
     const changed = await git(['diff', '--name-only', before, 'HEAD']);
     const files = String(changed || '').split('\n').map((file) => file.trim()).filter(Boolean);
-    const siteFile = (file) => /^(client\/|dist\/|assets\/)/.test(file) || file === 'index.html' || file === 'favicon.svg' || file.endsWith('.md');
+    const siteFile = (file) => /^(client\/|dist\/|assets\/|desktop\/)/.test(file) || file === 'index.html' || file === '404.html' || file === 'favicon.svg' || file === 'favicon.png' || file === 'CNAME' || file.endsWith('.md');
     const serverChanged = files.some((file) => !siteFile(file));
     if (!serverChanged) {
       console.log('  Site files updated from GitHub. Open pages will refresh themselves.');
@@ -11883,16 +11884,21 @@ async function pullUpdates() {
       const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
       await new Promise((resolve) => execFile(npm, ['install', '--omit=dev'], { cwd: __dirname, timeout: 120000 }, () => resolve()));
     }
-    console.log('  Server updated from GitHub. Restarting.');
-    const child = spawn(process.execPath, process.argv.slice(1), {
-      cwd: __dirname,
-      detached: process.platform !== 'win32',
-      stdio: 'inherit',
-      windowsHide: false,
-      env: { ...process.env, NEBULA_RESTART_DELAY: '800' },
-    });
-    child.unref();
-    process.exit(0);
+    if (restarting) return;
+    restarting = true;
+    await flushSaves();
+    console.log('  Server updated from GitHub. Restarting after open apps pick up the new site.');
+    setTimeout(() => {
+      const child = spawn(process.execPath, process.argv.slice(1), {
+        cwd: __dirname,
+        detached: process.platform !== 'win32',
+        stdio: 'inherit',
+        windowsHide: false,
+        env: { ...process.env, NEBULA_RESTART_DELAY: '800' },
+      });
+      child.unref();
+      process.exit(0);
+    }, 25000);
   } finally {
     pulling = false;
   }

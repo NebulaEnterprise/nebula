@@ -229,6 +229,10 @@ export function serverMuted() {
   return Number(localStorage.getItem('nebula-mute-' + ui.serverId) || 0) > Date.now();
 }
 
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export async function boot() {
   warmMedia();
   const token = localStorage.getItem('dc_token');
@@ -236,24 +240,39 @@ export async function boot() {
     ui.booting = false;
     return;
   }
+  let lastError = null;
   try {
-    const data = await api('/api/me');
-    if (!loadVault(data.user.id)) {
-      localStorage.removeItem('dc_token');
-      ui.me = null;
-      ui.booting = false;
-      return;
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      if (localStorage.getItem('dc_token') !== token) return;
+      try {
+        const data = await api('/api/me');
+        if (!data || !data.user || !data.user.id) throw new Error('Could not reach Nebula');
+        if (!loadVault(data.user.id)) {
+          localStorage.removeItem('dc_token');
+          ui.me = null;
+          return;
+        }
+        ui.me = takeMe(data.user);
+        if (noteSessionCount(data.user && data.user.sessionCount)) toast('A new sign-in was added to this account');
+        try { rememberAccount(data.user, token); } catch (_) {}
+        publishBox().catch(() => {});
+        warmMedia([data.user?.avatarUrl, data.user?.bannerUrl]);
+        primeMedia([data.user?.avatarUrl, data.user?.bannerUrl]);
+        await enterApp();
+        return;
+      } catch (err) {
+        if (localStorage.getItem('dc_token') !== token) return;
+        if (err && err.message === 'Session expired') {
+          forgetToken(token);
+          logout();
+          return;
+        }
+        lastError = err;
+        ui.me = null;
+        if (attempt < 3) await wait(800 * (attempt + 1));
+      }
     }
-    ui.me = takeMe(data.user);
-    if (noteSessionCount(data.user && data.user.sessionCount)) toast('A new sign-in was added to this account');
-    rememberAccount(data.user, token);
-    publishBox().catch(() => {});
-    warmMedia([data.user?.avatarUrl, data.user?.bannerUrl]);
-    primeMedia([data.user?.avatarUrl, data.user?.bannerUrl]);
-    await enterApp();
-  } catch {
-    forgetToken(token);
-    logout();
+    toast((lastError && lastError.message) || 'Could not reach Nebula');
   } finally {
     ui.booting = false;
   }

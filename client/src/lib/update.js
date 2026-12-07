@@ -25,7 +25,7 @@ function reloadFresh() {
   if (reloading) return;
   reloading = true;
   ui.link = 'updating';
-  const next = new URL('index.html', document.baseURI);
+  const next = new URL(location.href);
   next.searchParams.set('_nebula', String(Date.now()));
   setTimeout(() => location.replace(next.href), 600);
 }
