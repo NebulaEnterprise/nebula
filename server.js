@@ -3946,8 +3946,7 @@ function bundledYtDlp() {
 
 async function downloadWithYtDlp(pageUrl, destBase) {
   const bin = await bundledYtDlp();
-  const browsers = ['chrome', 'edge', 'brave', 'firefox', 'chromium'];
-  const tries = [[], ...browsers.map((name) => ['--cookies-from-browser', name])];
+  const tries = [[]];
   let needsSignIn = false;
   for (const extra of tries) {
     try {
@@ -4213,11 +4212,18 @@ function resolveFrontendDir() {
 const FRONTEND_DIR = resolveFrontendDir();
 
 const app = express();
+app.disable('x-powered-by');
 app.set('etag', false);
 app.use(cors({ maxAge: 7200 }));
 app.use((req, res, next) => {
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.set('X-Frame-Options', 'SAMEORIGIN');
+  next();
+});
+app.use((req, res, next) => {
   if (req.path === '/api/upload' || req.path === '/api/upload/part' || req.path === '/api/bot/v1/me/avatar') return next();
-  return express.json({ limit: '512mb' })(req, res, next);
+  return express.json({ limit: '8mb' })(req, res, next);
 });
 app.use('/api', (req, res, next) => {
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
@@ -4242,6 +4248,8 @@ app.post('/api/auth/request-code', async (req, res) => {
   if (reservedUsername(cleanUser)) return res.status(400).json({ error: 'That username is reserved' });
   if (!cleanEmail.includes('@')) return res.status(400).json({ error: 'Invalid email' });
   if (String(password).length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters' });
+  if (authLocked(authKey(cleanEmail))) return res.status(429).json({ error: 'Too many tries. Wait a few minutes and try again.' });
+  authMiss(authKey(cleanEmail));
 
   if (emailTaken(cleanEmail)) {
     return res.status(409).json({ error: 'Email already registered' });
@@ -4438,13 +4446,38 @@ app.post('/api/auth/verify', (req, res) => {
   res.json(made);
 });
 
+const authStrikes = new Map();
+function authKey(value) {
+  return String(value || '').trim().toLowerCase().slice(0, 120) || 'unknown';
+}
+function authLocked(key) {
+  const now = Date.now();
+  const hits = (authStrikes.get(key) || []).filter((at) => now - at < 15 * 60 * 1000);
+  authStrikes.set(key, hits);
+  return hits.length >= 8;
+}
+function authMiss(key) {
+  const now = Date.now();
+  const hits = (authStrikes.get(key) || []).filter((at) => now - at < 15 * 60 * 1000);
+  hits.push(now);
+  authStrikes.set(key, hits);
+  if (authStrikes.size > 5000) authStrikes.delete(authStrikes.keys().next().value);
+}
+function authClear(key) {
+  authStrikes.delete(key);
+}
+
 app.post('/api/auth/login', async (req, res) => {
   const raw = String((req.body && (req.body.email || req.body.username)) || '');
   const password = req.body && req.body.password;
+  const key = authKey(raw);
+  if (authLocked(key)) return res.status(429).json({ error: 'Too many tries. Wait a few minutes and try again.' });
   const user = await findLoginUser(raw, password);
   if (!user) {
+    authMiss(key);
     return res.status(400).json({ error: 'That email, username, or password is wrong' });
   }
+  authClear(key);
   const held = accountHold(user);
   if (held) {
     const kind = user.globalBan && user.disabled ? 'both' : user.globalBan ? 'ban' : user.disabled ? 'disabled' : '';
@@ -5145,13 +5178,15 @@ app.post('/api/upload/finish', auth, async (req, res) => {
   res.json({ ok: true, url, name: 'animation.gif' });
 });
 
-app.post('/api/upload', auth, express.raw({ type: () => true, limit: '512mb' }), async (req, res) => {
+const FILE_OK = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.mp4', '.webm', '.mov', '.m4a', '.mp3', '.opus', '.wav', '.ogg', '.pdf', '.txt', '.zip', '.bin']);
+app.post('/api/upload', auth, express.raw({ type: () => true, limit: '26mb' }), async (req, res) => {
   const slot = String(req.query.slot || '');
   if (slot === 'file') {
     const body = req.body;
     if (!Buffer.isBuffer(body) || !body.length) return res.status(400).json({ error: 'Choose a file' });
     if (body.length > 25 * 1024 * 1024) return res.status(413).json({ error: 'Files can be up to 25 MB' });
-    if (String(req.query.chat || '') === '1' && (body.length < 20 || body.subarray(0, 4).toString() !== 'NEB2')) {
+    const chatFile = String(req.query.chat || '') === '1';
+    if (chatFile && (body.length < 20 || body.subarray(0, 4).toString() !== 'NEB2')) {
       return res.status(400).json({ error: 'File must be encrypted' });
     }
     const safe = String(req.query.name || 'file').replace(/[^\w.\- ()]+/g, '').slice(0, 80) || 'file';
@@ -5165,9 +5200,12 @@ app.post('/api/upload', auth, express.raw({ type: () => true, limit: '512mb' }),
       else if (type.includes('mp4')) ext = '.mp4';
       else if (type.includes('webm')) ext = '.webm';
       else if (type.includes('quicktime')) ext = '.mov';
+      else if (type.includes('mpeg') || type.includes('mp3')) ext = '.mp3';
+      else if (type.includes('ogg')) ext = '.ogg';
+      else if (type.includes('wav')) ext = '.wav';
     }
-    const blocked = new Set(['.exe', '.bat', '.cmd', '.js', '.mjs', '.html', '.htm', '.svg', '.sh', '.msi']);
-    if (blocked.has(ext)) return res.status(400).json({ error: 'That file type is blocked' });
+    if (chatFile) ext = '.bin';
+    if (!FILE_OK.has(ext)) return res.status(400).json({ error: 'That file type is blocked' });
     let url = '';
     try {
       url = await storeUpload(body, ext, String(req.query.chat || '') === '1');
@@ -5325,6 +5363,8 @@ function safeUploadPath(req) {
 function sendBytes(req, res, buf, type) {
   const total = buf.length;
   res.set('Content-Type', type);
+  res.set('X-Content-Type-Options', 'nosniff');
+  if (type === 'application/octet-stream') res.set('Content-Disposition', 'attachment');
   res.set('Accept-Ranges', 'bytes');
   res.set('Cache-Control', 'private, max-age=604800');
   const header = String(req.headers.range || '');
@@ -5384,6 +5424,11 @@ app.use('/uploads', allowMedia, async (req, res, next) => {
   immutable: true,
   acceptRanges: true,
   setHeaders(res, filePath) {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    const lower = filePath.toLowerCase();
+    if (!/\.(png|jpe?g|gif|webp|mp4|webm|mov|m4a|mp3|opus|wav|ogg)$/.test(lower)) {
+      res.setHeader('Content-Disposition', 'attachment');
+    }
     if (filePath.endsWith('.m4a')) res.setHeader('Content-Type', 'audio/mp4');
     else if (filePath.endsWith('.webm')) res.setHeader('Content-Type', /song-/i.test(filePath) ? 'audio/webm' : 'video/webm');
     else if (filePath.endsWith('.mp4')) res.setHeader('Content-Type', 'video/mp4');
