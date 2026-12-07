@@ -1,5 +1,5 @@
 <script>
-  import { ChevronLeft, ChevronRight, X, Check, User, AtSign, Tags, Smile, Clock, Circle, Palette, Shield, Eye, EyeOff, Image, Images, Music, Moon, Sun, Sparkles, Droplet, Monitor, Award, Code, Flag, Plus, Users, KeyRound, Volume2, Headphones, Keyboard, Languages, Cake, MapPin, Link, Briefcase, Heart, Layers, Bell, MessageSquare, Database, Accessibility } from '@lucide/svelte';
+  import { ChevronLeft, ChevronRight, X, Check, User, AtSign, Tags, Smile, Clock, Circle, Palette, Shield, Eye, EyeOff, Image, Images, Music, Moon, Sun, Sparkles, Droplet, Monitor, Award, Code, Flag, Plus, Users, KeyRound, Volume2, Headphones, Keyboard, Languages, Cake, MapPin, Link, Briefcase, Heart, Layers, MessageSquare, Database, Accessibility } from '@lucide/svelte';
   import Language from './Language.svelte';
   import { t } from '../i18n.svelte.js';
   import { ui, nowClock, saveMe, logout, toast, saveRecovery, savedAccounts, switchAccount, addAccount } from '../state.svelte.js';
@@ -77,7 +77,7 @@
     }
   }
 
-  const titles = { profile: 'Profile', look: 'Appearance', theme: 'Theme', privacy: 'Privacy', account: 'Account', admin: 'Admin', accounts: 'Switch accounts', developer: 'Developer', devdocs: 'Developers', media: 'Media', sounds: 'Sounds', voice: 'Voice & Audio', keybinds: 'Keybinds', desktop: 'Desktop app', overlay: 'Overlay', language: 'Language', alerts: 'Notifications', messages: 'Chat & Messages', security: 'Security', social: 'Friends & Social', access: 'Accessibility', data: 'Data & Storage' };
+  const titles = { profile: 'Profile', look: 'Appearance', theme: 'Theme', privacy: 'Privacy', account: 'Account', admin: 'Admin', accounts: 'Switch accounts', developer: 'Developer', devdocs: 'Developers', media: 'Media', sounds: 'Sounds', voice: 'Voice & Audio', keybinds: 'Keybinds', desktop: 'Desktop app', overlay: 'Overlay', language: 'Language', messages: 'Chat & Messages', security: 'Security', social: 'Friends & Social', access: 'Accessibility', data: 'Data & Storage' };
   const desktopApp = typeof window !== 'undefined' && !!window.nebulaDesktop;
 
   async function useSaved(id) {
@@ -228,7 +228,7 @@
   }
   let portalOpen = $state(false);
   let profilePart = $state('identity');
-  const page = $derived(ui.userPage === 'look' || ui.userPage === 'privacy' || !ui.userPage ? 'profile' : ui.userPage === 'advanced' ? 'developer' : ui.userPage === 'notify' ? 'sounds' : ui.userPage);
+  const page = $derived(ui.userPage === 'look' || ui.userPage === 'privacy' || !ui.userPage ? 'profile' : ui.userPage === 'advanced' ? 'developer' : ui.userPage === 'notify' ? 'sounds' : ui.userPage === 'alerts' ? 'messages' : ui.userPage);
   $effect(() => {
     if (page !== 'account') {
       securityOpen = false;
@@ -853,7 +853,6 @@
       <button class:on={page === 'theme'} onclick={() => (ui.userPage = 'theme')}><Sparkles size={16} /> {t('Theme')}</button>
       <button class:on={page === 'language'} onclick={() => (ui.userPage = 'language')}><Languages size={16} /> {t('Language')}</button>
       <div class="group">Preferences</div>
-      <button class:on={page === 'alerts'} onclick={() => (ui.userPage = 'alerts')}><Bell size={16} /> Notifications</button>
       <button class:on={page === 'messages'} onclick={() => (ui.userPage = 'messages')}><MessageSquare size={16} /> Chat & Messages</button>
       <button class:on={page === 'security'} onclick={() => (ui.userPage = 'security')}><Shield size={16} /> Security</button>
       <button class:on={page === 'social'} onclick={() => (ui.userPage = 'social')}><Users size={16} /> Friends & Social</button>
@@ -1012,7 +1011,7 @@
         <Developer docs={page === 'devdocs'} portal={portalOpen || page === 'devdocs'} onopen={() => (portalOpen = true)} />
       {:else if page === 'media'}
         <Media />
-      {:else if page === 'alerts' || page === 'messages' || page === 'security' || page === 'social' || page === 'access' || page === 'data'}
+      {:else if page === 'messages' || page === 'security' || page === 'social' || page === 'access' || page === 'data'}
         <AppSettings {page} />
       {:else if page === 'sounds'}
         <Sounds />

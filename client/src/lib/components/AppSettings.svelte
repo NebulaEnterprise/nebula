@@ -1,13 +1,11 @@
 <script>
-  import { onMount } from 'svelte';
   import { prefs, setPref, savePrefs } from '../prefs.svelte.js';
   import { ui, toast, friendAct, saveRecovery } from '../state.svelte.js';
   import { api } from '../api.js';
-  import { setNotifySounds, notifySounds } from '../sounds.js';
   import { look, setLook } from '../look.svelte.js';
   import { recoveryCode, unlockSecret } from '../vault.js';
 
-  let { page = 'notify' } = $props();
+  let { page = 'messages' } = $props();
 
   let password = $state('');
   let phrase = $state('');
@@ -27,10 +25,6 @@
     ['servers', 'People in my servers'],
     ['nobody', 'Nobody'],
   ];
-
-  onMount(() => {
-    if (notifySounds() !== prefs.notificationSounds) prefs.notificationSounds = notifySounds();
-  });
 
   $effect(() => {
     if (page === 'data') loadStorage();
@@ -54,12 +48,6 @@
       ui.me = { ...ui.me, ...(data.user || {}), ...body };
       toast(ok);
     } catch (err) { toast(err.message); }
-  }
-
-  function toggleSound() {
-    const next = !prefs.notificationSounds;
-    setPref('notificationSounds', next);
-    setNotifySounds(next);
   }
 
   function toggleMotion() {
@@ -191,33 +179,7 @@
 </script>
 
 <div class="prefs">
-  {#if page === 'notify'}
-    <p class="lead">Choose what can interrupt you.</p>
-    {#each [
-      ['desktopNotifications', 'Desktop notifications', 'Show a system notification when Nebula is in the background.'],
-      ['messageNotifications', 'Message notifications', 'Notify you about new messages and mentions.'],
-      ['friendActivityNotes', 'Friend activity', 'Play a sound when a friend request arrives.'],
-      ['serverNotifications', 'Server notifications', 'Notify you about messages in servers.'],
-      ['notificationPreviews', 'Notification previews', 'Include the message text. Off shows “New message” only.'],
-    ] as [id, title, text]}
-      <div class="row">
-        <div><strong>{title}</strong><em>{text}</em></div>
-        <button type="button" class="switch" class:on={!!prefs[id]} aria-pressed={!!prefs[id]} onclick={() => setPref(id, !prefs[id])}><i></i></button>
-      </div>
-    {/each}
-    <div class="row">
-      <div><strong>Notification sounds</strong><em>Play a sound with notifications. The Sounds page picks which sound.</em></div>
-      <button type="button" class="switch" class:on={!!prefs.notificationSounds} aria-pressed={!!prefs.notificationSounds} onclick={toggleSound}><i></i></button>
-    </div>
-    <div class="row stack">
-      <div><strong>Do Not Disturb schedule</strong><em>Silence notifications between these hours. A schedule that wraps past midnight is fine.</em></div>
-      <div class="inline">
-        <button type="button" class="switch" class:on={!!prefs.dnd} aria-pressed={!!prefs.dnd} onclick={() => setPref('dnd', !prefs.dnd)}><i></i></button>
-        <label>From <input type="time" value={prefs.dndStart} onchange={(event) => setPref('dndStart', event.currentTarget.value)} /></label>
-        <label>To <input type="time" value={prefs.dndEnd} onchange={(event) => setPref('dndEnd', event.currentTarget.value)} /></label>
-      </div>
-    </div>
-  {:else if page === 'messages'}
+  {#if page === 'messages'}
     <p class="lead">How messages are written and shown.</p>
     {#each [
       ['enterToSend', 'Enter to send messages', 'Off: Ctrl or Command and Enter sends. Shift and Enter always adds a line.'],
