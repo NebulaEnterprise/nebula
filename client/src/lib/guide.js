@@ -572,7 +572,7 @@ const pages = {
       list([
         { lead: 'Identity.', text: 'Username, display name, and aliases. Aliases show on the profile. They are not extra usernames. You can add 10.' },
         { lead: 'Looks.', text: 'Avatar, banner, colors, and name style. Drag a banner to reposition it.' },
-        { lead: 'About.', text: 'Pronouns, a short bio with an emoji, a longer about section, a profile song, and details such as birthday with the year and age, location, languages, website, occupation, and relationship.' },
+        { lead: 'About.', text: 'Pronouns, a longer about section, a profile song, and details such as birthday with the year and age, location, languages, website, occupation, and relationship.' },
         { lead: 'Badges.', text: 'Which badges show, which one sits next to your name, and a server tag.', id: 'profile/badges' },
       ]),
     ],
@@ -586,7 +586,7 @@ const pages = {
   ),
   'profile/status': doc(
     'Set your online status',
-    'Open Profile, then About, and choose a status.',
+    'Open the account menu and choose a status.',
     [
       list([
         { lead: 'Online.', text: 'You are counted as online, on the site and in the friends Online tab.' },
@@ -594,14 +594,14 @@ const pages = {
         { lead: 'Do not disturb.', text: 'You show as Do not disturb. You are not counted as online, and @here skips you.' },
         { lead: 'Invisible.', text: 'You show as offline. You are not counted as online.' },
       ]),
-      p('Save changes after you pick one. A green, yellow, red, or gray dot follows that choice.'),
+      p('The choice saves as soon as you pick it. A green, yellow, red, or gray dot follows that choice.'),
     ],
   ),
   'profile/custom-status': doc(
     'Set your custom status',
     'Friends see a custom status under your name when the account has one. Otherwise they see a last-seen line.',
     [
-      p('The status you choose yourself is Online, Idle, Do not disturb, or Invisible, under Profile, then About. Last seen can be shown exactly, or hidden so people only see recently, within a week, or within a month. Sending, reading, or typing can still show you online for a short time.'),
+      p('The status you choose yourself is Online, Idle, Do not disturb, or Invisible, from the account menu. Last seen can be shown exactly, or hidden so people only see recently, within a week, or within a month. Sending, reading, or typing can still show you online for a short time.'),
     ],
   ),
   'profile/badges': doc(

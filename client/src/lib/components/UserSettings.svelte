@@ -15,10 +15,9 @@
   import TagPill from './TagPill.svelte';
   import SongButton from './SongButton.svelte';
   import { parseSong, parseStamp, formatStamp } from '../song.svelte.js';
-  import { ownedBadges, shortBio, bannerFocus, parseBirthday, birthdayLabel, birthdayParts, RELATIONSHIP_OPTIONS } from '../format.js';
+  import { ownedBadges, bannerFocus, parseBirthday, birthdayLabel, birthdayParts, RELATIONSHIP_OPTIONS } from '../format.js';
   import ProfileFacts from './ProfileFacts.svelte';
   import { openLegalLink } from '../site.js';
-  import { EMOJI } from '../emoji.js';
   import { api, pinMedia } from '../api.js';
   import Security from './Security.svelte';
   import Developer from './Developer.svelte';
@@ -287,12 +286,10 @@
     website: ui.me?.website || '',
     occupation: ui.me?.occupation || '',
     relationship: ui.me?.relationship || '',
-    bio: shortBio(ui.me?.bio),
     shownBadges: Array.isArray(ui.me?.shownBadges) ? [...ui.me.shownBadges] : null,
     showcaseServerId: ui.me?.showcaseServerId || '',
     showcaseBadge: ui.me?.showcaseBadge || '',
     customStatus: ui.me?.customStatus || '',
-    status: ui.me?.status || 'online',
     avatarColor: ui.me?.avatarColor || '#7c6af7',
     accentColor: ui.me?.accentColor || '#7c6af7',
     avatarUrl: ui.me?.avatarUrl || '',
@@ -383,31 +380,7 @@
     syncBirthday();
   }
   const birthPreview = $derived(birthdayParts(form.birthday));
-  const statusName = { online: 'Online', idle: 'Idle', dnd: 'Do not disturb', offline: 'Invisible' };
   const statusColor = { online: '#3ecf8e', idle: '#f0b429', dnd: '#f06a6a', offline: '#8b8e98' };
-  let bioEmojiOpen = $state(false);
-
-  function splitBio(text) {
-    const raw = String(text || '');
-    try {
-      const match = raw.match(/^(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)\s*/u);
-      if (!match) return { emoji: '', text: raw };
-      return { emoji: match[1], text: raw.slice(match[0].length) };
-    } catch (_) {
-      return { emoji: '', text: raw };
-    }
-  }
-
-  function setBioEmoji(glyph) {
-    const parts = splitBio(form.bio);
-    form.bio = shortBio(glyph ? glyph + (parts.text ? ' ' + parts.text : '') : parts.text);
-    bioEmojiOpen = false;
-  }
-
-  function setBioText(value) {
-    const emoji = splitBio(form.bio).emoji;
-    form.bio = shortBio((emoji ? emoji + ' ' : '') + value);
-  }
 
   function joinedLabel(value) {
     if (!value) return '—';
@@ -601,7 +574,6 @@
   const showcaseChoice = $derived((ui.me?.tagChoices || []).find((choice) => choice.serverId === form.showcaseServerId) || null);
   const aliasNames = $derived(form.aliases.map((name) => String(name || '').trim()).filter(Boolean));
   const aliasLabel = $derived(aliasNames.length ? (aliasNames.length === 1 ? '@' + aliasNames[0] : aliasNames.length + ' aliases') : 'Add');
-  const bioLabel = $derived(shortBio(form.bio) || 'Add');
   const aboutLabel = $derived(String(aboutDraft || '').trim() ? 'Added' : 'Add');
   const shownCount = $derived(ownedBadges(ui.me).filter((id) => badgeOn(id)).length);
   const badgeLabel = $derived(ownedBadges(ui.me).length ? (shownCount ? shownCount + ' on' : 'Off') : 'None');
@@ -845,7 +817,7 @@
         toast('Pick a birthday that has already happened.');
         return;
       }
-      const body = { ...form, bio: shortBio(form.bio), aboutMe: aboutDraft, songUrl, songStart: parseStamp(form.songStart) };
+      const body = { ...form, aboutMe: aboutDraft, songUrl, songStart: parseStamp(form.songStart) };
       for (const field of ['avatarUrl', 'bannerUrl']) {
         if (String(body[field] || '').startsWith('blob:')) body[field] = savedUrl[field] || '';
       }
@@ -1419,16 +1391,6 @@
             {:else if profilePart === 'about'}
             <section class="look-sec">
               <h3><User size={16} class="sec-ico" /> About</h3>
-              <div class="field">
-                <label>Online status</label>
-                <div class="status-picks">
-                  {#each Object.entries(statusName) as [id, label]}
-                    <button type="button" class:on={form.status === id} onclick={() => (form.status = id)}>
-                      <i style="background:{statusColor[id]}"></i>{label}
-                    </button>
-                  {/each}
-                </div>
-              </div>
               <div class="field"><label>Pronouns</label><input bind:value={form.pronouns} maxlength="40" placeholder="Add your pronouns" /></div>
               <div class="field">
                 <label class="with-icon"><Cake size={14} /> Birthday</label>
@@ -1471,26 +1433,6 @@
                   </div>
                   {#if form.aliases.length < 10}
                     <button type="button" class="btn sm" onclick={addAlias}>Add alias</button>
-                  {/if}
-                </div>
-              {/if}
-              <button type="button" class="bg-row" onclick={() => togglePanel('bio')}>
-                <span class="copy"><strong>Bio</strong><em>{bioLabel}</em></span>
-                <ChevronRight size={16} class="row-chev" />
-              </button>
-              {#if lookOpen === 'bio'}
-                <div class="look-panel">
-                  <div class="bio-compose">
-                    <button type="button" class="bio-emoji" title="Emoji" onclick={() => (bioEmojiOpen = !bioEmojiOpen)}>{splitBio(form.bio).emoji || '😀'}</button>
-                    <input value={splitBio(form.bio).text} maxlength="100" placeholder="A short line" oninput={(event) => setBioText(event.currentTarget.value)} />
-                  </div>
-                  {#if bioEmojiOpen}
-                    <div class="bio-emoji-grid">
-                      <button type="button" onclick={() => setBioEmoji('')}>None</button>
-                      {#each EMOJI[0][1].slice(0, 48) as glyph}
-                        <button type="button" onclick={() => setBioEmoji(glyph)}>{glyph}</button>
-                      {/each}
-                    </div>
                   {/if}
                 </div>
               {/if}
@@ -1614,8 +1556,7 @@
                     </div>
                     <SongButton file={ui.me?.songFile || ''} start={parseStamp(form.songStart)} />
                   </div>
-                  <i class="profile-dot" style="background:{statusColor[form.status] || statusColor.offline}"></i>
-                  {#if shortBio(form.bio)}<div class="bio-bubble"><span>{shortBio(form.bio)}</span></div>{/if}
+                  <i class="profile-dot" style="background:{statusColor[ui.me?.status] || statusColor.offline}"></i>
                 </div>
                 <h3><Name user={{ displayName: form.displayName || form.username, username: form.username, nameEffect: form.nameEffect, nameFont: form.nameFont, nameColors: form.nameColors }} /></h3>
                 <div class="profile-idline">
@@ -1644,7 +1585,6 @@
               <ProfileFacts birthday={form.birthday} showZodiac={form.showZodiac} location={form.location} languages={form.languages} website={form.website} occupation={form.occupation} relationship={form.relationship} />
               <section class="profile-panel">
                 <div class="profile-row"><span><Clock size={14} /> Last seen</span><strong>{profileSeen(ui.me, nowClock.t)}</strong></div>
-                <div class="profile-row"><span><Circle size={14} /> Online status</span><strong><i style="background:{statusColor[form.status] || statusColor.offline}"></i>{statusName[form.status] || 'Offline'}</strong></div>
               </section>
               <div class="pop-meta">
                 <div>
