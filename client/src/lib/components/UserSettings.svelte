@@ -1087,6 +1087,14 @@
           </div>
           <div class="look-line">
             <div class="copy">
+              <strong>Transparency</strong>
+              <em>How much of the wallpaper shows through the panels.</em>
+            </div>
+            <span class="glass-readout">{look.transparency}%</span>
+          </div>
+          <input class="sound-range glass-range" type="range" min="0" max="100" step="1" value={look.transparency} aria-label="Panel transparency" oninput={(e) => setLook({ transparency: Number(e.target.value) })} />
+          <div class="look-line">
+            <div class="copy">
               <strong>Animations</strong>
               <em>Motion when panels and buttons change.</em>
             </div>

@@ -43,11 +43,29 @@ function colorsFrom(raw) {
   return out;
 }
 
+function defaultTransparency(theme, blur) {
+  if (theme === 'amoled') return 0;
+  if (theme === 'light') return 38;
+  return blur === false ? 16 : 58;
+}
+
+function readTransparency(raw, theme, blur) {
+  if (raw && raw.transparency != null && raw.transparency !== '') {
+    const n = Math.round(Number(raw.transparency));
+    if (Number.isFinite(n)) return Math.max(0, Math.min(100, n));
+  }
+  return defaultTransparency(theme, blur);
+}
+
+const initialTheme = ['dark', 'light', 'amoled'].includes(saved.theme) ? saved.theme : 'dark';
+const initialBlur = saved.blur !== false;
+
 export const look = $state({
-  theme: ['dark', 'light', 'amoled'].includes(saved.theme) ? saved.theme : 'dark',
+  theme: initialTheme,
   accent: hexOk(saved.accent) ? saved.accent : '#ff4f9a',
   background: typeof saved.background === 'string' ? saved.background : '',
-  blur: saved.blur !== false,
+  blur: initialBlur,
+  transparency: readTransparency(saved, initialTheme, initialBlur),
   motion: saved.motion !== false,
   paint: ['theme', 'one', 'custom'].includes(saved.paint) ? saved.paint : 'theme',
   one: hexOk(saved.one) ? saved.one : '#a855f7',
@@ -76,8 +94,10 @@ function wallpaper() {
   try { return `url("${new URL(wallpaperFile(), document.baseURI).href}")`; } catch { return 'none'; }
 }
 
-function mix(hex, amount) {
-  return `color-mix(in srgb, ${hex} ${amount}%, rgba(8, 4, 16, 0.72))`;
+function panelAlpha() {
+  const n = Math.round(Number(look.transparency));
+  const clear = Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 58;
+  return (100 - clear) / 100;
 }
 
 function paintColor(key) {
@@ -99,6 +119,7 @@ export function applyLook() {
   root.style.setProperty('--brand-2', accent);
   root.style.setProperty('--bg-active', hexAlpha(accent, 0.28));
   root.style.setProperty('--ui-size', SIZES[look.textSize] || '14px');
+  root.style.setProperty('--panel-alpha', String(panelAlpha()));
   root.style.setProperty('--app-wallpaper', wallpaper());
   root.style.removeProperty('--bg-main');
   root.classList.toggle('app-blur', !!look.blur);
@@ -108,7 +129,10 @@ export function applyLook() {
 
   const panel = (name, key, amount) => {
     const hex = paintColor(key);
-    if (hex) root.style.setProperty(name, SOLID.has(key) ? hex : mix(hex, amount));
+    if (hex) {
+      const alpha = key === 'menu' ? Math.max(panelAlpha(), 0.86) : panelAlpha();
+      root.style.setProperty(name, SOLID.has(key) ? hex : hexAlpha(hex, alpha));
+    }
     else root.style.removeProperty(name);
   };
   panel('--btn-primary', 'button', 0);
@@ -179,6 +203,7 @@ export function currentPack(name) {
     theme: look.theme,
     accent: look.accent,
     blur: look.blur,
+    transparency: look.transparency,
     motion: look.motion,
     paint: look.paint,
     one: look.one,
@@ -216,6 +241,7 @@ export function useTheme(source) {
     theme: pack.theme,
     accent: pack.accent,
     blur: pack.blur,
+    transparency: pack.transparency,
     motion: pack.motion,
     paint: pack.paint,
     one: pack.one,
@@ -301,6 +327,7 @@ export function normalizePack(raw) {
     theme: ['dark', 'light', 'amoled'].includes(raw.theme) ? raw.theme : 'dark',
     accent: hexOk(raw.accent) ? raw.accent : '#ff4f9a',
     blur: raw.blur !== false,
+    transparency: readTransparency(raw, ['dark', 'light', 'amoled'].includes(raw.theme) ? raw.theme : 'dark', raw.blur !== false),
     motion: raw.motion !== false,
     paint: ['theme', 'one', 'custom'].includes(raw.paint) ? raw.paint : 'theme',
     one: hexOk(raw.one) ? raw.one : '#a855f7',
@@ -311,6 +338,10 @@ export function normalizePack(raw) {
 }
 
 export function setLook(patch) {
+  if (patch && Object.prototype.hasOwnProperty.call(patch, 'transparency')) {
+    const n = Math.round(Number(patch.transparency));
+    patch = { ...patch, transparency: Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : look.transparency };
+  }
   if (patch && Object.prototype.hasOwnProperty.call(patch, 'background')) {
     const next = patch.background || '';
     const custom = next === 'idb' || String(next).startsWith('data:');
@@ -326,6 +357,7 @@ export function setLook(patch) {
     accent: look.accent,
     background: look.background,
     blur: look.blur,
+    transparency: look.transparency,
     motion: look.motion,
     paint: look.paint,
     one: look.one,

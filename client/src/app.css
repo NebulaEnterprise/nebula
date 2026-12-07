@@ -221,7 +221,7 @@ html[dir="rtl"] .shell { text-align: start; }
   background: transparent;
 }
 .rail, .side, .main, .members {
-  background: rgba(28, 12, 48, 0.42);
+  background: rgb(28 12 48 / var(--panel-alpha, 0.42));
   border: 1px solid rgba(255, 255, 255, 0.06);
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.18);
 }
@@ -238,7 +238,7 @@ html:not(.app-blur) .members,
 html:not(.app-blur) .settings,
 html:not(.app-blur) .chat-frame:has(.profile-dock) > .chat-col,
 html:not(.app-blur) .dock.profile-dock {
-  background: rgba(14, 6, 28, 0.84);
+  background: rgb(14 6 28 / var(--panel-alpha, 0.84));
   border: 1px solid rgba(198, 146, 255, 0.72);
   box-shadow: 0 10px 32px rgba(0, 0, 0, 0.28);
 }
@@ -1348,14 +1348,14 @@ html.mac-frame .rail-menu { left: 76px; }
   }
   .chat-frame:has(.profile-dock) { gap: 8px; }
   .chat-frame:has(.profile-dock) > .chat-col {
-    background: rgba(28, 12, 48, 0.42);
+    background: rgb(28 12 48 / var(--panel-alpha, 0.42));
     border: 1px solid rgba(255, 255, 255, 0.06);
     box-shadow: 0 10px 40px rgba(0, 0, 0, 0.18);
     border-radius: 18px; overflow: hidden;
   }
   .dock.profile-dock {
     width: 256px; flex-shrink: 0;
-    background: rgba(28, 12, 48, 0.42);
+    background: rgb(28 12 48 / var(--panel-alpha, 0.42));
     border: 1px solid rgba(255, 255, 255, 0.06);
     box-shadow: 0 10px 40px rgba(0, 0, 0, 0.18);
     border-radius: 18px; overflow: hidden;
@@ -1876,7 +1876,7 @@ html[data-theme="light"] .members,
 html[data-theme="light"] .settings,
 html[data-theme="light"] .chat-frame:has(.profile-dock) > .chat-col,
 html[data-theme="light"] .dock.profile-dock {
-  background: rgba(255, 248, 252, 0.62);
+  background: rgb(255 248 252 / var(--panel-alpha, 0.62));
   color: var(--text);
 }
 html[data-theme="light"] .main:has(.profile-dock),
@@ -1896,7 +1896,7 @@ html[data-theme="amoled"] .settings,
 html[data-theme="amoled"] .set-nav,
 html[data-theme="amoled"] .chat-frame:has(.profile-dock) > .chat-col,
 html[data-theme="amoled"] .dock.profile-dock {
-  background: #000;
+  background: rgb(0 0 0 / var(--panel-alpha, 1));
   backdrop-filter: none;
 }
 html:not(.app-blur) .settings,
@@ -2306,6 +2306,8 @@ html.paint-mention .mention {
 .sound-page { max-width: 760px; }
 .sound-kicker { margin: 22px 0 8px; color: var(--faint); font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
 .sound-range { width: 100%; accent-color: var(--brand); }
+.glass-readout { color: var(--faint); font-variant-numeric: tabular-nums; font-weight: 700; min-width: 3.2ch; text-align: right; }
+.glass-range { display: block; margin: -4px 0 12px; }
 .sound-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
 .sound-row .copy { flex: 1; min-width: 0; }
 .sound-row strong, .sound-row em { display: block; }
