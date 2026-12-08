@@ -1293,6 +1293,8 @@
                     <span class="studio-pen"><Pencil size={14} /></span>
                   </button>
                   <div class="studio-fields">
+                    <label>Display name<input bind:value={form.displayName} maxlength="32" /></label>
+                    <label>Username<input bind:value={form.username} maxlength="32" /></label>
                     <button type="button" class="studio-badge-row" onclick={() => (lookOpen = 'badges')}>
                       <span>Badges</span>
                       <span class="studio-badge-icons">

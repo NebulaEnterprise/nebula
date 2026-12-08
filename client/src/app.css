@@ -2766,6 +2766,11 @@ html[dir="rtl"] .switch.on i { transform: translateX(-18px); }
   display: grid; place-items: center; background: #1b1228; color: #fff; border: 1px solid rgba(255,255,255,0.22);
 }
 .studio-fields { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.studio-fields label { display: flex; flex-direction: column; gap: 4px; color: var(--faint); font-size: 12px; font-weight: 650; }
+.studio-fields input {
+  width: 100%; background: rgba(255,255,255,0.045); border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 12px; padding: 10px 12px; color: #fff; outline: none;
+}
 .studio-badge-row {
   display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 12px; border-radius: 14px;
   background: rgba(255,255,255,0.045); border: 1px solid rgba(255,255,255,0.08); color: #fff; font-weight: 700; text-align: left;
