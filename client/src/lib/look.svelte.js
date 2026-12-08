@@ -3,6 +3,9 @@ const THEMES_KEY = 'nebula-themes';
 const DB = 'nebula-look';
 const SHARE_ORIGIN = 'https://nebulaapp.space';
 let objectUrl = '';
+let objectVideo = false;
+let videoEl = null;
+export const wall = $state({ video: false });
 
 function openDb() {
   return new Promise((resolve, reject) => {
@@ -89,10 +92,63 @@ function wallpaperFile() {
   return 'space.png?v=4';
 }
 
+function isVideoFile(file) {
+  const type = String(file?.type || '');
+  const name = String(file?.name || '');
+  return /^video\/(mp4|webm)$/i.test(type) || /\.(mp4|webm)$/i.test(name);
+}
+
+function isImageFile(file) {
+  const type = String(file?.type || '');
+  const name = String(file?.name || '');
+  return /^image\/(png|jpeg|webp|gif)$/i.test(type) || /\.(png|jpe?g|webp|gif)$/i.test(name);
+}
+
 function wallpaper() {
+  if (objectVideo) return 'none';
   if (objectUrl) return `url("${objectUrl}")`;
   if (typeof look.background === 'string' && look.background.startsWith('data:')) return `url("${look.background}")`;
   try { return `url("${new URL(wallpaperFile(), document.baseURI).href}")`; } catch { return 'none'; }
+}
+
+function wallVideoEl() {
+  if (videoEl || typeof document === 'undefined') return videoEl;
+  const el = document.createElement('video');
+  el.className = 'app-wall-video';
+  el.muted = true;
+  el.defaultMuted = true;
+  el.loop = true;
+  el.autoplay = true;
+  el.playsInline = true;
+  el.setAttribute('playsinline', '');
+  el.setAttribute('aria-hidden', 'true');
+  el.hidden = true;
+  document.body.prepend(el);
+  videoEl = el;
+  return el;
+}
+
+function showVideo(url) {
+  const el = wallVideoEl();
+  if (!el) return;
+  document.documentElement.classList.add('app-video');
+  el.hidden = false;
+  if (el.dataset.wall !== url) {
+    el.dataset.wall = url;
+    el.src = url;
+  }
+  if (look.motion) el.play().catch(() => {});
+  else el.pause();
+}
+
+function hideVideo() {
+  document.documentElement.classList.remove('app-video');
+  if (!videoEl) return;
+  videoEl.pause();
+  videoEl.removeAttribute('src');
+  delete videoEl.dataset.wall;
+  videoEl.load();
+  videoEl.hidden = true;
 }
 
 function panelAlpha() {
@@ -122,6 +178,8 @@ export function applyLook() {
   root.style.setProperty('--ui-size', SIZES[look.textSize] || '14px');
   root.style.setProperty('--panel-alpha', String(panelAlpha()));
   root.style.setProperty('--app-wallpaper', wallpaper());
+  if (objectUrl && objectVideo) showVideo(objectUrl);
+  else hideVideo();
   root.style.removeProperty('--bg-main');
   root.classList.toggle('app-blur', !!look.blur);
   root.classList.toggle('no-motion', !look.motion);
@@ -163,16 +221,16 @@ export function applyLook() {
 }
 
 export async function saveWallpaper(file) {
-  if (!file) throw new Error('Choose an image');
-  const type = String(file.type || '');
-  const name = String(file.name || '');
-  if (!/^image\/(png|jpeg|webp|gif)$/i.test(type) && !/\.(png|jpe?g|webp|gif)$/i.test(name)) {
-    throw new Error('Use a PNG, JPEG, or WebP picture');
-  }
-  if (file.size > 32 * 1024 * 1024) throw new Error('That picture is over 32 MB.');
+  if (!file) throw new Error('Choose a picture or a video');
+  const video = isVideoFile(file);
+  if (!video && !isImageFile(file)) throw new Error('Use a PNG, JPEG, WebP, MP4, or WebM file');
+  const limit = video ? 80 * 1024 * 1024 : 32 * 1024 * 1024;
+  if (file.size > limit) throw new Error(video ? 'That video is over 80 MB.' : 'That picture is over 32 MB.');
   await idb('readwrite', (store) => store.put(file, 'background'));
   if (objectUrl) URL.revokeObjectURL(objectUrl);
   objectUrl = URL.createObjectURL(file);
+  objectVideo = video;
+  wall.video = video;
   setLook({ background: 'idb' });
 }
 
@@ -349,6 +407,8 @@ export function setLook(patch) {
     if (!custom) {
       if (objectUrl) URL.revokeObjectURL(objectUrl);
       objectUrl = '';
+      objectVideo = false;
+      wall.video = false;
       idb('readwrite', (store) => store.delete('background')).catch(() => {});
     }
   }
@@ -389,6 +449,8 @@ if (look.background === 'idb') {
       return;
     }
     objectUrl = URL.createObjectURL(blob);
+    objectVideo = isVideoFile(blob);
+    wall.video = objectVideo;
     applyLook();
   }).catch(() => {
     look.background = '';

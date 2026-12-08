@@ -31,7 +31,7 @@
   import AdminPanel from './AdminPanel.svelte';
   import Select from './Select.svelte';
   import { fileToDataUrl, shrinkGif } from '../image.js';
-  import { look, saveWallpaper, setLook, savedThemes, createTheme, deleteTheme, useTheme, themeShareLink } from '../look.svelte.js';
+  import { look, wall, saveWallpaper, setLook, savedThemes, createTheme, deleteTheme, useTheme, themeShareLink } from '../look.svelte.js';
 
   const timeZones = typeof Intl !== 'undefined' && Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : ['UTC', 'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles', 'Europe/London', 'Europe/Paris', 'Asia/Tokyo', 'Australia/Sydney'];
   let emailShown = $state(false);
@@ -701,7 +701,7 @@
   }
 
   function wallNote() {
-    if (look.background === 'idb' || String(look.background || '').startsWith('data:')) return 'Your picture sits behind the panels.';
+    if (look.background === 'idb' || String(look.background || '').startsWith('data:')) return wall.video ? 'Your video sits behind the panels.' : 'Your picture sits behind the panels.';
     if (look.background === 'night') return 'Night sits behind the panels.';
     if (look.background === 'horizon') return 'Horizon sits behind the panels.';
     return 'Space sits behind the panels.';
@@ -710,7 +710,7 @@
   function pickWallpaper() {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = 'image/png,image/jpeg,image/webp';
+    input.accept = 'image/png,image/jpeg,image/webp,video/mp4,video/webm';
     input.style.cssText = 'position:fixed;left:-1000px;top:0;width:1px;height:1px;opacity:0';
     input.addEventListener('change', async () => {
       const file = input.files && input.files[0];
@@ -719,7 +719,7 @@
       try {
         await saveWallpaper(file);
       } catch (err) {
-        toast(err.message || 'Could not use that picture');
+        toast(err.message || 'Could not use that file');
       }
     });
     input.addEventListener('cancel', () => input.remove());
@@ -1075,7 +1075,7 @@
             {/each}
           </div>
           <div class="wall-actions">
-            <button type="button" class="btn sm" onclick={pickWallpaper}>Upload picture</button>
+            <button type="button" class="btn sm" onclick={pickWallpaper}>Upload picture or video</button>
             {#if look.background === 'idb' || String(look.background || '').startsWith('data:')}<button type="button" class="btn sm" onclick={() => setLook({ background: '' })}>Use Space</button>{/if}
           </div>
           <div class="look-line">

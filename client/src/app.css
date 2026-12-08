@@ -34,6 +34,18 @@ html, body, #app {
   background-position: center;
   background-attachment: fixed;
 }
+html.app-video,
+html.app-video body,
+html.app-video #app {
+  background-color: transparent;
+  background-image: none;
+}
+html.app-video body { isolation: isolate; }
+.app-wall-video {
+  position: fixed; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; z-index: -1; pointer-events: none;
+  background: #14081f;
+}
 html.no-motion *, html.no-motion *::before, html.no-motion *::after {
   animation: none !important;
   transition: none !important;
