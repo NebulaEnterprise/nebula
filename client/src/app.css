@@ -2263,6 +2263,62 @@ html.paint-mention .mention {
 .acct-edit:hover { background: #3a3d48; }
 .acct-edit.danger { background: rgba(218, 55, 60, 0.16); color: #ffb4b4; }
 .acct-edit.danger:hover { background: rgba(218, 55, 60, 0.28); }
+.acct-title { display: flex; align-items: center; gap: 8px; }
+.acct-board { display: flex; flex-direction: column; gap: 10px; max-width: 860px; }
+.acct-hero {
+  position: relative; display: flex; align-items: center; min-height: 156px;
+  padding: 8px 8px 8px 4px; overflow: hidden;
+}
+.acct-hero-main { position: relative; z-index: 1; display: flex; align-items: center; gap: 16px; min-width: 0; max-width: 62%; }
+.acct-hero-id { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.acct-hero-id strong { font-size: 22px; line-height: 1.15; }
+.acct-hero-id > span { color: var(--muted); font-size: 14px; }
+.acct-hero-badges { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.acct-hero-banner {
+  position: absolute; top: 0; right: 0; bottom: 0; width: 48%; border: 0; padding: 0; background: transparent;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 30%);
+  mask-image: linear-gradient(90deg, transparent, #000 30%);
+}
+.acct-hero-banner img, .acct-hero-wash { width: 100%; height: 100%; object-fit: cover; display: block; transform: none; }
+.acct-hero-wash {
+  background:
+    radial-gradient(circle at 72% 42%, color-mix(in srgb, var(--brand) 70%, white), transparent 46%),
+    linear-gradient(115deg, transparent, color-mix(in srgb, var(--brand) 42%, #2a1038));
+}
+.acct-status { position: relative; }
+.acct-status-btn, .acct-status-menu button {
+  display: inline-flex; align-items: center; gap: 6px; color: #fff; font-weight: 650;
+}
+.acct-status-btn {
+  height: 28px; padding: 0 10px 0 8px; border-radius: 999px;
+  background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); font-size: 13px;
+}
+.acct-status-btn .dot, .acct-status-menu .dot { position: static; width: 8px; height: 8px; border: 0; }
+.acct-status-menu {
+  position: absolute; top: 34px; left: 0; z-index: 4; min-width: 168px; padding: 6px;
+  border-radius: 12px; background: #1b102c; border: 1px solid rgba(255,255,255,0.08);
+  box-shadow: 0 16px 40px rgba(0,0,0,0.4);
+}
+.acct-status-menu button { width: 100%; padding: 8px; border-radius: 8px; text-align: left; }
+.acct-status-menu button:hover, .acct-status-menu button.on { background: rgba(255,255,255,0.06); }
+.acct-card {
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px;
+  background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.06);
+}
+.acct-ico {
+  width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0;
+  background: rgba(255,255,255,0.05); color: #d7c6ee;
+}
+.acct-card.danger .acct-ico { color: #f3a8b0; background: rgba(218, 55, 60, 0.14); }
+.acct-card > div { flex: 1; min-width: 0; }
+.acct-card strong { display: block; font-size: 14px; font-weight: 700; }
+.acct-card p { margin: 2px 0 0; color: var(--muted); font-size: 13px; font-weight: 500; line-height: 1.35; }
+.acct-side { color: var(--muted); font-style: normal; font-weight: 650; flex-shrink: 0; }
+.acct-card .acct-edit { border-radius: 999px; }
+.acct-edit.accent { background: color-mix(in srgb, var(--brand) 28%, #241232); color: #fff; }
+.acct-foot { margin: 6px 4px 0; color: var(--faint); font-size: 13px; }
+.acct-foot a { color: #c4b5fd; text-decoration: none; }
+.acct-foot a:hover { text-decoration: underline; }
 .acct-section h3 { margin: 18px 0 6px; font-size: 16px; font-weight: 700; }
 .acct-row { display: flex; align-items: center; gap: 12px; min-height: 48px; }
 .acct-row span { width: 120px; color: var(--muted); font-weight: 600; flex-shrink: 0; }
@@ -3768,6 +3824,9 @@ html[dir="rtl"] .switch.on i { transform: translateX(-18px); }
   .theme-grid, .style-picks, .font-row, .fx-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .color-studio, .theme-top { grid-template-columns: 1fr; }
   .studio-id { grid-template-columns: 1fr; justify-items: center; }
+  .acct-hero-main { max-width: none; }
+  .acct-hero-banner { position: relative; width: 100%; height: 96px; margin-top: 8px; border-radius: 14px; -webkit-mask-image: none; mask-image: none; }
+  .acct-hero { flex-direction: column; align-items: stretch; }
   .studio-tabs { flex-wrap: wrap; }
   .effect-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .logo-row { flex-direction: column; align-items: flex-start; }

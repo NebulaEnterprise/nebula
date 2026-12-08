@@ -1,5 +1,5 @@
 <script>
-  import { ChevronLeft, MonitorSmartphone } from '@lucide/svelte';
+  import { ChevronLeft, ChevronRight, MonitorSmartphone, Users } from '@lucide/svelte';
   import { ui, logout, toast } from '../state.svelte.js';
   import { api } from '../api.js';
 
@@ -70,12 +70,13 @@
 </script>
 
 {#if view === 'home'}
-  <div class="acct-line">
+  <div class="acct-card">
+    <i class="acct-ico"><Users size={16} /></i>
     <div>
-      <span>Logged in</span>
+      <strong>Logged in</strong>
       <p>{people}</p>
     </div>
-    <button type="button" class="acct-edit" onclick={() => show('devices')}>View</button>
+    <button type="button" class="acct-edit" onclick={() => show('devices')}>View <ChevronRight size={14} /></button>
   </div>
 {:else}
   <button type="button" class="crumb" onclick={() => show('home')}><ChevronLeft size={16} /> Account</button>

@@ -1,8 +1,8 @@
 <script>
-  import { ChevronLeft, ChevronRight, X, Check, User, AtSign, Tags, Smile, Clock, Circle, Palette, Shield, Eye, EyeOff, Images, Moon, Sun, Sparkles, Monitor, Award, Code, Flag, Plus, Users, KeyRound, Volume2, Headphones, Keyboard, Languages, Cake, MapPin, Link, Briefcase, Heart, Layers, MessageSquare, Accessibility, Star, Pencil, Copy, Pipette } from '@lucide/svelte';
+  import { ChevronLeft, ChevronRight, ChevronDown, X, Check, User, AtSign, Tags, Smile, Clock, Circle, Palette, Shield, Eye, EyeOff, Images, Moon, Sun, Sparkles, Monitor, Award, Code, Flag, Plus, Users, KeyRound, Volume2, Headphones, Keyboard, Languages, Cake, MapPin, Link, Briefcase, Heart, Layers, MessageSquare, Accessibility, Star, Pencil, Copy, Pipette, Mail, Lock, Download, Trash } from '@lucide/svelte';
   import Language from './Language.svelte';
   import { t } from '../i18n.svelte.js';
-  import { ui, nowClock, saveMe, logout, toast, saveRecovery, revealRecovery, savedAccounts, switchAccount, addAccount } from '../state.svelte.js';
+  import { ui, nowClock, saveMe, logout, toast, saveRecovery, revealRecovery, savedAccounts, switchAccount, addAccount, saveStatus } from '../state.svelte.js';
   import { loadSecret } from '../vault.js';
   import { profileSeen } from '../seen.js';
   import Avatar from './Avatar.svelte';
@@ -90,6 +90,29 @@
   let nextPassword = $state('');
   let confirmPassword = $state('');
   let securityOpen = $state(false);
+  let accountStatusOpen = $state(false);
+  const accountStatuses = [
+    { id: 'online', label: 'Online' },
+    { id: 'idle', label: 'Idle' },
+    { id: 'dnd', label: 'Do Not Disturb' },
+    { id: 'offline', label: 'Invisible' },
+  ];
+  const accountStatus = $derived.by(() => {
+    const choice = ui.me?.statusChoice || ui.me?.status;
+    return accountStatuses.find((row) => row.id === choice) || accountStatuses[0];
+  });
+  async function pickAccountStatus(id) {
+    accountStatusOpen = false;
+    if (!ui.me || accountStatus.id === id) return;
+    const previous = ui.me.statusChoice || ui.me.status || 'online';
+    ui.me = { ...ui.me, statusChoice: id };
+    try {
+      await saveStatus(id);
+    } catch (err) {
+      if (ui.me) ui.me = { ...ui.me, statusChoice: previous };
+      toast(err.message || 'Could not update status');
+    }
+  }
   let lookOpen = $state('');
   let accentSlot = $state(0);
   let nameSlot = $state(0);
@@ -927,6 +950,11 @@
               <p>Colors, panels, menus, and type for the whole app.</p>
             </div>
           </div>
+        {:else if page === 'account'}
+          <div>
+            <h2 class="acct-title"><Sparkles size={16} /> Account</h2>
+            <p class="set-sub">Manage your account settings and preferences.</p>
+          </div>
         {:else if page === 'profile' && profilePart === 'looks'}
           <div>
             <h2>Profile</h2>
@@ -957,16 +985,64 @@
         </section>
       {:else if page === 'account'}
         <div class="acct-board">
-          <div class="acct-line">
-            <div>
-              <span>Username</span>
-              <p>@{ui.me?.username}</p>
+          <div class="acct-hero">
+            <div class="acct-hero-main">
+              <button type="button" class="studio-face" onclick={() => openPicture('avatar')} aria-label="Change picture">
+                <span class="studio-av" style="background:{form.avatarColor}">
+                  {#if form.avatarUrl}<Photo url={form.avatarUrl} />{:else}{(form.displayName || form.username || '?').charAt(0).toUpperCase()}{/if}
+                </span>
+                <span class="studio-pen"><Pencil size={14} /></span>
+              </button>
+              <div class="acct-hero-id">
+                <strong><Name user={{ displayName: form.displayName || form.username, username: form.username, nameEffect: form.nameEffect, nameFont: form.nameFont, nameColors: form.nameColors }} /></strong>
+                <span>@{form.username}</span>
+                <div class="acct-status">
+                  <button type="button" class="acct-status-btn" aria-expanded={accountStatusOpen} onclick={() => (accountStatusOpen = !accountStatusOpen)}>
+                    <i class="dot {accountStatus.id}"></i>
+                    {accountStatus.label}
+                    <ChevronDown size={14} />
+                  </button>
+                  {#if accountStatusOpen}
+                    <div class="acct-status-menu">
+                      {#each accountStatuses as row (row.id)}
+                        <button type="button" class:on={accountStatus.id === row.id} onclick={() => pickAccountStatus(row.id)}>
+                          <i class="dot {row.id}"></i>
+                          {row.label}
+                        </button>
+                      {/each}
+                    </div>
+                  {/if}
+                </div>
+                {#if ownedBadges(ui.me).length}
+                  <div class="acct-hero-badges">
+                    {#each ownedBadges(ui.me).slice(0, 5) as id}
+                      {#if id === 'early'}<MoonBadge />{:else if id === 'staff'}<StaffBadge rank={ui.me?.staff || ''} />{:else}<DevBadge on={true} />{/if}
+                    {/each}
+                  </div>
+                {/if}
+              </div>
             </div>
+            <button type="button" class="acct-hero-banner" onclick={() => openPicture('banner')} aria-label="Change banner">
+              {#if form.bannerUrl}
+                <Photo url={form.bannerUrl} fill focus={bannerFocus(form)} />
+              {:else}
+                <span class="acct-hero-wash"></span>
+              {/if}
+            </button>
+          </div>
+          <div class="acct-card">
+            <i class="acct-ico"><AtSign size={16} /></i>
+            <div>
+              <strong>Username</strong>
+              <p>This is your unique Nebula username.</p>
+            </div>
+            <em class="acct-side">@{ui.me?.username}</em>
             <button type="button" class="acct-edit" onclick={() => openAccount('username')}>Edit</button>
           </div>
-          <div class="acct-line">
+          <div class="acct-card">
+            <i class="acct-ico"><Mail size={16} /></i>
             <div>
-              <span>Email</span>
+              <strong>Email</strong>
               <p>
                 {emailShown ? (ui.me?.email || 'No email yet') : maskEmail(ui.me?.email)}
                 {#if ui.me?.email}
@@ -976,41 +1052,40 @@
             </div>
             <button type="button" class="acct-edit" onclick={() => openAccount('email')}>Edit</button>
           </div>
-          <div class="acct-line">
+          <div class="acct-card">
+            <i class="acct-ico"><Lock size={16} /></i>
             <div>
-              <span>Password</span>
+              <strong>Password</strong>
               <p>••••••••</p>
             </div>
             <button type="button" class="acct-edit" onclick={() => openAccount('password')}>Edit</button>
           </div>
-          <div class="acct-line">
+          <div class="acct-card">
+            <i class="acct-ico"><KeyRound size={16} /></i>
             <div>
-              <span>Passphrase</span>
+              <strong>Passphrase</strong>
               <p>{ui.me?.recovery === 'pass' ? 'Passphrase set' : 'Not set up'}</p>
             </div>
             <button type="button" class="acct-edit" onclick={() => (recoverOpen = true)}>Edit</button>
           </div>
           <Security bind:open={securityOpen} />
-          <div class="acct-line">
+          <div class="acct-card">
+            <i class="acct-ico"><Download size={16} /></i>
             <div>
-              <span>Your data</span>
-              <p class="acct-note">A JSON file with your profile, friends, and blocked list. It does not include your password.</p>
+              <strong>Your data</strong>
+              <p>A JSON file with your profile, friends, and blocked list. It does not include your password.</p>
             </div>
-            <button type="button" class="acct-edit" onclick={downloadData}>Download</button>
+            <button type="button" class="acct-edit accent" onclick={downloadData}><Download size={14} /> Download</button>
           </div>
-          <div class="acct-line acct-danger">
+          <div class="acct-card danger">
+            <i class="acct-ico"><Trash size={16} /></i>
             <div>
-              <span>Delete account</span>
+              <strong>Delete account</strong>
               <p>Deletes this profile, your messages, your files, and servers you alone own. Other people can no longer see them.</p>
             </div>
-            <button type="button" class="acct-edit danger" onclick={() => { deletePassword = ''; accountDialog = 'delete'; }}>Delete</button>
+            <button type="button" class="acct-edit danger" onclick={() => { deletePassword = ''; accountDialog = 'delete'; }}><Trash size={14} /> Delete</button>
           </div>
-          <div class="acct-line">
-            <div>
-              <span>Legal</span>
-              <p class="acct-legal"><a href="/terms" onclick={(event) => openLegalLink(event, 'terms')}>Terms</a> · <a href="/guidelines" onclick={(event) => openLegalLink(event, 'guidelines')}>Guidelines</a> · <a href="/privacy" onclick={(event) => openLegalLink(event, 'privacy')}>Privacy</a></p>
-            </div>
-          </div>
+          <p class="acct-foot">Legal · <a href="/terms" onclick={(event) => openLegalLink(event, 'terms')}>Terms</a> · <a href="/guidelines" onclick={(event) => openLegalLink(event, 'guidelines')}>Guidelines</a> · <a href="/privacy" onclick={(event) => openLegalLink(event, 'privacy')}>Privacy</a></p>
         </div>
       {:else if page === 'accounts'}
         <section class="acct-section">
