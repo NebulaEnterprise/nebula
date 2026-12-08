@@ -1091,7 +1091,7 @@
           <div class="look-line">
             <div class="copy">
               <strong>Ignore server accent</strong>
-              <em>A server’s accent colors its invite button and icon. Turn this on to keep your theme instead.</em>
+              <em>A server’s accent colors its icon. Turn this on to keep your theme instead.</em>
             </div>
             <button type="button" class="switch" class:on={look.ignoreServerAccent} aria-pressed={look.ignoreServerAccent} onclick={() => setLook({ ignoreServerAccent: !look.ignoreServerAccent })}><i></i></button>
           </div>

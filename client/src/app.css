@@ -422,10 +422,9 @@ html.mac-frame .rail-menu { left: 76px; }
 .invite-bar {
   display: flex; align-items: center; justify-content: center; gap: 8px;
   margin: 10px 10px 2px; height: 36px; border-radius: 8px; flex-shrink: 0;
-  background: color-mix(in srgb, var(--brand) 28%, rgba(20, 8, 28, 0.55));
-  color: #ffd4e8; font-weight: 700; font-size: 14px;
+  background: var(--brand); color: #fff; font-weight: 700; font-size: 14px;
 }
-.invite-bar:hover { background: var(--brand); color: #fff; }
+.invite-bar:hover { filter: brightness(1.08); }
 .inbox-head {
   display: flex; align-items: center; justify-content: space-between;
   padding: 12px 12px 6px; font-size: 16px; font-weight: 750;

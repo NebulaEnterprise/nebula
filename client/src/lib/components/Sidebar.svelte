@@ -9,7 +9,6 @@
   import { joinVoice, leaveVoice, partnerInCall } from '../voice.js';
   import { ui, hasPerm, serverMuted, showFriends, openDm, openGroup, warmDm, warmChannel, pickChannel, openServerSettings, openServer, toast, chatClosed, closeConversation, openIdMenu, pinnedChats, phoneChat, placeChannel, openVoiceRoom, isVoiceRoom, guildAction, reloadSettings, orderedSections } from '../state.svelte.js';
   import { recentServerIds, serverFace } from '../serverface.js';
-  import { look } from '../look.svelte.js';
   import { PERM } from '../format.js';
   import { t } from '../i18n.svelte.js';
 
@@ -260,7 +259,7 @@
       </div>
     {/if}
     {#if hasPerm(PERM.INVITE)}
-      <button type="button" class="invite-bar" style:background={!look.ignoreServerAccent && ui.serverMeta?.color ? ui.serverMeta.color : undefined} style:color={!look.ignoreServerAccent && ui.serverMeta?.color ? '#fff' : undefined} onclick={() => (ui.dialog = { kind: 'invite' })}>
+      <button type="button" class="invite-bar" onclick={() => (ui.dialog = { kind: 'invite' })}>
         <Link size={16} />
         {t('Invite people')}
       </button>

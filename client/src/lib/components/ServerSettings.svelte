@@ -817,9 +817,9 @@
           </section>
 
         {:else if ui.settingsPage === 'theme'}
-          <p class="hint">Give your server its own colour. Everyone sees it on the Invite people button and this server's icon.</p>
+          <p class="hint">Give your server its own colour. Everyone sees it on this server's icon.</p>
           <p class="label">Accent colour</p>
-          <p class="hint">The invite button and the server icon use this colour.</p>
+          <p class="hint">The server icon uses this colour. Invite people follows each person's own accent.</p>
           {@render colors(accent, (value) => (accent = value || '#7c6af7'), false)}
           <div class="gset-theme-preview">
             <div class="gset-fake-av" style:background={accent}></div>
