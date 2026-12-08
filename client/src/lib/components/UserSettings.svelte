@@ -1047,6 +1047,23 @@
               </div>
             </div>
           </div>
+          <div class="logo-row">
+            <div class="copy">
+              <strong>Logo</strong>
+              <em>{look.logo ? 'The planet mark uses this color.' : 'The planet mark matches your accent.'}</em>
+            </div>
+            <div>
+              <div class="swatches app-swatches">
+                {#each appAccents as hex}
+                  <button type="button" class="swatch" class:on={sameHex(look.logo || look.accent, hex)} style="background:{hex}" aria-label={hex} onclick={() => setLook({ logo: hex })}></button>
+                {/each}
+                <label class="swatch rainbow" class:on={!!look.logo && !appAccents.some((hex) => sameHex(look.logo, hex))} title="Custom logo color">
+                  <input type="color" value={look.logo || look.accent} aria-label="Custom logo color" oninput={(e) => setLook({ logo: e.target.value })} />
+                </label>
+              </div>
+              {#if look.logo}<button type="button" class="btn sm" onclick={() => setLook({ logo: '' })}>Match accent</button>{/if}
+            </div>
+          </div>
           <div class="app-bg">
             <div class="copy">
               <strong>Wallpaper</strong>

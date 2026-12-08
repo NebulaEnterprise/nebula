@@ -66,6 +66,7 @@ const initialBlur = saved.blur !== false;
 export const look = $state({
   theme: initialTheme,
   accent: hexOk(saved.accent) ? saved.accent : '#ff4f9a',
+  logo: hexOk(saved.logo) ? saved.logo : '',
   background: typeof saved.background === 'string' ? saved.background : '',
   blur: initialBlur,
   transparency: readTransparency(saved, initialTheme, initialBlur),
@@ -190,9 +191,11 @@ export function applyLook() {
   const root = document.documentElement;
   root.dataset.theme = look.theme;
   const accent = myAccent();
+  const logo = hexOk(look.logo) ? look.logo : accent;
   root.style.setProperty('--brand', accent);
   root.style.setProperty('--brand-2', accent);
-  root.style.setProperty('--logo-spin', ((hexHue(accent) - 298 + 360) % 360) + 'deg');
+  root.style.setProperty('--logo', logo);
+  root.style.setProperty('--logo-spin', ((hexHue(logo) - 298 + 360) % 360) + 'deg');
   root.style.setProperty('--bg-active', hexAlpha(accent, 0.28));
   root.style.setProperty('--ui-size', SIZES[look.textSize] || '14px');
   root.style.setProperty('--panel-alpha', String(panelAlpha()));
@@ -280,6 +283,7 @@ export function currentPack(name) {
     name,
     theme: look.theme,
     accent: look.accent,
+    logo: look.logo,
     blur: look.blur,
     transparency: look.transparency,
     motion: look.motion,
@@ -318,6 +322,7 @@ export function useTheme(source) {
   setLook({
     theme: pack.theme,
     accent: pack.accent,
+    logo: pack.logo,
     blur: pack.blur,
     transparency: pack.transparency,
     motion: pack.motion,
@@ -404,6 +409,7 @@ export function normalizePack(raw) {
     name,
     theme: ['dark', 'light', 'amoled'].includes(raw.theme) ? raw.theme : 'dark',
     accent: hexOk(raw.accent) ? raw.accent : '#ff4f9a',
+    logo: hexOk(raw.logo) ? raw.logo : '',
     blur: raw.blur !== false,
     transparency: readTransparency(raw, ['dark', 'light', 'amoled'].includes(raw.theme) ? raw.theme : 'dark', raw.blur !== false),
     motion: raw.motion !== false,
@@ -435,6 +441,7 @@ export function setLook(patch) {
   const pack = {
     theme: look.theme,
     accent: look.accent,
+    logo: look.logo,
     background: look.background,
     blur: look.blur,
     transparency: look.transparency,
