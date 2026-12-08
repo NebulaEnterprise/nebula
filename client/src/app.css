@@ -2007,7 +2007,6 @@ html.paint-text .profile-card {
   color: #f4f5f7;
 }
 html.paint-primary .btn.brand { background: var(--btn-primary) !important; }
-html.paint-primary .invite-bar { background: var(--btn-primary); color: #fff; }
 html.paint-secondary .btn:not(.brand):not(.danger):not(.danger-fill):not(.icon):not(.ghost) {
   background: var(--btn-secondary) !important; color: #fff; border-color: transparent;
 }
