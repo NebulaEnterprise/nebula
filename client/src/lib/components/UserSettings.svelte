@@ -1,5 +1,5 @@
 <script>
-  import { ChevronLeft, ChevronRight, X, Check, User, AtSign, Tags, Smile, Clock, Circle, Palette, Shield, Eye, EyeOff, Image, Images, Music, Moon, Sun, Sparkles, Droplet, Monitor, Award, Code, Flag, Plus, Users, KeyRound, Volume2, Headphones, Keyboard, Languages, Cake, MapPin, Link, Briefcase, Heart, Layers, MessageSquare, Accessibility } from '@lucide/svelte';
+  import { ChevronLeft, ChevronRight, X, Check, User, AtSign, Tags, Smile, Clock, Circle, Palette, Shield, Eye, EyeOff, Images, Moon, Sun, Sparkles, Monitor, Award, Code, Flag, Plus, Users, KeyRound, Volume2, Headphones, Keyboard, Languages, Cake, MapPin, Link, Briefcase, Heart, Layers, MessageSquare, Accessibility } from '@lucide/svelte';
   import Language from './Language.svelte';
   import { t } from '../i18n.svelte.js';
   import { ui, nowClock, saveMe, logout, toast, saveRecovery, revealRecovery, savedAccounts, switchAccount, addAccount } from '../state.svelte.js';
@@ -1026,25 +1026,13 @@
         <section class="look-sec app-card">
           <h3><Sparkles size={16} class="sec-ico" /> App theme</h3>
           <p class="look-note">The colors and wallpaper of Nebula itself.</p>
-          <div class="app-split">
+          <div class="theme-top">
             <div>
               <strong>Base</strong>
-              <div class="app-themes">
-                <button type="button" class="theme-card" class:on={look.theme === 'dark'} onclick={() => setLook({ theme: 'dark' })}>
-                  {#if look.theme === 'dark'}<span class="tick"><Check size={11} strokeWidth={3} /></span>{/if}
-                  <Moon size={22} />
-                  Dark
-                </button>
-                <button type="button" class="theme-card" class:on={look.theme === 'light'} onclick={() => setLook({ theme: 'light' })}>
-                  {#if look.theme === 'light'}<span class="tick"><Check size={11} strokeWidth={3} /></span>{/if}
-                  <Sun size={22} />
-                  Light
-                </button>
-                <button type="button" class="theme-card" class:on={look.theme === 'amoled'} onclick={() => setLook({ theme: 'amoled' })}>
-                  {#if look.theme === 'amoled'}<span class="tick"><Check size={11} strokeWidth={3} /></span>{/if}
-                  <Circle size={22} />
-                  AMOLED
-                </button>
+              <div class="seg" role="group" aria-label="Base">
+                <button type="button" class:on={look.theme === 'dark'} onclick={() => setLook({ theme: 'dark' })}><Moon size={14} /> Dark</button>
+                <button type="button" class:on={look.theme === 'light'} onclick={() => setLook({ theme: 'light' })}><Sun size={14} /> Light</button>
+                <button type="button" class:on={look.theme === 'amoled'} onclick={() => setLook({ theme: 'amoled' })}><Circle size={14} /> AMOLED</button>
               </div>
             </div>
             <div>
@@ -1061,7 +1049,7 @@
           </div>
           <div class="app-bg">
             <div class="copy">
-              <strong>Default themes</strong>
+              <strong>Wallpaper</strong>
               <em>{wallNote()}</em>
             </div>
           </div>
@@ -1111,19 +1099,10 @@
         <section class="look-sec app-card">
           <h3><Palette size={16} class="sec-ico" /> Colors</h3>
           <p class="look-note">Use the base theme, wash everything in one color, or set each part yourself.</p>
-          <div class="theme-modes">
-            <button type="button" class="theme-card" class:on={look.paint === 'theme'} onclick={() => setLook({ paint: 'theme' })}>
-              {#if look.paint === 'theme'}<span class="tick"><Check size={11} strokeWidth={3} /></span>{/if}
-              Theme
-            </button>
-            <button type="button" class="theme-card" class:on={look.paint === 'one'} onclick={() => setLook({ paint: 'one' })}>
-              {#if look.paint === 'one'}<span class="tick"><Check size={11} strokeWidth={3} /></span>{/if}
-              One color
-            </button>
-            <button type="button" class="theme-card" class:on={look.paint === 'custom'} onclick={() => setLook({ paint: 'custom' })}>
-              {#if look.paint === 'custom'}<span class="tick"><Check size={11} strokeWidth={3} /></span>{/if}
-              Custom
-            </button>
+          <div class="seg" role="group" aria-label="Color mode">
+            <button type="button" class:on={look.paint === 'theme'} onclick={() => setLook({ paint: 'theme' })}>Theme</button>
+            <button type="button" class:on={look.paint === 'one'} onclick={() => setLook({ paint: 'one' })}>One color</button>
+            <button type="button" class:on={look.paint === 'custom'} onclick={() => setLook({ paint: 'custom' })}>Custom</button>
           </div>
           {#if look.paint === 'one'}
             <strong>One color</strong>
@@ -1141,16 +1120,13 @@
               <div class="theme-group">
                 <h4>{group.title}</h4>
                 <p>{group.note}</p>
-                <div class="theme-rows">
+                <div class="ink-grid">
                   {#each group.rows as [key, label, hint]}
-                    <div class="theme-row">
-                      <div>
-                        <strong>{label}</strong>
-                        {#if hint}<em>{hint}</em>{/if}
-                      </div>
+                    <label class="ink" class:set={!!look.colors[key]} title={hint || label}>
                       <input type="color" value={look.colors[key] || '#ff4f9a'} oninput={(e) => setThemeColor(key, e.target.value)} aria-label={label} />
-                      {#if look.colors[key]}<button type="button" class="btn sm" onclick={() => setThemeColor(key, '')}>Default</button>{/if}
-                    </div>
+                      <span>{label}</span>
+                      {#if look.colors[key]}<button type="button" aria-label={`Use the default ${label}`} onclick={(e) => { e.preventDefault(); setThemeColor(key, ''); }}>×</button>{/if}
+                    </label>
                   {/each}
                 </div>
               </div>
@@ -1158,7 +1134,7 @@
           {/if}
           <div class="look-block">
             <strong>Text size</strong>
-            <div class="size-picks">
+            <div class="seg" role="group" aria-label="Text size">
               {#each textSizes as [id, label]}
                 <button type="button" class:on={look.textSize === id} onclick={() => setLook({ textSize: id })}>{label}</button>
               {/each}
@@ -1261,30 +1237,15 @@
             <section class="look-sec">
               <h3><Palette size={16} class="sec-ico" /> Profile theme</h3>
               <p class="look-note">How your profile card is colored. App colors stay in Theme.</p>
-              <div class="theme-grid">
-                <button type="button" class="theme-card" class:on={form.profileStyle === 'solid'} onclick={() => (form.profileStyle = 'solid')}>
-                  {#if form.profileStyle === 'solid'}<span class="tick"><Check size={11} strokeWidth={3} /></span>{/if}
-                  Solid
-                </button>
-                <button type="button" class="theme-card" class:on={form.profileStyle === 'gradient'} onclick={() => (form.profileStyle = 'gradient')}>
-                  {#if form.profileStyle === 'gradient'}<span class="tick"><Check size={11} strokeWidth={3} /></span>{/if}
-                  Gradient
-                </button>
-                <button type="button" class="theme-card" class:on={form.profileStyle === 'glow'} onclick={() => (form.profileStyle = 'glow')}>
-                  {#if form.profileStyle === 'glow'}<span class="tick"><Check size={11} strokeWidth={3} /></span>{/if}
-                  Glow
-                </button>
-                <button type="button" class="theme-card" class:on={form.profileStyle === 'rainbow'} onclick={() => (form.profileStyle = 'rainbow')}>
-                  {#if form.profileStyle === 'rainbow'}<span class="tick"><Check size={11} strokeWidth={3} /></span>{/if}
-                  Rainbow
-                </button>
+              <div class="style-picks">
+                {#each [['solid', 'Solid'], ['gradient', 'Gradient'], ['glow', 'Glow'], ['rainbow', 'Rainbow']] as [id, label] (id)}
+                  <button type="button" class="style-pick" class:on={form.profileStyle === id} onclick={() => (form.profileStyle = id)}>
+                    <span class="style-swatch skin-{id}" style="--shade-a:{form.profileColors[0]};--shade-b:{form.profileColors[1]}"></span>
+                    <span>{label}</span>
+                  </button>
+                {/each}
               </div>
-              <div class="accent-row" style="margin-top:14px">
-                <div class="swatches">
-                  {#each accentPresets as hex}
-                    <button type="button" class="swatch" class:on={sameHex(form.profileColors[accentSlot] || form.profileColors[0], hex)} style="background:{hex}" aria-label={hex} onclick={() => setProfileColor(accentSlot, hex)}></button>
-                  {/each}
-                </div>
+              <div class="color-studio">
                 <div class="accent-wheel">
                   <ColorWheel value={form.profileColors[accentSlot] || '#7c6af7'} onpick={(c) => setProfileColor(accentSlot, c)} />
                   {#if form.profileStyle !== 'solid'}
@@ -1295,63 +1256,62 @@
                     </div>
                   {/if}
                 </div>
-              </div>
-              <div class="rgb-code">
-                <label for="profile-rgb">RGB code</label>
-                <input
-                  id="profile-rgb"
-                  bind:value={rgbText}
-                  spellcheck="false"
-                  maxlength="32"
-                  placeholder="rgb(192, 38, 211)"
-                  onfocus={() => (rgbFocus = true)}
-                  onblur={() => { rgbFocus = false; commitRgb(); }}
-                  onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commitRgb(); } }}
-                />
-              </div>
-              <p class="hint">Paste rgb(192, 38, 211) or 192, 38, 211. It colors the selected shade.</p>
-            </section>
-            <section class="look-sec">
-              <h3><Monitor size={16} class="sec-ico" /> Profile Customization</h3>
-              <p class="look-note">Customize the look of your profile and interface.</p>
-              <div class="look-block">
-                <strong>Display name style</strong>
-                <em>Choose how your name is displayed.</em>
-                <div class="choice-picks font-picks">
-                  {#each fonts as [id, label, family]}
-                    <button type="button" class="choice-btn" class:on={form.nameFont === id} onclick={() => (form.nameFont = id)}>
-                      <span style="font-family:{family}">{label}</span>
-                    </button>
-                  {/each}
-                </div>
-              </div>
-              <div class="look-block">
-                <strong>Name effect</strong>
-                <em>Color treatment on your display name.</em>
-                <div class="effect-side">
-                  <div class="accent-wheel">
-                    <ColorWheel value={form.nameColors[form.nameEffect && form.nameEffect !== 'plain' ? nameSlot : 0] || '#5ce1ff'} onpick={(c) => setNameColor(form.nameEffect && form.nameEffect !== 'plain' ? nameSlot : 0, c)} />
-                    {#if form.nameEffect && form.nameEffect !== 'plain'}
-                      <div class="colorbox-swatches">
-                        {#each [0, 1] as i}
-                          <button type="button" class="colorbox-swatch" class:on={nameSlot === i} style="background:{form.nameColors[i] || '#5ce1ff'}" aria-label={i === 0 ? 'First color' : 'Second color'} onclick={() => (nameSlot = i)}></button>
-                        {/each}
-                      </div>
-                    {/if}
-                  </div>
-                  <div class="choice-picks" style="--fx1:{form.nameColors[0] || '#5ce1ff'};--fx2:{form.nameColors[1] || '#7c6af7'}">
-                    {#each effects as [id, label]}
-                      <button type="button" class="choice-btn" class:on={form.nameEffect === id} onclick={() => (form.nameEffect = id)}>
-                        <Name user={{ displayName: form.displayName || form.username || 'Name', nameEffect: id, nameFont: form.nameFont }} />
-                        <span class="choice-label">{label}</span>
-                      </button>
+                <div class="color-side">
+                  <div class="swatches studio-swatches">
+                    {#each accentPresets as hex}
+                      <button type="button" class="swatch" class:on={sameHex(form.profileColors[accentSlot] || form.profileColors[0], hex)} style="background:{hex}" aria-label={hex} onclick={() => setProfileColor(accentSlot, hex)}></button>
                     {/each}
                   </div>
+                  <label class="rgb-inline" for="profile-rgb">
+                    <span>RGB</span>
+                    <input
+                      id="profile-rgb"
+                      bind:value={rgbText}
+                      spellcheck="false"
+                      maxlength="32"
+                      placeholder="192, 38, 211"
+                      onfocus={() => (rgbFocus = true)}
+                      onblur={() => { rgbFocus = false; commitRgb(); }}
+                      onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commitRgb(); } }}
+                    />
+                  </label>
                 </div>
               </div>
             </section>
             <section class="look-sec">
-              <h3><Award size={16} class="sec-ico" /> Badges</h3>
+              <h3><Monitor size={16} class="sec-ico" /> Name</h3>
+              <p class="look-note">The type and color of your display name.</p>
+              <div class="font-row">
+                {#each fonts as [id, label, family] (id)}
+                  <button type="button" class="font-chip" class:on={form.nameFont === id} onclick={() => (form.nameFont = id)}>
+                    <span style="font-family:{family}">{form.displayName || form.username || 'Name'}</span>
+                    <em>{label}</em>
+                  </button>
+                {/each}
+              </div>
+              <div class="fx-tools">
+                <div class="accent-wheel">
+                  <ColorWheel value={form.nameColors[form.nameEffect && form.nameEffect !== 'plain' ? nameSlot : 0] || '#5ce1ff'} onpick={(c) => setNameColor(form.nameEffect && form.nameEffect !== 'plain' ? nameSlot : 0, c)} />
+                  {#if form.nameEffect && form.nameEffect !== 'plain'}
+                    <div class="colorbox-swatches">
+                      {#each [0, 1] as i}
+                        <button type="button" class="colorbox-swatch" class:on={nameSlot === i} style="background:{form.nameColors[i] || '#5ce1ff'}" aria-label={i === 0 ? 'First color' : 'Second color'} onclick={() => (nameSlot = i)}></button>
+                      {/each}
+                    </div>
+                  {/if}
+                </div>
+              </div>
+              <div class="fx-grid">
+                {#each effects as [id, label] (id)}
+                  <button type="button" class="fx-chip" class:on={form.nameEffect === id} onclick={() => (form.nameEffect = id)}>
+                    <Name user={{ displayName: form.displayName || form.username || 'Name', nameEffect: id, nameFont: form.nameFont, nameColors: form.nameColors }} />
+                    <em>{label}</em>
+                  </button>
+                {/each}
+              </div>
+            </section>
+            <section class="look-sec">
+              <h3><User size={16} class="sec-ico" /> On your profile</h3>
               <button type="button" class="bg-row" onclick={() => (lookOpen = 'badges')}>
                 <span class="copy">
                   <strong>Badges</strong>
@@ -1359,9 +1319,6 @@
                 </span>
                 <ChevronRight size={16} class="row-chev" />
               </button>
-            </section>
-            <section class="look-sec">
-              <h3><Image size={16} class="sec-ico" /> Background</h3>
               <button type="button" class="bg-row" onclick={() => openPicture('banner')}>
                 <span class="bg-thumb" style="background:{form.accentColor || 'var(--brand)'}">
                   {#if form.bannerUrl}<Photo url={form.bannerUrl} fill focus={bannerFocus(form)} />{/if}
@@ -1372,9 +1329,6 @@
                 </span>
               </button>
               {#if form.bannerUrl}<button type="button" class="btn sm" onclick={() => clearPicture('banner')}>Remove banner</button>{/if}
-            </section>
-            <section class="look-sec">
-              <h3><User size={16} class="sec-ico" /> Picture</h3>
               <button type="button" class="bg-row" onclick={() => openPicture('avatar')}>
                 <span class="bg-thumb avatar-thumb" style="background:{form.avatarColor}">
                   {#if form.avatarUrl}<Photo url={form.avatarUrl} />{:else}{(form.displayName || form.username || '?').charAt(0).toUpperCase()}{/if}
@@ -1382,11 +1336,7 @@
                 <span class="copy"><strong>Avatar</strong><em>{form.avatarUrl ? 'Photo' : 'Choose a picture'}</em></span>
               </button>
               {#if form.avatarUrl}<button type="button" class="btn sm" onclick={() => clearPicture('avatar')}>Remove picture</button>{/if}
-            </section>
-            <section class="look-sec">
-              <h3><Clock size={16} class="sec-ico" /> Local time</h3>
-              <p class="look-note">Shown on your profile. Last seen uses this timezone, so it matches where you live.</p>
-              <div class="field">
+              <div class="field" style="margin-top:14px">
                 <label>Timezone</label>
                 <select bind:value={form.timezone}>
                   <option value="">Use this device</option>
@@ -1394,6 +1344,7 @@
                     <option value={zone}>{zone.replaceAll('_', ' ')}</option>
                   {/each}
                 </select>
+                <p class="hint">Shown on your profile. Last seen uses this timezone.</p>
               </div>
             </section>
             {:else if profilePart === 'about'}
