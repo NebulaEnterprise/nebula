@@ -1359,7 +1359,7 @@
               {/if}
               {#if lookTab === 'profile' || lookTab === 'effects'}
                 <section class="studio-block">
-                  <h4><Sparkles size={15} /> Profile effect</h4>
+                  <h4><Sparkles size={15} /> Profile text</h4>
                   <div class="effect-tiles">
                     {#each effects as [id, label] (id)}
                       <button type="button" class="effect-tile fx-{id || 'none'}" class:on={form.nameEffect === id} title={label} aria-label={label} onclick={() => (form.nameEffect = id)}>
@@ -1389,17 +1389,6 @@
                   {/if}
                 </section>
               {/if}
-              {#if lookTab === 'profile'}
-                <div class="field">
-                  <label>Timezone</label>
-                  <select bind:value={form.timezone}>
-                    <option value="">Use this device</option>
-                    {#each timeZones as zone}
-                      <option value={zone}>{zone.replaceAll('_', ' ')}</option>
-                    {/each}
-                  </select>
-                </div>
-              {/if}
               <div class="studio-foot">
                 <button type="button" class="btn" onclick={resetLook}>Reset</button>
                 <button type="button" class="btn brand" onclick={save}>Save changes</button>
@@ -1426,6 +1415,16 @@
                 </div>
               </div>
               <div class="field"><label class="with-icon"><MapPin size={14} /> Location</label><input bind:value={form.location} maxlength="40" placeholder="Belgium BE" /></div>
+              <div class="field">
+                <label class="with-icon"><Clock size={14} /> Timezone</label>
+                <select bind:value={form.timezone}>
+                  <option value="">Use this device</option>
+                  {#each timeZones as zone}
+                    <option value={zone}>{zone.replaceAll('_', ' ')}</option>
+                  {/each}
+                </select>
+                <p class="hint">Shown on your profile. Last seen uses this timezone.</p>
+              </div>
               <div class="field"><label class="with-icon"><Languages size={14} /> Languages</label><input bind:value={form.languages} maxlength="80" placeholder="EN, NL, AR" /><p class="hint">Separate languages with commas.</p></div>
               <div class="field"><label class="with-icon"><Link size={14} /> Website</label><input bind:value={form.website} maxlength="200" placeholder="https://example.com" /></div>
               <div class="field"><label class="with-icon"><Briefcase size={14} /> Occupation</label><input bind:value={form.occupation} maxlength="40" placeholder="Student" /></div>

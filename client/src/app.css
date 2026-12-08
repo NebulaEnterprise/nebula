@@ -2729,8 +2729,8 @@ html[dir="rtl"] .switch.on i { transform: translateX(-18px); }
 .hue-picker.bar { width: 100%; gap: 12px; align-items: stretch; }
 .hue-picker.bar .picker-side { display: none; }
 .hue-picker.bar .bar-sv {
-  position: relative; left: auto; top: auto; width: auto; height: 92px; flex: 1; min-width: 0;
-  border-radius: 22px;
+  position: relative; left: auto; top: auto; width: auto; height: 72px; flex: 1; min-width: 0;
+  border-radius: 18px;
 }
 .hue-bar {
   position: relative; width: 16px; flex: none; border: 0; border-radius: 999px; padding: 0; cursor: ns-resize;
@@ -2797,8 +2797,8 @@ html[dir="rtl"] .switch.on i { transform: translateX(-18px); }
   background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.16);
 }
 .swatch-dot.dropper input { position: absolute; inset: -8px; opacity: 0; cursor: pointer; }
-.shade-studio { display: flex; align-items: center; gap: 10px; }
-.shade-studio .hue-picker.bar { flex: 1; min-width: 0; margin: 0; }
+.shade-studio { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.shade-studio .hue-picker.bar { flex: 1 1 100%; min-width: 0; margin: 0; }
 .shade-meta { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .shade-meta .colorbox-swatches, .name-shade .colorbox-swatches { flex-direction: column; }
 .rgb-pill {
