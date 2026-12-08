@@ -9,7 +9,7 @@ https://nebulaapp.space/privacy
 <img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/808d18c4-2d4e-4065-af90-29f1f2bf7f82" />
 <img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/765534c9-192b-4308-a2da-b5eedc3acd53" />
 
-<img width="1600" height="900" alt="converted (10)" src="https://github.com/user-attachments/assets/6472d161-b6b8-464e-a520-9f8227a2fc2c" />
+<img width="480" height="270" alt="converted (10)" src="https://github.com/user-attachments/assets/6472d161-b6b8-464e-a520-9f8227a2fc2c" />
 
 
 
