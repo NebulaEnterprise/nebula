@@ -2002,6 +2002,10 @@ html.paint-panels .attach-menu,
 html.paint-panels .sheet,
 html.paint-panels .settings { background: var(--menu-bg, var(--panel-side)) !important; }
 html.paint-text, html.paint-text .shell, html.paint-text .side, html.paint-text .main, html.paint-text .members { color: var(--text); }
+html.paint-text .profile-card {
+  --text: #f4f5f7;
+  color: #f4f5f7;
+}
 html.paint-primary .btn.brand { background: var(--btn-primary) !important; }
 html.paint-primary .invite-bar { background: var(--btn-primary); color: #fff; }
 html.paint-secondary .btn:not(.brand):not(.danger):not(.danger-fill):not(.icon):not(.ghost) {
