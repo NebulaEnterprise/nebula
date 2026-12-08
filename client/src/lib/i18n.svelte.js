@@ -76,7 +76,8 @@ function savedRtl() {
 function paintDir() {
   if (typeof document === 'undefined') return;
   document.documentElement.lang = locale.code;
-  document.documentElement.dir = locale.rtl ? 'rtl' : 'ltr';
+  const rtlLanguage = languageByCode(locale.code).dir === 'rtl';
+  document.documentElement.dir = rtlLanguage && locale.rtl ? 'rtl' : 'ltr';
 }
 
 export function applyLanguage(code) {

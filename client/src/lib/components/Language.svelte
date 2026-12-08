@@ -1,8 +1,9 @@
 <script>
   import { Check } from '@lucide/svelte';
-  import { languages, locale, applyLanguage, setRightToLeft, t } from '../i18n.svelte.js';
+  import { languages, locale, applyLanguage, languageByCode, setRightToLeft, t } from '../i18n.svelte.js';
 
   let q = $state('');
+  const rtlLanguage = $derived(languageByCode(locale.code).dir === 'rtl');
   const rows = $derived.by(() => {
     const query = q.trim().toLowerCase();
     if (!query) return languages;
@@ -16,13 +17,15 @@
 <section class="lang-page">
   <h2>{t('App language')}</h2>
   <p>{t('Pick a language. Menus, buttons, and the rest of Nebula follow it.')}</p>
-  <div class="lang-rtl">
-    <div>
-      <strong>{t('Right to left')}</strong>
-      <em>{t('Turn this on to show menus and settings from right to left.')}</em>
+  {#if rtlLanguage}
+    <div class="lang-rtl">
+      <div>
+        <strong>{t('Right to left')}</strong>
+        <em>{t('Turn this on to show menus and settings from right to left.')}</em>
+      </div>
+      <button type="button" class="switch" class:on={locale.rtl} aria-pressed={locale.rtl} onclick={() => setRightToLeft(!locale.rtl)}><i></i></button>
     </div>
-    <button type="button" class="switch" class:on={locale.rtl} aria-pressed={locale.rtl} onclick={() => setRightToLeft(!locale.rtl)}><i></i></button>
-  </div>
+  {/if}
   <input class="lang-search" placeholder={t('Search languages')} bind:value={q} />
   <div class="lang-list">
     {#each rows as row (row.code)}

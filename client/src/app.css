@@ -2501,6 +2501,7 @@ html.paint-mention .mention {
 .switch i { display: block; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .15s ease; }
 .switch.on { background: var(--brand); }
 .switch.on i { transform: translateX(18px); }
+html[dir="rtl"] .switch.on i { transform: translateX(-18px); }
 .bg-row {
   width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; color: inherit;
   margin-top: 8px; padding: 8px; border-radius: 14px;
