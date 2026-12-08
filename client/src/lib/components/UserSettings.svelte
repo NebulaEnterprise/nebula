@@ -1439,8 +1439,8 @@
                   <h4><Sparkles size={15} /> Profile text</h4>
                   <div class="effect-tiles">
                     {#each effects as [id, label] (id)}
-                      <button type="button" class="effect-tile fx-{id || 'none'}" class:on={form.nameEffect === id} title={label} aria-label={label} onclick={() => (form.nameEffect = id)}>
-                        <i></i>
+                      <button type="button" class="effect-tile" class:on={form.nameEffect === id} title={label} aria-label={label} onclick={() => (form.nameEffect = id)}>
+                        <img src="./fx/text-{id || 'plain'}.png" alt="" />
                       </button>
                     {/each}
                   </div>
