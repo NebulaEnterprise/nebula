@@ -26,18 +26,14 @@
 }
 
 * { box-sizing: border-box; }
-html:root {
+html, body, #app {
+  height: 100%; margin: 0; overflow: hidden;
   background-color: #14081f;
   background-image: var(--app-wallpaper, none);
   background-size: cover;
   background-position: center;
-  background-repeat: no-repeat;
-  background-attachment: scroll;
+  background-attachment: fixed;
 }
-html, body, #app {
-  height: 100%; margin: 0; overflow: hidden;
-}
-body, #app { background: transparent; }
 html.no-motion *, html.no-motion *::before, html.no-motion *::after {
   animation: none !important;
   transition: none !important;
@@ -240,7 +236,7 @@ html.app-blur .rail, html.app-blur .side, html.app-blur .main, html.app-blur .me
 html.app-blur .settings, html.app-blur .set-nav,
 html.app-blur .chat-frame:has(.profile-dock) > .chat-col,
 html.app-blur .dock.profile-dock {
-  backdrop-filter: none;
+  backdrop-filter: blur(16px);
 }
 html:not(.app-blur) .rail,
 html:not(.app-blur) .side,
