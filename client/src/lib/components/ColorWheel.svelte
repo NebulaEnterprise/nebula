@@ -1,7 +1,7 @@
 <script>
   import { untrack } from 'svelte';
 
-  let { value = '#7c6af7', onpick } = $props();
+  let { value = '#7c6af7', onpick, variant = 'wheel' } = $props();
 
   let h = $state(250);
   let sat = $state(0.55);
@@ -75,11 +75,17 @@
   function fromPoint(e, mode, rect) {
     if (!rect) return;
     if (mode === 'hue') {
-      const x = e.clientX - (rect.left + rect.width / 2);
-      const y = e.clientY - (rect.top + rect.height / 2);
-      let deg = Math.atan2(y, x) * 180 / Math.PI + 90;
-      if (deg < 0) deg += 360;
-      deg = Math.round(deg);
+      let deg = 0;
+      if (variant === 'bar') {
+        deg = Math.round(Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height)) * 360);
+        if (deg >= 360) deg = 359;
+      } else {
+        const x = e.clientX - (rect.left + rect.width / 2);
+        const y = e.clientY - (rect.top + rect.height / 2);
+        deg = Math.atan2(y, x) * 180 / Math.PI + 90;
+        if (deg < 0) deg += 360;
+        deg = Math.round(deg);
+      }
       if (deg !== h) h = deg;
     } else {
       const nextSat = Math.round(Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width)) * 100) / 100;
@@ -136,7 +142,22 @@
   }
 </script>
 
-<div class="hue-picker">
+<div class="hue-picker" class:bar={variant === 'bar'}>
+  {#if variant === 'bar'}
+    <button
+      type="button"
+      class="sv bar-sv"
+      aria-label="Shade"
+      bind:this={svEl}
+      style="background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, hsl({h}, 100%, 50%))"
+      onpointerdown={(e) => start(e, 'sv')}
+    >
+      <span class="sv-dot" style="left:{sat * 100}%;top:{(1 - val) * 100}%"></span>
+    </button>
+    <button type="button" class="hue-bar" aria-label="Hue" bind:this={wheelEl} onpointerdown={(e) => start(e, 'hue')}>
+      <span class="hue-bar-dot" style="top:{h / 360 * 100}%; background: hsl({h}, 100%, 50%)"></span>
+    </button>
+  {:else}
   <div class="wheel" bind:this={wheelEl}>
     <button type="button" class="ring" aria-label="Hue" onpointerdown={(e) => start(e, 'hue')}></button>
     <button
@@ -151,6 +172,7 @@
     </button>
     <span class="hue-dot" style="--hue:{h}deg; background: hsl({h}, 100%, 50%)"></span>
   </div>
+  {/if}
   <div class="picker-side">
     <span class="picker-preview" style="background:{hex}"></span>
     <input

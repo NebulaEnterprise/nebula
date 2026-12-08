@@ -1,5 +1,5 @@
 <script>
-  import { ChevronLeft, ChevronRight, X, Check, User, AtSign, Tags, Smile, Clock, Circle, Palette, Shield, Eye, EyeOff, Images, Moon, Sun, Sparkles, Monitor, Award, Code, Flag, Plus, Users, KeyRound, Volume2, Headphones, Keyboard, Languages, Cake, MapPin, Link, Briefcase, Heart, Layers, MessageSquare, Accessibility } from '@lucide/svelte';
+  import { ChevronLeft, ChevronRight, X, Check, User, AtSign, Tags, Smile, Clock, Circle, Palette, Shield, Eye, EyeOff, Images, Moon, Sun, Sparkles, Monitor, Award, Code, Flag, Plus, Users, KeyRound, Volume2, Headphones, Keyboard, Languages, Cake, MapPin, Link, Briefcase, Heart, Layers, MessageSquare, Accessibility, Star, Pencil, Copy } from '@lucide/svelte';
   import Language from './Language.svelte';
   import { t } from '../i18n.svelte.js';
   import { ui, nowClock, saveMe, logout, toast, saveRecovery, revealRecovery, savedAccounts, switchAccount, addAccount } from '../state.svelte.js';
@@ -231,6 +231,7 @@
   }
   let portalOpen = $state(false);
   let profilePart = $state('identity');
+  let lookTab = $state('profile');
   const page = $derived(ui.userPage === 'look' || ui.userPage === 'privacy' || !ui.userPage ? 'profile' : ui.userPage === 'advanced' ? 'developer' : ui.userPage === 'notify' ? 'sounds' : ui.userPage === 'alerts' ? 'messages' : ui.userPage === 'data' ? 'account' : ui.userPage);
   $effect(() => {
     if (page !== 'account') {
@@ -771,6 +772,26 @@
     return '';
   }
 
+  async function copyRgb() {
+    try {
+      await navigator.clipboard.writeText(rgbText);
+      toast('Copied');
+    } catch {
+      toast('Could not copy');
+    }
+  }
+
+  function resetLook() {
+    form.profileStyle = ['solid', 'glow', 'rainbow'].includes(ui.me?.profileStyle) ? ui.me.profileStyle : 'gradient';
+    form.profileColors = Array.isArray(ui.me?.profileColors) && ui.me.profileColors.length >= 2 ? [...ui.me.profileColors] : ['#7c3aed', '#c084fc'];
+    form.accentColor = form.profileColors[0];
+    form.nameEffect = ui.me?.nameEffect || '';
+    form.nameFont = ['serif', 'mono', 'round', 'script', 'display'].includes(ui.me?.nameFont) ? ui.me.nameFont : '';
+    form.nameColors = Array.isArray(ui.me?.nameColors) && ui.me.nameColors.length ? [...ui.me.nameColors] : ['#5ce1ff', '#7c6af7'];
+    accentSlot = 0;
+    nameSlot = 0;
+  }
+
   function commitRgb() {
     const next = parseColorCode(rgbText);
     const slot = form.profileStyle === 'solid' ? 0 : accentSlot;
@@ -1251,119 +1272,143 @@
               <div class="field"><label>Display name</label><input bind:value={form.displayName} maxlength="32" /></div>
             </section>
             {:else if profilePart === 'looks'}
-            <section class="look-sec">
-              <h3><Palette size={16} class="sec-ico" /> Profile theme</h3>
-              <p class="look-note">How your profile card is colored. App colors stay in Theme.</p>
-              <div class="style-picks">
-                {#each [['solid', 'Solid'], ['gradient', 'Gradient'], ['glow', 'Glow'], ['rainbow', 'Rainbow']] as [id, label] (id)}
-                  <button type="button" class="style-pick" class:on={form.profileStyle === id} onclick={() => (form.profileStyle = id)}>
-                    <span class="style-swatch skin-{id}" style="--shade-a:{form.profileColors[0]};--shade-b:{form.profileColors[1]}"></span>
-                    <span>{label}</span>
-                  </button>
-                {/each}
+            <div class="studio">
+              <div class="studio-head">
+                <h3><Sparkles size={16} /> Profile</h3>
+                <p>Customize how you appear on Nebula.</p>
               </div>
-              <div class="color-studio">
-                <div class="accent-wheel">
-                  <ColorWheel value={form.profileColors[accentSlot] || '#7c6af7'} onpick={(c) => setProfileColor(accentSlot, c)} />
-                  {#if form.profileStyle !== 'solid'}
-                    <div class="colorbox-swatches">
-                      {#each [0, 1] as i}
-                        <button type="button" class="colorbox-swatch" class:on={accentSlot === i} style="background:{form.profileColors[i] || '#7c6af7'}" aria-label={i === 0 ? 'First color' : 'Second color'} onclick={() => (accentSlot = i)}></button>
-                      {/each}
-                    </div>
-                  {/if}
+              <div class="studio-tabs" role="tablist">
+                <button type="button" class:on={lookTab === 'profile'} onclick={() => (lookTab = 'profile')}><Star size={14} /> Profile</button>
+                <button type="button" class:on={lookTab === 'colors'} onclick={() => (lookTab = 'colors')}><Palette size={14} /> Colors</button>
+                <button type="button" class:on={lookTab === 'effects'} onclick={() => (lookTab = 'effects')}><Sparkles size={14} /> Effects</button>
+                <button type="button" onclick={() => (lookOpen = 'badges')}><Award size={14} /> Badges</button>
+              </div>
+              {#if lookTab === 'profile'}
+                <div class="studio-id">
+                  <button type="button" class="studio-face" onclick={() => openPicture('avatar')} aria-label="Change picture">
+                    <span class="studio-av" style="background:{form.avatarColor}">
+                      {#if form.avatarUrl}<Photo url={form.avatarUrl} />{:else}{(form.displayName || form.username || '?').charAt(0).toUpperCase()}{/if}
+                    </span>
+                    <span class="studio-pen"><Pencil size={14} /></span>
+                  </button>
+                  <div class="studio-fields">
+                    <label>Display name<input bind:value={form.displayName} maxlength="32" /></label>
+                    <label>Username<input bind:value={form.username} maxlength="32" /></label>
+                    <button type="button" class="studio-badge-row" onclick={() => (lookOpen = 'badges')}>
+                      <span>Badges</span>
+                      <span class="studio-badge-icons">
+                        {#each ownedBadges(ui.me).slice(0, 4) as id}
+                          {#if id === 'early'}<MoonBadge />{:else if id === 'staff'}<StaffBadge rank={ui.me?.staff || ''} />{:else}<DevBadge on={true} />{/if}
+                        {/each}
+                      </span>
+                      <ChevronRight size={16} />
+                    </button>
+                  </div>
                 </div>
-                <div class="color-side">
-                  <div class="swatches studio-swatches">
-                    {#each accentPresets as hex}
-                      <button type="button" class="swatch" class:on={sameHex(form.profileColors[accentSlot] || form.profileColors[0], hex)} style="background:{hex}" aria-label={hex} onclick={() => setProfileColor(accentSlot, hex)}></button>
+                <button type="button" class="bg-row" onclick={() => openPicture('banner')}>
+                  <span class="bg-thumb" style="background:{form.accentColor || 'var(--brand)'}">
+                    {#if form.bannerUrl}<Photo url={form.bannerUrl} fill focus={bannerFocus(form)} />{/if}
+                  </span>
+                  <span class="copy">
+                    <strong>{form.bannerUrl ? 'Profile banner' : 'Default background'}</strong>
+                    <em>{form.bannerUrl ? 'Drag the preview to reposition it.' : 'Choose a picture.'}</em>
+                  </span>
+                </button>
+                {#if form.bannerUrl}<button type="button" class="btn sm" onclick={() => clearPicture('banner')}>Remove banner</button>{/if}
+                {#if form.avatarUrl}<button type="button" class="btn sm" onclick={() => clearPicture('avatar')}>Remove picture</button>{/if}
+              {/if}
+              {#if lookTab === 'profile' || lookTab === 'colors'}
+                <section class="studio-block">
+                  <h4><Palette size={15} /> Profile colors</h4>
+                  <div class="studio-styles">
+                    {#each [['solid', 'Solid'], ['gradient', 'Gradient'], ['glow', 'Glow'], ['rainbow', 'Rainbow']] as [id, label] (id)}
+                      <button type="button" class:on={form.profileStyle === id} onclick={() => (form.profileStyle = id)}>{label}</button>
                     {/each}
                   </div>
-                  <label class="rgb-inline" for="profile-rgb">
-                    <span>RGB</span>
-                    <input
-                      id="profile-rgb"
-                      bind:value={rgbText}
-                      spellcheck="false"
-                      maxlength="32"
-                      placeholder="192, 38, 211"
-                      onfocus={() => (rgbFocus = true)}
-                      onblur={() => { rgbFocus = false; commitRgb(); }}
-                      onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commitRgb(); } }}
-                    />
-                  </label>
-                </div>
-              </div>
-            </section>
-            <section class="look-sec">
-              <h3><Monitor size={16} class="sec-ico" /> Name</h3>
-              <p class="look-note">The type and color of your display name.</p>
-              <div class="font-row">
-                {#each fonts as [id, label, family] (id)}
-                  <button type="button" class="font-chip" class:on={form.nameFont === id} onclick={() => (form.nameFont = id)}>
-                    <span style="font-family:{family}">{form.displayName || form.username || 'Name'}</span>
-                    <em>{label}</em>
-                  </button>
-                {/each}
-              </div>
-              <div class="fx-tools">
-                <div class="accent-wheel">
-                  <ColorWheel value={form.nameColors[form.nameEffect && form.nameEffect !== 'plain' ? nameSlot : 0] || '#5ce1ff'} onpick={(c) => setNameColor(form.nameEffect && form.nameEffect !== 'plain' ? nameSlot : 0, c)} />
+                  <div class="dot-row">
+                    {#each accentPresets.slice(0, 8) as hex}
+                      <button type="button" class="dot" class:on={sameHex(form.profileColors[accentSlot] || form.profileColors[0], hex)} style="background:{hex}" aria-label={hex} onclick={() => setProfileColor(accentSlot, hex)}></button>
+                    {/each}
+                    <label class="dot dropper" title="Custom color">
+                      <input type="color" value={form.profileColors[accentSlot] || '#7c6af7'} aria-label="Custom profile color" oninput={(e) => setProfileColor(accentSlot, e.target.value)} />
+                    </label>
+                  </div>
+                  <div class="shade-studio">
+                    <ColorWheel variant="bar" value={form.profileColors[accentSlot] || '#7c6af7'} onpick={(c) => setProfileColor(accentSlot, c)} />
+                    <div class="shade-meta">
+                      {#if form.profileStyle !== 'solid'}
+                        <div class="colorbox-swatches">
+                          {#each [0, 1] as i}
+                            <button type="button" class="colorbox-swatch" class:on={accentSlot === i} style="background:{form.profileColors[i] || '#7c6af7'}" aria-label={i === 0 ? 'First color' : 'Second color'} onclick={() => (accentSlot = i)}></button>
+                          {/each}
+                        </div>
+                      {/if}
+                      <label class="rgb-pill" for="profile-rgb">
+                        <span>RGB</span>
+                        <input
+                          id="profile-rgb"
+                          bind:value={rgbText}
+                          spellcheck="false"
+                          maxlength="32"
+                          placeholder="192, 38, 211"
+                          onfocus={() => (rgbFocus = true)}
+                          onblur={() => { rgbFocus = false; commitRgb(); }}
+                          onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commitRgb(); } }}
+                        />
+                        <button type="button" aria-label="Copy RGB" onclick={copyRgb}><Copy size={14} /></button>
+                      </label>
+                    </div>
+                  </div>
+                </section>
+              {/if}
+              {#if lookTab === 'profile' || lookTab === 'effects'}
+                <section class="studio-block">
+                  <h4><Sparkles size={15} /> Profile effect</h4>
+                  <div class="effect-tiles">
+                    {#each effects as [id, label] (id)}
+                      <button type="button" class="effect-tile" class:on={form.nameEffect === id} title={label} onclick={() => (form.nameEffect = id)}>
+                        <Name user={{ displayName: form.displayName || form.username || 'Name', nameEffect: id, nameFont: form.nameFont, nameColors: form.nameColors }} />
+                        <em>{label}</em>
+                      </button>
+                    {/each}
+                  </div>
                   {#if form.nameEffect && form.nameEffect !== 'plain'}
-                    <div class="colorbox-swatches">
-                      {#each [0, 1] as i}
-                        <button type="button" class="colorbox-swatch" class:on={nameSlot === i} style="background:{form.nameColors[i] || '#5ce1ff'}" aria-label={i === 0 ? 'First color' : 'Second color'} onclick={() => (nameSlot = i)}></button>
-                      {/each}
+                    <div class="shade-studio name-shade">
+                      <ColorWheel variant="bar" value={form.nameColors[nameSlot] || '#5ce1ff'} onpick={(c) => setNameColor(nameSlot, c)} />
+                      <div class="colorbox-swatches">
+                        {#each [0, 1] as i}
+                          <button type="button" class="colorbox-swatch" class:on={nameSlot === i} style="background:{form.nameColors[i] || '#5ce1ff'}" aria-label={i === 0 ? 'First color' : 'Second color'} onclick={() => (nameSlot = i)}></button>
+                        {/each}
+                      </div>
                     </div>
                   {/if}
+                  <h4>Name style</h4>
+                  <div class="effect-tiles fonts">
+                    {#each fonts as [id, label, family] (id)}
+                      <button type="button" class="effect-tile" class:on={form.nameFont === id} onclick={() => (form.nameFont = id)}>
+                        <span style="font-family:{family}">{form.displayName || 'Name'}</span>
+                        <em>{label}</em>
+                      </button>
+                    {/each}
+                  </div>
+                </section>
+              {/if}
+              {#if lookTab === 'profile'}
+                <div class="field">
+                  <label>Timezone</label>
+                  <select bind:value={form.timezone}>
+                    <option value="">Use this device</option>
+                    {#each timeZones as zone}
+                      <option value={zone}>{zone.replaceAll('_', ' ')}</option>
+                    {/each}
+                  </select>
                 </div>
+              {/if}
+              <div class="studio-foot">
+                <button type="button" class="btn" onclick={resetLook}>Reset</button>
+                <button type="button" class="btn brand" onclick={save}>Save changes</button>
               </div>
-              <div class="fx-grid">
-                {#each effects as [id, label] (id)}
-                  <button type="button" class="fx-chip" class:on={form.nameEffect === id} onclick={() => (form.nameEffect = id)}>
-                    <Name user={{ displayName: form.displayName || form.username || 'Name', nameEffect: id, nameFont: form.nameFont, nameColors: form.nameColors }} />
-                    <em>{label}</em>
-                  </button>
-                {/each}
-              </div>
-            </section>
-            <section class="look-sec">
-              <h3><User size={16} class="sec-ico" /> On your profile</h3>
-              <button type="button" class="bg-row" onclick={() => (lookOpen = 'badges')}>
-                <span class="copy">
-                  <strong>Badges</strong>
-                  <em>{badgeLabel} · {showcaseLabel} · {roleLabel}</em>
-                </span>
-                <ChevronRight size={16} class="row-chev" />
-              </button>
-              <button type="button" class="bg-row" onclick={() => openPicture('banner')}>
-                <span class="bg-thumb" style="background:{form.accentColor || 'var(--brand)'}">
-                  {#if form.bannerUrl}<Photo url={form.bannerUrl} fill focus={bannerFocus(form)} />{/if}
-                </span>
-                <span class="copy">
-                  <strong>{form.bannerUrl ? 'Profile banner' : 'Default background'}</strong>
-                  <em>{form.bannerUrl ? 'Drag the preview to reposition it.' : 'Choose a picture.'}</em>
-                </span>
-              </button>
-              {#if form.bannerUrl}<button type="button" class="btn sm" onclick={() => clearPicture('banner')}>Remove banner</button>{/if}
-              <button type="button" class="bg-row" onclick={() => openPicture('avatar')}>
-                <span class="bg-thumb avatar-thumb" style="background:{form.avatarColor}">
-                  {#if form.avatarUrl}<Photo url={form.avatarUrl} />{:else}{(form.displayName || form.username || '?').charAt(0).toUpperCase()}{/if}
-                </span>
-                <span class="copy"><strong>Avatar</strong><em>{form.avatarUrl ? 'Photo' : 'Choose a picture'}</em></span>
-              </button>
-              {#if form.avatarUrl}<button type="button" class="btn sm" onclick={() => clearPicture('avatar')}>Remove picture</button>{/if}
-              <div class="field" style="margin-top:14px">
-                <label>Timezone</label>
-                <select bind:value={form.timezone}>
-                  <option value="">Use this device</option>
-                  {#each timeZones as zone}
-                    <option value={zone}>{zone.replaceAll('_', ' ')}</option>
-                  {/each}
-                </select>
-                <p class="hint">Shown on your profile. Last seen uses this timezone.</p>
-              </div>
-            </section>
+            </div>
             {:else if profilePart === 'about'}
             <section class="look-sec">
               <h3><User size={16} class="sec-ico" /> About</h3>
@@ -1505,7 +1550,9 @@
               </div>
             </section>
             {/if}
+            {#if profilePart !== 'looks'}
             <button type="button" class="btn brand look-save" onclick={save}>Save changes</button>
+            {/if}
           {/if}
         </div>
         <div class="preview-sticky" class:look-preview={page === 'profile'}>
