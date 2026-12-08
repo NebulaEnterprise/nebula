@@ -1339,20 +1339,22 @@
                           {/each}
                         </div>
                       {/if}
-                      <label class="rgb-pill" for="profile-rgb">
+                      <div class="rgb-line">
                         <span>RGB</span>
-                        <input
-                          id="profile-rgb"
-                          bind:value={rgbText}
-                          spellcheck="false"
-                          maxlength="32"
-                          placeholder="192, 38, 211"
-                          onfocus={() => (rgbFocus = true)}
-                          onblur={() => { rgbFocus = false; commitRgb(); }}
-                          onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commitRgb(); } }}
-                        />
-                        <button type="button" aria-label="Copy RGB" onclick={copyRgb}><Copy size={14} /></button>
-                      </label>
+                        <label class="rgb-pill" for="profile-rgb">
+                          <input
+                            id="profile-rgb"
+                            bind:value={rgbText}
+                            spellcheck="false"
+                            maxlength="32"
+                            placeholder="192, 38, 211"
+                            onfocus={() => (rgbFocus = true)}
+                            onblur={() => { rgbFocus = false; commitRgb(); }}
+                            onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commitRgb(); } }}
+                          />
+                          <button type="button" aria-label="Copy RGB" onclick={copyRgb}><Copy size={12} /></button>
+                        </label>
+                      </div>
                     </div>
                   </div>
                 </section>

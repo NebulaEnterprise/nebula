@@ -2802,20 +2802,20 @@ html[dir="rtl"] .switch.on i { transform: translateX(-18px); }
 .shade-meta { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 .shade-meta .colorbox-swatches, .name-shade .colorbox-swatches { flex-direction: column; justify-content: space-between; height: 76px; }
 .shade-meta .colorbox-swatch { width: 26px; height: 26px; border-radius: 7px; }
+.rgb-line { display: flex; align-items: center; gap: 8px; }
+.rgb-line > span { color: var(--faint); font-size: 11px; font-weight: 750; letter-spacing: 0.06em; }
 .rgb-pill {
-  display: grid; grid-template-columns: auto 28px; grid-template-rows: auto auto;
-  align-content: center; column-gap: 6px; row-gap: 2px; align-self: stretch;
-  background: #101117; border: 1px solid rgba(255,255,255,0.08); border-radius: 14px;
-  padding: 8px 8px 8px 12px; height: 76px;
+  display: flex; align-items: center; gap: 4px; height: 26px; padding: 0 4px 0 8px;
+  border-radius: 8px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.06);
 }
-.rgb-pill span { grid-column: 1; grid-row: 1; color: var(--faint); font-size: 11px; font-weight: 750; letter-spacing: 0.06em; }
+.rgb-pill:focus-within { border-color: rgba(255,255,255,0.16); }
 .rgb-pill input {
-  grid-column: 1; grid-row: 2; width: 112px; background: transparent; border: 0;
-  color: #fff; font-weight: 650; font-size: 13px; padding: 0; outline: none;
+  width: 118px; background: transparent; border: 0; color: #fff;
+  font-weight: 600; font-size: 12px; padding: 0; outline: none;
 }
 .rgb-pill button {
-  grid-column: 2; grid-row: 1 / span 2; width: 28px; height: 28px; border-radius: 8px;
-  color: var(--muted); background: transparent; display: grid; place-items: center;
+  width: 20px; height: 20px; border-radius: 6px; color: #8d819e; background: transparent;
+  display: grid; place-items: center; flex-shrink: 0;
 }
 .effect-tiles { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
 .effect-tile {
