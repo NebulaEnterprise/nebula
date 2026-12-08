@@ -168,12 +168,31 @@ export function myAccent() {
   return look.accent || '#ff4f9a';
 }
 
+function hexHue(hex) {
+  const raw = String(hex || '').replace('#', '');
+  if (!/^[0-9a-fA-F]{6}$/.test(raw)) return 0;
+  const n = parseInt(raw, 16);
+  const r = ((n >> 16) & 255) / 255;
+  const g = ((n >> 8) & 255) / 255;
+  const b = (n & 255) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  if (!d) return 0;
+  let h = 0;
+  if (max === r) h = ((g - b) / d) % 6;
+  else if (max === g) h = (b - r) / d + 2;
+  else h = (r - g) / d + 4;
+  return Math.round(((h * 60) % 360 + 360) % 360);
+}
+
 export function applyLook() {
   const root = document.documentElement;
   root.dataset.theme = look.theme;
   const accent = myAccent();
   root.style.setProperty('--brand', accent);
   root.style.setProperty('--brand-2', accent);
+  root.style.setProperty('--logo-spin', ((hexHue(accent) - 298 + 360) % 360) + 'deg');
   root.style.setProperty('--bg-active', hexAlpha(accent, 0.28));
   root.style.setProperty('--ui-size', SIZES[look.textSize] || '14px');
   root.style.setProperty('--panel-alpha', String(panelAlpha()));
