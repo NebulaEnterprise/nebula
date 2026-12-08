@@ -84,8 +84,8 @@ function hexAlpha(hex, alpha) {
 }
 
 function wallpaperFile() {
-  if (look.background === 'night') return 'look/night.jpg?v=2';
-  if (look.background === 'horizon') return 'look/horizon.jpg?v=2';
+  if (look.background === 'night') return 'look/night.png?v=3';
+  if (look.background === 'horizon') return 'look/horizon.png?v=3';
   return 'space.png?v=4';
 }
 

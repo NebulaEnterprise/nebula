@@ -690,8 +690,8 @@
 
   const defaultWalls = [
     { id: '', label: 'Space', src: './space.png?v=4' },
-    { id: 'night', label: 'Night', src: './look/night.jpg?v=2' },
-    { id: 'horizon', label: 'Horizon', src: './look/horizon.jpg?v=2' },
+    { id: 'night', label: 'Night', src: './look/night.png?v=3' },
+    { id: 'horizon', label: 'Horizon', src: './look/horizon.png?v=3' },
   ];
 
   function wallOn(id) {
