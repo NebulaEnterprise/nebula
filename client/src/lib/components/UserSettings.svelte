@@ -690,7 +690,7 @@
 
   const defaultWalls = [
     { id: '', label: 'Space', src: './space.png?v=4' },
-    { id: 'night', label: 'Night', src: './look/night.png?v=3' },
+    { id: 'night', label: 'Night', src: './night.png?v=4' },
     { id: 'horizon', label: 'Horizon', src: './horizon.png?v=5' },
   ];
 
