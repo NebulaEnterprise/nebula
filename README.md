@@ -21,6 +21,13 @@
   <img src="https://github.com/user-attachments/assets/765534c9-192b-4308-a2da-b5eedc3acd53" width="100%" alt="Nebula Screenshot 5">
 </p>
 
+<!-- Animated GIF -->
+
+<p align="center">
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="https://github.com/user-attachments/assets/6472d161-b6b8-464e-a520-9f8227a2fc2c" width="480" alt="Nebula Preview">
+</p>
+
 ---
 
 <!-- Website Links -->
@@ -31,9 +38,3 @@
   <a href="https://nebulaapp.space/privacy">Privacy Policy</a>
 </p>
 
-<!-- Animated GIF -->
-
-<p align="center">
-  &nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="https://github.com/user-attachments/assets/6472d161-b6b8-464e-a520-9f8227a2fc2c" width="480" alt="Nebula Preview">
-</p>
