@@ -1,5 +1,5 @@
 <script>
-  import { ChevronLeft, ChevronRight, X, Check, User, AtSign, Tags, Smile, Clock, Circle, Palette, Shield, Eye, EyeOff, Images, Moon, Sun, Sparkles, Monitor, Award, Code, Flag, Plus, Users, KeyRound, Volume2, Headphones, Keyboard, Languages, Cake, MapPin, Link, Briefcase, Heart, Layers, MessageSquare, Accessibility, Star, Pencil, Copy } from '@lucide/svelte';
+  import { ChevronLeft, ChevronRight, X, Check, User, AtSign, Tags, Smile, Clock, Circle, Palette, Shield, Eye, EyeOff, Images, Moon, Sun, Sparkles, Monitor, Award, Code, Flag, Plus, Users, KeyRound, Volume2, Headphones, Keyboard, Languages, Cake, MapPin, Link, Briefcase, Heart, Layers, MessageSquare, Accessibility, Star, Pencil, Copy, Pipette } from '@lucide/svelte';
   import Language from './Language.svelte';
   import { t } from '../i18n.svelte.js';
   import { ui, nowClock, saveMe, logout, toast, saveRecovery, revealRecovery, savedAccounts, switchAccount, addAccount } from '../state.svelte.js';
@@ -927,6 +927,11 @@
               <p>Colors, panels, menus, and type for the whole app.</p>
             </div>
           </div>
+        {:else if page === 'profile' && profilePart === 'looks'}
+          <div>
+            <h2>Profile</h2>
+            <p class="set-sub">Customize how you appear on Nebula.</p>
+          </div>
         {:else}
           <div>
             <h2>{t(titles[page] || 'Settings')}</h2>
@@ -1273,10 +1278,6 @@
             </section>
             {:else if profilePart === 'looks'}
             <div class="studio">
-              <div class="studio-head">
-                <h3><Sparkles size={16} /> Profile</h3>
-                <p>Customize how you appear on Nebula.</p>
-              </div>
               <div class="studio-tabs" role="tablist">
                 <button type="button" class:on={lookTab === 'profile'} onclick={() => (lookTab = 'profile')}><Star size={14} /> Profile</button>
                 <button type="button" class:on={lookTab === 'colors'} onclick={() => (lookTab = 'colors')}><Palette size={14} /> Colors</button>
@@ -1292,30 +1293,22 @@
                     <span class="studio-pen"><Pencil size={14} /></span>
                   </button>
                   <div class="studio-fields">
-                    <label>Display name<input bind:value={form.displayName} maxlength="32" /></label>
-                    <label>Username<input bind:value={form.username} maxlength="32" /></label>
                     <button type="button" class="studio-badge-row" onclick={() => (lookOpen = 'badges')}>
                       <span>Badges</span>
                       <span class="studio-badge-icons">
-                        {#each ownedBadges(ui.me).slice(0, 4) as id}
+                        {#each ownedBadges(ui.me).slice(0, 5) as id}
                           {#if id === 'early'}<MoonBadge />{:else if id === 'staff'}<StaffBadge rank={ui.me?.staff || ''} />{:else}<DevBadge on={true} />{/if}
                         {/each}
                       </span>
                       <ChevronRight size={16} />
                     </button>
+                    <div class="studio-links">
+                      <button type="button" onclick={() => openPicture('banner')}>{form.bannerUrl ? 'Change banner' : 'Add a banner'}</button>
+                      {#if form.bannerUrl}<button type="button" onclick={() => clearPicture('banner')}>Remove banner</button>{/if}
+                      {#if form.avatarUrl}<button type="button" onclick={() => clearPicture('avatar')}>Remove picture</button>{/if}
+                    </div>
                   </div>
                 </div>
-                <button type="button" class="bg-row" onclick={() => openPicture('banner')}>
-                  <span class="bg-thumb" style="background:{form.accentColor || 'var(--brand)'}">
-                    {#if form.bannerUrl}<Photo url={form.bannerUrl} fill focus={bannerFocus(form)} />{/if}
-                  </span>
-                  <span class="copy">
-                    <strong>{form.bannerUrl ? 'Profile banner' : 'Default background'}</strong>
-                    <em>{form.bannerUrl ? 'Drag the preview to reposition it.' : 'Choose a picture.'}</em>
-                  </span>
-                </button>
-                {#if form.bannerUrl}<button type="button" class="btn sm" onclick={() => clearPicture('banner')}>Remove banner</button>{/if}
-                {#if form.avatarUrl}<button type="button" class="btn sm" onclick={() => clearPicture('avatar')}>Remove picture</button>{/if}
               {/if}
               {#if lookTab === 'profile' || lookTab === 'colors'}
                 <section class="studio-block">
@@ -1325,11 +1318,12 @@
                       <button type="button" class:on={form.profileStyle === id} onclick={() => (form.profileStyle = id)}>{label}</button>
                     {/each}
                   </div>
-                  <div class="dot-row">
-                    {#each accentPresets.slice(0, 8) as hex}
-                      <button type="button" class="dot" class:on={sameHex(form.profileColors[accentSlot] || form.profileColors[0], hex)} style="background:{hex}" aria-label={hex} onclick={() => setProfileColor(accentSlot, hex)}></button>
+                  <div class="swatch-row">
+                    {#each accentPresets.slice(0, 10) as hex}
+                      <button type="button" class="swatch-dot" class:on={sameHex(form.profileColors[accentSlot] || form.profileColors[0], hex)} style="background:{hex}" aria-label={hex} onclick={() => setProfileColor(accentSlot, hex)}></button>
                     {/each}
-                    <label class="dot dropper" title="Custom color">
+                    <label class="swatch-dot dropper" title="Custom color">
+                      <Pipette size={14} />
                       <input type="color" value={form.profileColors[accentSlot] || '#7c6af7'} aria-label="Custom profile color" oninput={(e) => setProfileColor(accentSlot, e.target.value)} />
                     </label>
                   </div>
@@ -1366,31 +1360,31 @@
                   <h4><Sparkles size={15} /> Profile effect</h4>
                   <div class="effect-tiles">
                     {#each effects as [id, label] (id)}
-                      <button type="button" class="effect-tile" class:on={form.nameEffect === id} title={label} onclick={() => (form.nameEffect = id)}>
-                        <Name user={{ displayName: form.displayName || form.username || 'Name', nameEffect: id, nameFont: form.nameFont, nameColors: form.nameColors }} />
-                        <em>{label}</em>
+                      <button type="button" class="effect-tile fx-{id || 'none'}" class:on={form.nameEffect === id} title={label} aria-label={label} onclick={() => (form.nameEffect = id)}>
+                        <i></i>
                       </button>
                     {/each}
                   </div>
-                  {#if form.nameEffect && form.nameEffect !== 'plain'}
-                    <div class="shade-studio name-shade">
-                      <ColorWheel variant="bar" value={form.nameColors[nameSlot] || '#5ce1ff'} onpick={(c) => setNameColor(nameSlot, c)} />
-                      <div class="colorbox-swatches">
-                        {#each [0, 1] as i}
-                          <button type="button" class="colorbox-swatch" class:on={nameSlot === i} style="background:{form.nameColors[i] || '#5ce1ff'}" aria-label={i === 0 ? 'First color' : 'Second color'} onclick={() => (nameSlot = i)}></button>
-                        {/each}
+                  {#if lookTab === 'effects'}
+                    {#if form.nameEffect && form.nameEffect !== 'plain'}
+                      <div class="shade-studio name-shade">
+                        <ColorWheel variant="bar" value={form.nameColors[nameSlot] || '#5ce1ff'} onpick={(c) => setNameColor(nameSlot, c)} />
+                        <div class="colorbox-swatches">
+                          {#each [0, 1] as i}
+                            <button type="button" class="colorbox-swatch" class:on={nameSlot === i} style="background:{form.nameColors[i] || '#5ce1ff'}" aria-label={i === 0 ? 'First color' : 'Second color'} onclick={() => (nameSlot = i)}></button>
+                          {/each}
+                        </div>
                       </div>
+                    {/if}
+                    <h4>Name style</h4>
+                    <div class="font-pills">
+                      {#each fonts as [id, label, family] (id)}
+                        <button type="button" class:on={form.nameFont === id} onclick={() => (form.nameFont = id)}>
+                          <span style="font-family:{family}">{label}</span>
+                        </button>
+                      {/each}
                     </div>
                   {/if}
-                  <h4>Name style</h4>
-                  <div class="effect-tiles fonts">
-                    {#each fonts as [id, label, family] (id)}
-                      <button type="button" class="effect-tile" class:on={form.nameFont === id} onclick={() => (form.nameFont = id)}>
-                        <span style="font-family:{family}">{form.displayName || 'Name'}</span>
-                        <em>{label}</em>
-                      </button>
-                    {/each}
-                  </div>
                 </section>
               {/if}
               {#if lookTab === 'profile'}
