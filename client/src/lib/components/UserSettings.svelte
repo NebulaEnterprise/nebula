@@ -253,7 +253,7 @@
     }
   }
   let portalOpen = $state(false);
-  let profilePart = $state('identity');
+  let profilePart = $state('looks');
   let lookTab = $state('profile');
   const page = $derived(ui.userPage === 'look' || ui.userPage === 'privacy' || !ui.userPage ? 'profile' : ui.userPage === 'advanced' ? 'developer' : ui.userPage === 'notify' ? 'sounds' : ui.userPage === 'alerts' ? 'messages' : ui.userPage === 'data' ? 'account' : ui.userPage);
   $effect(() => {
@@ -887,10 +887,10 @@
       </div>
       <div class="group">{t('User settings')}</div>
       <button class:on={page === 'account'} onclick={() => { ui.userPage = 'account'; recoverOpen = false; }}><Shield size={16} /> {t('Account')}</button>
-      <button class:on={page === 'profile'} onclick={() => { ui.userPage = 'profile'; profilePart = 'identity'; lookOpen = ''; }}><User size={16} /> {t('Profile')}</button>
+      <button class:on={page === 'profile'} onclick={() => { ui.userPage = 'profile'; profilePart = 'looks'; lookOpen = ''; }}><User size={16} /> {t('Profile')}</button>
       {#if page === 'profile'}
         <div class="profile-subs">
-          {#each [['identity', 'Identity'], ['looks', 'Looks'], ['about', 'About'], ['privacy', 'Privacy']] as [id, label]}
+          {#each [['looks', 'Looks'], ['about', 'About'], ['privacy', 'Privacy']] as [id, label]}
             <button type="button" class:on={profilePart === id} onclick={() => { profilePart = id; lookOpen = ''; }}>{label}</button>
           {/each}
         </div>
@@ -1343,14 +1343,7 @@
             </section>
             <button type="button" class="btn brand look-save" onclick={save}>Save changes</button>
           {:else if page === 'profile'}
-            {#if profilePart === 'identity'}
-            <section class="look-sec">
-              <h3><User size={16} class="sec-ico" /> Identity</h3>
-              <div class="field"><label>User id</label><input value={ui.me?.uid ?? '—'} disabled /></div>
-              <div class="field"><label>Username</label><input bind:value={form.username} maxlength="32" /></div>
-              <div class="field"><label>Display name</label><input bind:value={form.displayName} maxlength="32" /></div>
-            </section>
-            {:else if profilePart === 'looks'}
+            {#if profilePart === 'looks'}
             <div class="studio">
               <div class="studio-tabs" role="tablist">
                 <button type="button" class:on={lookTab === 'profile'} onclick={() => (lookTab = 'profile')}><Star size={14} /> Profile</button>
@@ -1369,6 +1362,7 @@
                   <div class="studio-fields">
                     <label>Display name<input bind:value={form.displayName} maxlength="32" /></label>
                     <label>Username<input bind:value={form.username} maxlength="32" /></label>
+                    <label>User id<input value={ui.me?.uid != null ? `#${ui.me.uid}` : '—'} disabled /></label>
                     <button type="button" class="studio-badge-row" onclick={() => (lookOpen = 'badges')}>
                       <span>Badges</span>
                       <span class="studio-badge-icons">
