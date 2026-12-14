@@ -424,39 +424,6 @@ function createWindow() {
       shell.openExternal(url);
       return { action: 'deny' };
     }
-    if (url.includes('mini=1')) {
-      return {
-        action: 'allow',
-        overrideBrowserWindowOptions: {
-          frame: false,
-          autoHideMenuBar: true,
-          backgroundColor: '#1a1b22',
-          title: 'Messages',
-          movable: true,
-          resizable: true,
-          minimizable: true,
-          maximizable: false,
-          fullscreenable: false,
-        },
-        createWindow: (options) => {
-          const win = new BrowserWindow({
-            ...options,
-            frame: false,
-            autoHideMenuBar: true,
-            backgroundColor: '#1a1b22',
-            title: 'Messages',
-            movable: true,
-            resizable: true,
-            minimizable: true,
-            maximizable: false,
-            fullscreenable: false,
-          });
-          win.setMenu(null);
-          rememberMiniWindow(win);
-          return win.webContents;
-        },
-      };
-    }
     return { action: 'allow' };
   });
   const stopHistory = (event, cmd) => {
@@ -667,54 +634,6 @@ function openInChrome(file) {
   }
   return false;
 }
-
-let miniWin = null;
-
-function rememberMiniWindow(win) {
-  if (!win) return;
-  miniWin = win;
-  win.setMenu?.(null);
-  win.on('closed', () => { if (miniWin === win) miniWin = null; });
-}
-
-ipcMain.handle('open-mini', (_event, payload) => {
-  const url = String(payload && payload.url || '');
-  if (!isSiteUrl(url) || !url.includes('mini=1')) return false;
-  const width = Math.max(280, Math.min(800, Math.round(Number(payload.width) || 360)));
-  const height = Math.max(360, Math.min(980, Math.round(Number(payload.height) || 560)));
-  const x = Math.round(Number(payload.x) || 80);
-  const y = Math.round(Number(payload.y) || 80);
-  if (miniWin && !miniWin.isDestroyed()) {
-    try { miniWin.setBounds({ x, y, width, height }); } catch (_) {}
-    miniWin.show();
-    miniWin.focus();
-    return true;
-  }
-  const win = new BrowserWindow({
-    x, y, width, height,
-    frame: false,
-    autoHideMenuBar: true,
-    backgroundColor: '#1a1b22',
-    title: 'Messages',
-    movable: true,
-    resizable: true,
-    minimizable: true,
-    maximizable: false,
-    fullscreenable: false,
-    show: true,
-    icon: iconImage() || iconFile(),
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-    },
-  });
-  win.setMenu(null);
-  rememberMiniWindow(win);
-  win.loadURL(url).catch(() => {});
-  return true;
-});
 
 ipcMain.handle('open-image', async (_event, payload) => {
   const type = String(payload && payload.type || '');

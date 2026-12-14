@@ -27,12 +27,6 @@
   import { guideIdFromPath } from './lib/guide.js';
   import { authPageFromPath, claimDirectLink } from './lib/site.js';
 
-  const miniWindow = typeof location !== 'undefined' && new URLSearchParams(location.search).get('mini') === '1';
-  if (miniWindow && typeof document !== 'undefined') {
-    document.documentElement.classList.add('mini-app');
-    if (window.nebulaDesktop) document.documentElement.classList.add('electron-mini');
-  }
-
   claimDirectLink();
   if (typeof location !== 'undefined') {
     const opened = authPageFromPath(location.pathname);
@@ -411,7 +405,7 @@
   });
 </script>
 
-{#if !miniWindow}<DesktopChrome />{/if}
+<DesktopChrome />
 {#if ui.booting}
   <div class="boot" role="status" aria-label="Nebula">
     <div>
@@ -426,8 +420,6 @@
   {:else}
     <Home />
   {/if}
-{:else if miniWindow}
-  <Quick />
 {:else}
   <div class="shell" class:directory={ui.mode === 'friends' || ui.mode === 'add' || ui.mode === 'servers' || ui.mode === 'discover'} class:phone-browse={ui.phone === 'browse'} class:phone-chat={ui.phone === 'chat'} class:phone-people={ui.phone === 'people'}>
     <Rail />

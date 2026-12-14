@@ -3450,18 +3450,6 @@ html[dir="rtl"] .switch.on i { transform: translateX(-18px); }
   box-shadow: 0 0 0 4px rgba(237, 66, 69, 0.22);
 }
 .quick-voice .rec-time { flex: 1; font-variant-numeric: tabular-nums; font-weight: 700; font-size: 13px; }
-html.mini-app, html.mini-app body, html.mini-app #app { background: #1a1b22; height: 100%; }
-html.mini-app .quick-pill { display: none; }
-html.mini-app .quick-dock {
-  inset: 0; width: auto; height: auto; right: 0; bottom: 0;
-  border: 0; border-radius: 0; box-shadow: none;
-}
-html.mini-app .quick-dock header { cursor: grab; }
-html.mini-app.electron-mini .quick-dock header { -webkit-app-region: drag; }
-html.mini-app.electron-mini .quick-dock header button,
-html.mini-app.electron-mini .quick-dock header .avatar { -webkit-app-region: no-drag; }
-.quick-hold { display: contents; }
-.quick-dock.popped { border: 0; }
 
 .tab { display: inline-flex; align-items: center; gap: 6px; }
 .tab-count, .side-head .pill-count, .nav-item .pill-count, .cat .pill-count {
