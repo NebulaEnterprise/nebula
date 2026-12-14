@@ -91,10 +91,8 @@
     animation: wander ease-in-out infinite;
   }
   .heart {
-    top: auto;
-    bottom: 0;
     overflow: visible;
-    animation: heart-rise linear infinite;
+    animation: heart-fall linear infinite;
     filter: drop-shadow(0 1px 2px rgba(180, 40, 80, 0.28));
   }
   .fx-bubbles i {
@@ -112,10 +110,9 @@
     0% { transform: translate3d(0, -16px, 0); }
     100% { transform: translate3d(var(--drift), calc(100cqh + 20px), 0); }
   }
-  @keyframes heart-rise {
-    0% { transform: translate3d(0, 16px, 0) rotate(var(--spin)); opacity: 0; }
-    12% { opacity: 1; }
-    100% { transform: translate3d(var(--drift), calc(-100cqh - 20px), 0) rotate(calc(var(--spin) + 24deg)); opacity: 0.85; }
+  @keyframes heart-fall {
+    0% { transform: translate3d(0, -24px, 0) rotate(var(--spin)); }
+    100% { transform: translate3d(var(--drift), calc(100cqh + 24px), 0) rotate(calc(var(--spin) + 24deg)); }
   }
   @keyframes rain {
     0% { transform: translate3d(0, -24px, 0); }
