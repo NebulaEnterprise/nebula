@@ -1,5 +1,5 @@
 <script>
-  import { ChevronLeft, ChevronRight, ChevronDown, X, Check, User, AtSign, Tags, Smile, Clock, Circle, Palette, Shield, Eye, EyeOff, Images, Moon, Sun, Sparkles, Monitor, Award, Code, Flag, Plus, Users, KeyRound, Volume2, Headphones, Keyboard, Languages, Cake, MapPin, Link, Briefcase, Heart, Layers, MessageSquare, Accessibility, Star, Pencil, Copy, Pipette, Mail, Lock, Download, Trash } from '@lucide/svelte';
+  import { ChevronLeft, ChevronRight, ChevronDown, X, Check, User, AtSign, Tags, Smile, Clock, Circle, Palette, Shield, Eye, EyeOff, Images, Moon, Sun, Sparkles, Monitor, Award, Code, Flag, Plus, Users, KeyRound, Volume2, Headphones, Keyboard, Languages, Cake, MapPin, Link, Briefcase, Heart, Layers, Accessibility, Star, Pencil, Copy, Pipette, Mail, Lock, Download, Trash } from '@lucide/svelte';
   import Language from './Language.svelte';
   import { t, locale } from '../i18n.svelte.js';
   import { ui, nowClock, saveMe, logout, toast, saveRecovery, revealRecovery, savedAccounts, switchAccount, addAccount, saveStatus } from '../state.svelte.js';
@@ -255,7 +255,7 @@
   let portalOpen = $state(false);
   let profilePart = $state('looks');
   let lookTab = $state('profile');
-  const page = $derived(ui.userPage === 'look' || ui.userPage === 'privacy' || !ui.userPage ? 'profile' : ui.userPage === 'advanced' ? 'developer' : ui.userPage === 'notify' ? 'sounds' : ui.userPage === 'alerts' ? 'messages' : ui.userPage === 'data' ? 'account' : ui.userPage);
+  const page = $derived(ui.userPage === 'look' || ui.userPage === 'privacy' || !ui.userPage ? 'profile' : ui.userPage === 'advanced' ? 'developer' : ui.userPage === 'notify' ? 'sounds' : ui.userPage === 'alerts' || ui.userPage === 'messages' ? 'access' : ui.userPage === 'social' ? 'security' : ui.userPage === 'data' ? 'account' : ui.userPage);
   $effect(() => {
     if (page !== 'account') {
       securityOpen = false;
@@ -913,9 +913,7 @@
       <button class:on={page === 'theme'} onclick={() => (ui.userPage = 'theme')}><Sparkles size={16} /> {t('Theme')}</button>
       <button class:on={page === 'language'} onclick={() => (ui.userPage = 'language')}><Languages size={16} /> {t('Language')}</button>
       <div class="group">{t('Preferences')}</div>
-      <button class:on={page === 'messages'} onclick={() => (ui.userPage = 'messages')}><MessageSquare size={16} /> {t('Chat & Messages')}</button>
       <button class:on={page === 'security'} onclick={() => (ui.userPage = 'security')}><Shield size={16} /> {t('Security')}</button>
-      <button class:on={page === 'social'} onclick={() => (ui.userPage = 'social')}><Users size={16} /> {t('Friends & Social')}</button>
       <button class:on={page === 'access'} onclick={() => (ui.userPage = 'access')}><Accessibility size={16} /> {t('Accessibility')}</button>
       <button class:on={page === 'sounds'} onclick={() => (ui.userPage = 'sounds')}><Volume2 size={16} /> {t('Sounds')}</button>
       <button class:on={page === 'voice'} onclick={() => (ui.userPage = 'voice')}><Headphones size={16} /> {t('Voice & Audio')}</button>
@@ -1124,7 +1122,7 @@
         <Developer docs={page === 'devdocs'} portal={portalOpen || page === 'devdocs'} onopen={() => (portalOpen = true)} />
       {:else if page === 'media'}
         <Media />
-      {:else if page === 'messages' || page === 'security' || page === 'social' || page === 'access'}
+      {:else if page === 'security' || page === 'access'}
         <AppSettings {page} />
       {:else if page === 'sounds'}
         <Sounds />
@@ -1588,7 +1586,7 @@
                 <div class="privacy-pick">
                   <Select value={ui.me?.dmPrivacy || 'servers'} options={messageOptions} onpick={(value) => setPrivacy({ dmPrivacy: value }, 'Message privacy updated')} />
                 </div>
-                <p class="hint">{t('Friends can always message you. Blocked people never can.')}</p>
+                <p class="hint">{t('Friends can always message you. Blocked people never can.')} {t('If you message someone first, they can reply.')}</p>
               </div>
               <div class="field">
                 <label>{t('Who can add you to group chats')}</label>

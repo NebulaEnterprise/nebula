@@ -8961,5 +8961,36 @@ const settingsMore = {
   }
 };
 for (const code of Object.keys(settingsMore)) Object.assign(packs[code], settingsMore[code]);
+const replyMore = {
+  "zh-CN": { "If you message someone first, they can reply.": "如果你先给某人发消息，对方可以回复。" },
+  "zh-TW": { "If you message someone first, they can reply.": "如果你先傳訊息給某人，對方可以回覆。" },
+  "es": { "If you message someone first, they can reply.": "Si escribes primero, la otra persona puede responder." },
+  "hi": { "If you message someone first, they can reply.": "अगर आप पहले संदेश भेजते हैं, तो वे जवाब दे सकते हैं।" },
+  "ar": { "If you message someone first, they can reply.": "إذا راسلت شخصًا أولًا، يمكنه الرد." },
+  "fr": { "If you message someone first, they can reply.": "Si vous écrivez en premier, l’autre personne peut répondre." },
+  "pt-BR": { "If you message someone first, they can reply.": "Se você enviar a mensagem primeiro, a pessoa pode responder." },
+  "pt-PT": { "If you message someone first, they can reply.": "Se enviares a mensagem primeiro, a pessoa pode responder." },
+  "bn": { "If you message someone first, they can reply.": "আপনি আগে বার্তা পাঠালে তারা উত্তর দিতে পারে।" },
+  "ru": { "If you message someone first, they can reply.": "Если вы напишете первым, вам могут ответить." },
+  "ur": { "If you message someone first, they can reply.": "اگر آپ پہلے پیغام بھیجیں تو وہ جواب دے سکتے ہیں۔" },
+  "id": { "If you message someone first, they can reply.": "Jika Anda mengirim pesan lebih dulu, mereka bisa membalas." },
+  "de": { "If you message someone first, they can reply.": "Schreibst du zuerst, kann die andere Person antworten." },
+  "ja": { "If you message someone first, they can reply.": "あなたが先に送れば、相手は返信できます。" },
+  "ko": { "If you message someone first, they can reply.": "먼저 메시지를 보내면 상대가 답장할 수 있습니다." },
+  "vi": { "If you message someone first, they can reply.": "Nếu bạn nhắn trước, người đó có thể trả lời." },
+  "tr": { "If you message someone first, they can reply.": "Önce sen yazarsan karşı taraf yanıtlayabilir." },
+  "fa": { "If you message someone first, they can reply.": "اگر اول پیام بدهید، طرف مقابل می‌تواند پاسخ دهد." },
+  "nl": { "If you message someone first, they can reply.": "Stuur jij eerst een bericht, dan kan de ander antwoorden." },
+  "it": { "If you message someone first, they can reply.": "Se scrivi per primo, l’altra persona può rispondere." },
+  "th": { "If you message someone first, they can reply.": "ถ้าคุณส่งข้อความก่อน อีกฝ่ายตอบกลับได้" },
+  "uk": { "If you message someone first, they can reply.": "Якщо ви напишете першими, вам можуть відповісти." },
+  "pl": { "If you message someone first, they can reply.": "Jeśli napiszesz pierwszy, druga osoba może odpowiedzieć." },
+  "sw": { "If you message someone first, they can reply.": "Ukituma ujumbe kwanza, wanaweza kujibu." },
+  "ps": { "If you message someone first, they can reply.": "که تاسو لومړی پیغام واستوئ، هغوی ځواب ویلی شي." },
+  "tg": { "If you message someone first, they can reply.": "Агар шумо аввал паём фиристед, онҳо ҷавоб дода метавонанд." },
+  "sr-Cyrl": { "If you message someone first, they can reply.": "Ако ви први пошаљете поруку, могу да одговоре." },
+  "sr-Latn": { "If you message someone first, they can reply.": "Ako vi prvi pošaljete poruku, mogu da odgovore." },
+};
+for (const code of Object.keys(replyMore)) Object.assign(packs[code], replyMore[code]);
 locale.rtl = savedRtl();
 applyLanguage(savedCode());

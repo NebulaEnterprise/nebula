@@ -6,7 +6,7 @@
   import { recoveryCode } from '../vault.js';
   import { t } from '../i18n.svelte.js';
 
-  let { page = 'messages' } = $props();
+  let { page = 'access' } = $props();
 
   let password = $state('');
   let phrase = $state('');
@@ -126,66 +126,7 @@
 </script>
 
 <div class="prefs">
-  {#if page === 'messages'}
-    <p class="lead">{t('How messages are written and shown.')}</p>
-    {#each [
-      ['enterToSend', 'Enter to send messages', 'Off: Ctrl or Command and Enter sends. Shift and Enter always adds a line.'],
-      ['linkPreviews', 'Link previews', 'Show the card under a link when a message has one.'],
-      ['autoplayGifs', 'Autoplay GIFs', 'Off: a GIF stays as a button until you play it.'],
-      ['emojiSuggestions', 'Emoji suggestions', 'Show the emoji, sticker, and GIF button in the message box.'],
-      ['spellcheck', 'Spell check', 'Let the browser underline misspellings while you type.'],
-      ['messageFormatting', 'Message formatting', 'Render mentions, emoji, and links. Off shows the plain text.'],
-      ['mediaAutoplay', 'Media autoplay', 'Start videos you attach as soon as they are staged.'],
-    ] as [id, title, text]}
-      <div class="row">
-        <div><strong>{t(title)}</strong><em>{t(text)}</em></div>
-        <button type="button" class="switch" class:on={!!prefs[id]} aria-pressed={!!prefs[id]} onclick={() => setPref(id, !prefs[id])}><i></i></button>
-      </div>
-    {/each}
-    <div class="row stack">
-      <div><strong>{t('Message font size')}</strong><em>{t('The size of message text in chat.')}</em></div>
-      <div class="picks">
-        {#each [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large']] as [id, label]}
-          <button type="button" class="btn" class:brand={prefs.messageFont === id} onclick={() => setPref('messageFont', id)}>{t(label)}</button>
-        {/each}
-      </div>
-    </div>
-  {:else if page === 'security'}
-    <p class="lead">{t('A passphrase is words you choose. A passkey is a code like XXXX-XXXX-XXXX-XXXX. The code stays hidden until you enter your password.')}</p>
-    <h3>{t('Passphrase')}</h3>
-    <div class="row">
-      <div>
-        <strong>{ui.me?.recovery === 'pass' ? t('Passphrase saved') : t('No passphrase yet')}</strong>
-        <em>{ui.me?.recovery === 'pass' ? t('You enter it with your email and password. Saving a new one replaces it.') : t('At least 8 characters. You enter it with your email and password.')}</em>
-      </div>
-    </div>
-    <div class="field">
-      <label>{t('Password')}</label>
-      <input type="password" bind:value={password} autocomplete="current-password" />
-    </div>
-    <div class="field">
-      <label>{t('New passphrase')}</label>
-      <input type="password" bind:value={phrase} autocomplete="new-password" />
-    </div>
-    <button type="button" class="btn brand" disabled={busy} onclick={savePhrase}>{t('Save passphrase')}</button>
-    <h3>{t('Passkeys')}</h3>
-    <p class="hint">{t('Reveal asks for your password before the code is shown.')}</p>
-    <div class="person">
-      <div>
-        <strong>{ui.me?.recovery === 'code' || shownCode ? t('Passkey saved') : t('No passkey yet')}</strong>
-        <em class="secret">{shownCode || '••••-••••-••••-••••'}</em>
-      </div>
-      {#if shownCode}
-        <span class="pair">
-          <button type="button" class="btn sm" onclick={() => copyCode(shownCode)}>{t('Copy')}</button>
-          <button type="button" class="btn sm" onclick={hideCode}>{t('Hide')}</button>
-        </span>
-      {:else}
-        <button type="button" class="btn sm" disabled={busy} onclick={openReveal}>{t('Reveal')}</button>
-      {/if}
-    </div>
-    <button type="button" class="btn brand" disabled={busy} onclick={openAdd}>{t('Add a passkey')}</button>
-  {:else if page === 'social'}
+  {#if page === 'security'}
     <p class="lead">{t('Who can reach you, and who you have set aside.')}</p>
     <div class="row stack">
       <div><strong>{t('Who can send friend requests')}</strong><em>{t('Nobody stops new requests. People in your servers can still request when you pick that.')}</em></div>
@@ -196,7 +137,7 @@
       </div>
     </div>
     <div class="row stack">
-      <div><strong>{t('Who can message you')}</strong><em>{t('Friends can always message you. Blocked people never can.')}</em></div>
+      <div><strong>{t('Who can message you')}</strong><em>{t('Friends can always message you. Blocked people never can.')} {t('If you message someone first, they can reply.')}</em></div>
       <div class="picks">
         {#each messageChoices as [id, label]}
           <button type="button" class="btn" class:brand={(ui.me?.dmPrivacy || 'servers') === id} onclick={() => setPrivacy({ dmPrivacy: id }, 'Message privacy updated')}>{t(label)}</button>
@@ -230,6 +171,40 @@
     {:else}
       <p class="hint">{t('No friends to ignore yet.')}</p>
     {/each}
+    <h3>{t('Passphrase')}</h3>
+    <p class="hint">{t('A passphrase is words you choose. A passkey is a code like XXXX-XXXX-XXXX-XXXX. The code stays hidden until you enter your password.')}</p>
+    <div class="row">
+      <div>
+        <strong>{ui.me?.recovery === 'pass' ? t('Passphrase saved') : t('No passphrase yet')}</strong>
+        <em>{ui.me?.recovery === 'pass' ? t('You enter it with your email and password. Saving a new one replaces it.') : t('At least 8 characters. You enter it with your email and password.')}</em>
+      </div>
+    </div>
+    <div class="field">
+      <label>{t('Password')}</label>
+      <input type="password" bind:value={password} autocomplete="current-password" />
+    </div>
+    <div class="field">
+      <label>{t('New passphrase')}</label>
+      <input type="password" bind:value={phrase} autocomplete="new-password" />
+    </div>
+    <button type="button" class="btn brand" disabled={busy} onclick={savePhrase}>{t('Save passphrase')}</button>
+    <h3>{t('Passkeys')}</h3>
+    <p class="hint">{t('Reveal asks for your password before the code is shown.')}</p>
+    <div class="person">
+      <div>
+        <strong>{ui.me?.recovery === 'code' || shownCode ? t('Passkey saved') : t('No passkey yet')}</strong>
+        <em class="secret">{shownCode || '••••-••••-••••-••••'}</em>
+      </div>
+      {#if shownCode}
+        <span class="pair">
+          <button type="button" class="btn sm" onclick={() => copyCode(shownCode)}>{t('Copy')}</button>
+          <button type="button" class="btn sm" onclick={hideCode}>{t('Hide')}</button>
+        </span>
+      {:else}
+        <button type="button" class="btn sm" disabled={busy} onclick={openReveal}>{t('Reveal')}</button>
+      {/if}
+    </div>
+    <button type="button" class="btn brand" disabled={busy} onclick={openAdd}>{t('Add a passkey')}</button>
   {:else if page === 'access'}
     <p class="lead">{t('Make Nebula easier to see and operate.')}</p>
     <div class="row">
@@ -267,6 +242,30 @@
     <div class="row">
       <div><strong>{t('Keyboard navigation')}</strong><em>{t('Draws a clear outline on the control you have focused.')}</em></div>
       <button type="button" class="switch" class:on={!!prefs.keyboardNav} aria-pressed={!!prefs.keyboardNav} onclick={() => setPref('keyboardNav', !prefs.keyboardNav)}><i></i></button>
+    </div>
+    <h3>{t('Chat & Messages')}</h3>
+    <p class="lead">{t('How messages are written and shown.')}</p>
+    {#each [
+      ['enterToSend', 'Enter to send messages', 'Off: Ctrl or Command and Enter sends. Shift and Enter always adds a line.'],
+      ['linkPreviews', 'Link previews', 'Show the card under a link when a message has one.'],
+      ['autoplayGifs', 'Autoplay GIFs', 'Off: a GIF stays as a button until you play it.'],
+      ['emojiSuggestions', 'Emoji suggestions', 'Show the emoji, sticker, and GIF button in the message box.'],
+      ['spellcheck', 'Spell check', 'Let the browser underline misspellings while you type.'],
+      ['messageFormatting', 'Message formatting', 'Render mentions, emoji, and links. Off shows the plain text.'],
+      ['mediaAutoplay', 'Media autoplay', 'Start videos you attach as soon as they are staged.'],
+    ] as [id, title, text]}
+      <div class="row">
+        <div><strong>{t(title)}</strong><em>{t(text)}</em></div>
+        <button type="button" class="switch" class:on={!!prefs[id]} aria-pressed={!!prefs[id]} onclick={() => setPref(id, !prefs[id])}><i></i></button>
+      </div>
+    {/each}
+    <div class="row stack">
+      <div><strong>{t('Message font size')}</strong><em>{t('The size of message text in chat.')}</em></div>
+      <div class="picks">
+        {#each [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large']] as [id, label]}
+          <button type="button" class="btn" class:brand={prefs.messageFont === id} onclick={() => setPref('messageFont', id)}>{t(label)}</button>
+        {/each}
+      </div>
     </div>
   {/if}
 </div>
