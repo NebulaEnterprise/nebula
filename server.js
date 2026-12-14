@@ -3441,7 +3441,7 @@ function cleanProfileStyle(value) {
 }
 
 function cleanProfileEffect(value) {
-  return ['snow', 'rain', 'lightning', 'blossoms', 'fireflies', 'hearts', 'sparkles', 'bubbles', 'leaves', 'stars'].includes(value) ? value : '';
+  return ['snow', 'rain', 'blossoms', 'fireflies', 'hearts', 'bubbles', 'leaves'].includes(value) ? value : '';
 }
 
 function cleanSongStart(value) {

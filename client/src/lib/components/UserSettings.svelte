@@ -327,7 +327,7 @@
       y: Number.isFinite(Number(ui.me?.bannerPos?.y)) ? Math.max(0, Math.min(100, Number(ui.me.bannerPos.y))) : 50,
     },
     nameEffect: ui.me?.nameEffect || '',
-    profileEffect: ['snow', 'rain', 'lightning', 'blossoms', 'fireflies', 'hearts', 'sparkles', 'bubbles', 'leaves', 'stars'].includes(ui.me?.profileEffect) ? ui.me.profileEffect : '',
+    profileEffect: ['snow', 'rain', 'blossoms', 'fireflies', 'hearts', 'bubbles', 'leaves'].includes(ui.me?.profileEffect) ? ui.me.profileEffect : '',
     nameFont: ['serif', 'mono', 'round', 'script', 'display'].includes(ui.me?.nameFont) ? ui.me.nameFont : '',
     profileStyle: ['solid', 'glow', 'rainbow'].includes(ui.me?.profileStyle) ? ui.me.profileStyle : 'gradient',
     nameColors: Array.isArray(ui.me?.nameColors) && ui.me.nameColors.length ? [...ui.me.nameColors] : ['#5ce1ff', '#7c6af7'],
@@ -357,14 +357,11 @@
   const cardEffects = [
     ['snow', 'Snow'],
     ['rain', 'Rain'],
-    ['lightning', 'Lightning'],
     ['blossoms', 'Blossoms'],
     ['fireflies', 'Fireflies'],
     ['hearts', 'Hearts'],
-    ['sparkles', 'Sparkles'],
     ['bubbles', 'Bubbles'],
     ['leaves', 'Leaves'],
-    ['stars', 'Stars'],
   ];
 
   let aboutDraft = $state(ui.me?.aboutMe || '');
