@@ -10,7 +10,7 @@
   import Inbox from './Inbox.svelte';
   import SongButton from './SongButton.svelte';
   import FullPhoto from './FullPhoto.svelte';
-  import ProfileSnow from './ProfileSnow.svelte';
+  import ProfileEffect from './ProfileEffect.svelte';
   import { shortBio, visibleBadges, playingName, bannerFocus, gifUrls } from '../format.js';
   import { t } from '../i18n.svelte.js';
   import { ui, nowClock, openThread, pinMessage, friendAct, toast, showFriends, loadProfile, revealList } from '../state.svelte.js';
@@ -369,7 +369,7 @@
       {@const shades = Array.isArray(person.profileColors) && person.profileColors.length >= 2 ? person.profileColors : ['#7c3aed', '#c084fc']}
       {@const skin = ['solid', 'glow', 'rainbow'].includes(person.profileStyle) ? person.profileStyle : 'gradient'}
       <div class="dock-profile profile-card skin-{skin}" style="--shade-a:{shades[0]};--shade-b:{shades[1]}">
-        {#if person.profileEffect === 'snow'}<ProfileSnow />{/if}
+        {#if person.profileEffect}<ProfileEffect kind={person.profileEffect} />{/if}
         <div class="pop-banner" style="background:{person.bannerColor || person.accentColor || shades[0]}">
           {#if person.bannerUrl}
             <Photo url={person.bannerUrl} fill focus={bannerFocus(person)} />

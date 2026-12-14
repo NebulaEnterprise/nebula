@@ -8,7 +8,7 @@
   import DevBadge from './DevBadge.svelte';
   import SongButton from './SongButton.svelte';
   import FullPhoto from './FullPhoto.svelte';
-  import ProfileSnow from './ProfileSnow.svelte';
+  import ProfileEffect from './ProfileEffect.svelte';
   import { shortBio, visibleBadges, playingName, bannerFocus, PERM } from '../format.js';
   import { api, fileUrl, uploadFile } from '../api.js';
   import { ui, nowClock, relation, friendAct, openDm, toast, copyText, touchProfileMedia, hasPerm } from '../state.svelte.js';
@@ -256,7 +256,7 @@
   <div class="pop profile-card skin-{skin}" style="--shade-a:{shades[0]};--shade-b:{shades[1]}">
     <div class="pop-spin" class:show-back={turned} style="transform: rotateY({turned ? 180 : 0}deg)" onclick={flipCard}>
     <div class="pop-face">
-    {#if u.profileEffect === 'snow'}<ProfileSnow />{/if}
+    {#if u.profileEffect}<ProfileEffect kind={u.profileEffect} />{/if}
     <div class="pop-frame">
     <div class="pop-banner" style="background:{u.bannerColor || u.accentColor || 'var(--brand)'}">
       {#if u.bannerUrl}

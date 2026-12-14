@@ -2873,8 +2873,17 @@ html.paint-mention .mention {
 .effect-tile.on { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand), 0 0 16px color-mix(in srgb, var(--brand) 40%, transparent); }
 .card-fx { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
 .card-fx .effect-tile { position: relative; overflow: hidden; font-size: 12px; font-weight: 700; }
-.card-fx .effect-tile span { position: relative; z-index: 1; }
-.card-fx .snow-pick { background: linear-gradient(180deg, #243556, #121826); }
+.card-fx .effect-tile span { position: relative; z-index: 1; padding: 0 4px; text-align: center; line-height: 1.15; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75); }
+.card-fx .fx-snow { background: linear-gradient(180deg, #243556, #121826); }
+.card-fx .fx-rain { background: linear-gradient(180deg, #1b3a4d, #101820); }
+.card-fx .fx-lightning { background: linear-gradient(180deg, #2a2458, #141226); }
+.card-fx .fx-blossoms { background: linear-gradient(180deg, #4a2340, #1c1018); }
+.card-fx .fx-fireflies { background: linear-gradient(180deg, #1d3320, #10160f); }
+.card-fx .fx-hearts { background: linear-gradient(180deg, #4a2038, #1a1016); }
+.card-fx .fx-sparkles { background: linear-gradient(180deg, #2c2454, #14111f); }
+.card-fx .fx-bubbles { background: linear-gradient(180deg, #163e48, #10181c); }
+.card-fx .fx-leaves { background: linear-gradient(180deg, #3d2a18, #16110d); }
+.card-fx .fx-stars { background: linear-gradient(180deg, #1a2748, #0e1220); }
 .font-pills { display: flex; flex-wrap: wrap; gap: 8px; }
 .font-pills button {
   padding: 8px 12px; border-radius: 12px; background: rgba(255,255,255,0.05);
