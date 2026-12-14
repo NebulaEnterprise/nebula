@@ -345,8 +345,7 @@
     ['display', 'Display', 'Bungee, sans-serif'],
   ];
   const effects = [
-    ['', 'None'],
-    ['plain', 'Plain'],
+    ['', 'Plain'],
     ['glow', 'Glow'],
     ['gradient', 'Gradient'],
     ['rainbow', 'Rainbow'],
@@ -1439,7 +1438,7 @@
                   <h4><Sparkles size={15} /> Profile text</h4>
                   <div class="effect-tiles">
                     {#each effects as [id, label] (id)}
-                      <button type="button" class="effect-tile" class:on={form.nameEffect === id} title={label} aria-label={label} onclick={() => (form.nameEffect = id)}>
+                      <button type="button" class="effect-tile" class:on={form.nameEffect === id || (id === '' && form.nameEffect === 'plain')} title={label} aria-label={label} onclick={() => (form.nameEffect = id)}>
                         <img src="./fx/text-{id || 'plain'}.png" alt="" />
                       </button>
                     {/each}
