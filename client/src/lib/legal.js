@@ -78,7 +78,6 @@ export const legalPages = {
         list: [
           'Anything illegal where you live or where the server runs, or that helps someone else break the law.',
           'Child sexual abuse material, Content that sexualizes minors, grooming, or sexual contact with anyone under 18. Nebula will remove it, ban the accounts involved, and report it where the law requires that.',
-          'Sexual or pornographic Content, including servers or channels set up for it. Nebula has no adult spaces. An age warning does not make that Content allowed.',
           'Intimate images of anyone shared without their consent, including edited or AI-generated ones.',
           'Harassment, bullying, threats, stalking, hate, or attacks based on race, ethnicity, religion, nationality, gender, sexuality, disability, or similar traits.',
           'Promoting violence, terrorism, or violent extremism, or encouraging suicide, self-harm, or eating disorders.',
@@ -87,7 +86,6 @@ export const legalPages = {
           'Scams, phishing, fake giveaways, or selling access to an account you do not own.',
           'Spam, mass messages, mass friend requests or invites, or fake activity.',
           'Malware or other harmful files.',
-          'Using Nebula as file storage. Attachments are for the people in a chat.',
           'Selling or arranging illegal or regulated goods or services, including drugs, weapons, or stolen accounts.',
           'Infringing someone’s copyright, trademark, privacy, or other rights.',
           'Automating a normal user account. Bots must use a bot account and the official bot API, and only where the server allows it.',
