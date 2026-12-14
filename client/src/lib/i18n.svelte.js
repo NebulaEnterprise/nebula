@@ -7,27 +7,27 @@ export const languages = [
   { code: 'zh-TW', native: '繁體中文', english: 'Chinese, Traditional', dir: 'ltr' },
   { code: 'es', native: 'Español', english: 'Spanish', dir: 'ltr' },
   { code: 'hi', native: 'हिन्दी', english: 'Hindi', dir: 'ltr' },
-  { code: 'ar', native: 'العربية', english: 'Arabic', dir: 'rtl' },
+  { code: 'ar', native: 'العربية', english: 'Arabic', dir: 'ltr' },
   { code: 'fr', native: 'Français', english: 'French', dir: 'ltr' },
   { code: 'pt-BR', native: 'Português (Brasil)', english: 'Portuguese, Brazil', dir: 'ltr' },
   { code: 'pt-PT', native: 'Português (Portugal)', english: 'Portuguese, Portugal', dir: 'ltr' },
   { code: 'bn', native: 'বাংলা', english: 'Bengali', dir: 'ltr' },
   { code: 'ru', native: 'Русский', english: 'Russian', dir: 'ltr' },
-  { code: 'ur', native: 'اردو', english: 'Urdu', dir: 'rtl' },
+  { code: 'ur', native: 'اردو', english: 'Urdu', dir: 'ltr' },
   { code: 'id', native: 'Bahasa Indonesia', english: 'Indonesian', dir: 'ltr' },
   { code: 'de', native: 'Deutsch', english: 'German', dir: 'ltr' },
   { code: 'ja', native: '日本語', english: 'Japanese', dir: 'ltr' },
   { code: 'ko', native: '한국어', english: 'Korean', dir: 'ltr' },
   { code: 'vi', native: 'Tiếng Việt', english: 'Vietnamese', dir: 'ltr' },
   { code: 'tr', native: 'Türkçe', english: 'Turkish', dir: 'ltr' },
-  { code: 'fa', native: 'فارسی', english: 'Persian', dir: 'rtl' },
+  { code: 'fa', native: 'فارسی', english: 'Persian', dir: 'ltr' },
   { code: 'nl', native: 'Nederlands', english: 'Dutch', dir: 'ltr' },
   { code: 'it', native: 'Italiano', english: 'Italian', dir: 'ltr' },
   { code: 'th', native: 'ไทย', english: 'Thai', dir: 'ltr' },
   { code: 'uk', native: 'Українська', english: 'Ukrainian', dir: 'ltr' },
   { code: 'pl', native: 'Polski', english: 'Polish', dir: 'ltr' },
   { code: 'sw', native: 'Kiswahili', english: 'Swahili', dir: 'ltr' },
-  { code: 'ps', native: 'پښتو', english: 'Pashto', dir: 'rtl' },
+  { code: 'ps', native: 'پښتو', english: 'Pashto', dir: 'ltr' },
   { code: 'tg', native: 'Тоҷикӣ', english: 'Tajik', dir: 'ltr' },
   { code: 'sr-Cyrl', native: 'Српски', english: 'Serbian, Cyrillic', dir: 'ltr' },
   { code: 'sr-Latn', native: 'Srpski', english: 'Serbian, Latin', dir: 'ltr' },
@@ -69,15 +69,12 @@ export function languageByCode(code) {
   return byCode.get(String(code || '').toLowerCase()) || languages[0];
 }
 
-function savedRtl() {
-  try { return localStorage.getItem(RTL) === '1'; } catch (_) { return false; }
-}
-
 function paintDir() {
   if (typeof document === 'undefined') return;
   document.documentElement.lang = locale.code;
-  const rtlLanguage = languageByCode(locale.code).dir === 'rtl';
-  document.documentElement.dir = rtlLanguage && locale.rtl ? 'rtl' : 'ltr';
+  document.documentElement.dir = 'ltr';
+  locale.rtl = false;
+  try { localStorage.removeItem(RTL); } catch (_) {}
 }
 
 export function applyLanguage(code) {
@@ -86,12 +83,6 @@ export function applyLanguage(code) {
   try { localStorage.setItem(SAVED, next); } catch (_) {}
   paintDir();
   return next;
-}
-
-export function setRightToLeft(on) {
-  locale.rtl = !!on;
-  try { localStorage.setItem(RTL, locale.rtl ? '1' : '0'); } catch (_) {}
-  paintDir();
 }
 
 export function t(text) {
@@ -8992,5 +8983,5 @@ const replyMore = {
   "sr-Latn": { "If you message someone first, they can reply.": "Ako vi prvi pošaljete poruku, mogu da odgovore." },
 };
 for (const code of Object.keys(replyMore)) Object.assign(packs[code], replyMore[code]);
-locale.rtl = savedRtl();
+locale.rtl = false;
 applyLanguage(savedCode());
