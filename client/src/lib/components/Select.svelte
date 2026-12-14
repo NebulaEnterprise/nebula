@@ -1,5 +1,6 @@
 <script>
   import { ChevronDown } from '@lucide/svelte';
+  import { t } from '../i18n.svelte.js';
   let { value = '', options = [], placeholder = 'Choose', onpick } = $props();
   let open = $state(false);
   let pos = $state({ top: 0, left: 0, width: 180 });
@@ -46,13 +47,13 @@
 
 <div class="select">
   <button type="button" class="select-btn" onclick={toggle}>
-    <span>{label}</span>
+    <span>{t(label)}</span>
     <ChevronDown size={16} />
   </button>
   {#if open}
     <div class="select-menu floating" use:lift style="top:{pos.top}px;left:{pos.left}px;width:{pos.width}px">
       {#each options as opt}
-        <button type="button" class:on={opt.value === value} onclick={(e) => pick(e, opt.value)}>{opt.label}</button>
+        <button type="button" class:on={opt.value === value} onclick={(e) => pick(e, opt.value)}>{t(opt.label)}</button>
       {/each}
     </div>
   {/if}

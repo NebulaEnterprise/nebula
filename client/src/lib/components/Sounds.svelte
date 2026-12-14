@@ -4,6 +4,7 @@
     PING_CHOICES, notifySounds, setNotifySounds, soundVolume, setSoundVolume,
     soundEnabled, setSoundEnabled, pingChoice, setPingChoice, playEvent,
   } from '../sounds.js';
+  import { t } from '../i18n.svelte.js';
 
   let volume = $state(Math.round(soundVolume() * 100));
   let master = $state(notifySounds());
@@ -101,45 +102,45 @@
 </script>
 
 <div class="sound-page">
-  <p class="sound-kicker">Sound volume {volume}%</p>
-  <input class="sound-range" type="range" min="0" max="100" value={volume} oninput={onVolume} aria-label="Sound volume" />
-  <p class="hint">How loud the app’s own sounds are. Calls and the soundboard have their own volume in Voice & Audio.</p>
+  <p class="sound-kicker">{t('Sound volume')} {volume}%</p>
+  <input class="sound-range" type="range" min="0" max="100" value={volume} oninput={onVolume} aria-label={t('Sound volume')} />
+  <p class="hint">{t('How loud the app’s own sounds are. Calls and the soundboard have their own volume in Voice & Audio.')}</p>
 
   <div class="sound-row">
     <div class="copy">
-      <strong>Notification sounds</strong>
-      <em>Off: no ping for new messages. Same switch as in your status menu.</em>
+      <strong>{t('Notification sounds')}</strong>
+      <em>{t('Off: no ping for new messages. Same switch as in your status menu.')}</em>
     </div>
     <button type="button" class="switch" class:on={master} aria-pressed={master} onclick={toggleMaster}><i></i></button>
   </div>
 
-  <p class="sound-kicker">Ping sounds</p>
-  <p class="hint">Pick a different ping for DMs, mentions and group chats. Saved on this device.</p>
+  <p class="sound-kicker">{t('Ping sounds')}</p>
+  <p class="hint">{t('Pick a different ping for DMs, mentions and group chats. Saved on this device.')}</p>
   {#each [
     ['dm', 'DMs', 'A new message in a DM'],
     ['mention', 'Mentions', 'Someone @mentions you or replies to you in a server'],
     ['group', 'Group chats', 'A new message in a group DM'],
   ] as [slot, title, text]}
     <div class="sound-row">
-      <button type="button" class="sound-play" aria-label={'Play ' + title} onclick={() => playEvent(slot, { preview: true })}><Play size={14} /></button>
+      <button type="button" class="sound-play" aria-label={t('Play') + ' ' + t(title)} onclick={() => playEvent(slot, { preview: true })}><Play size={14} /></button>
       <div class="copy">
-        <strong>{title}</strong>
-        <em>{text}</em>
+        <strong>{t(title)}</strong>
+        <em>{t(text)}</em>
       </div>
       <select class="sound-select" value={pings[slot]} onchange={(event) => pickPing(slot, event.currentTarget.value)}>
         {#each PING_CHOICES as choice}
-          <option value={choice.id}>{choice.label}</option>
+          <option value={choice.id}>{t(choice.label)}</option>
         {/each}
       </select>
     </div>
   {/each}
 
   {#each groups as group}
-    <p class="sound-kicker">{group.label}</p>
+    <p class="sound-kicker">{t(group.label)}</p>
     {#each group.rows as row}
       <div class="sound-row">
-        <button type="button" class="sound-play" aria-label={'Play ' + row.title} onclick={() => playEvent(row.play, { preview: true })}><Play size={14} /></button>
-        <div class="copy"><strong>{row.title}</strong></div>
+        <button type="button" class="sound-play" aria-label={t('Play') + ' ' + t(row.title)} onclick={() => playEvent(row.play, { preview: true })}><Play size={14} /></button>
+        <div class="copy"><strong>{t(row.title)}</strong></div>
         <button type="button" class="switch" class:on={on(row.id)} aria-pressed={on(row.id)} onclick={() => toggle(row.id, row.play)}><i></i></button>
       </div>
     {/each}

@@ -1,7 +1,7 @@
 <script>
   import { ChevronLeft, ChevronRight, ChevronDown, X, Check, User, AtSign, Tags, Smile, Clock, Circle, Palette, Shield, Eye, EyeOff, Images, Moon, Sun, Sparkles, Monitor, Award, Code, Flag, Plus, Users, KeyRound, Volume2, Headphones, Keyboard, Languages, Cake, MapPin, Link, Briefcase, Heart, Layers, MessageSquare, Accessibility, Star, Pencil, Copy, Pipette, Mail, Lock, Download, Trash } from '@lucide/svelte';
   import Language from './Language.svelte';
-  import { t } from '../i18n.svelte.js';
+  import { t, locale } from '../i18n.svelte.js';
   import { ui, nowClock, saveMe, logout, toast, saveRecovery, revealRecovery, savedAccounts, switchAccount, addAccount, saveStatus } from '../state.svelte.js';
   import { loadSecret } from '../vault.js';
   import { profileSeen } from '../seen.js';
@@ -15,7 +15,7 @@
   import TagPill from './TagPill.svelte';
   import SongButton from './SongButton.svelte';
   import { parseSong, parseStamp, formatStamp } from '../song.svelte.js';
-  import { ownedBadges, bannerFocus, parseBirthday, birthdayLabel, birthdayParts, RELATIONSHIP_OPTIONS } from '../format.js';
+  import { ownedBadges, bannerFocus, parseBirthday, birthdayAge, birthdayParts, RELATIONSHIP_OPTIONS } from '../format.js';
   import ProfileFacts from './ProfileFacts.svelte';
   import { openLegalLink } from '../site.js';
   import { api, pinMedia } from '../api.js';
@@ -110,7 +110,7 @@
       await saveStatus(id);
     } catch (err) {
       if (ui.me) ui.me = { ...ui.me, statusChoice: previous };
-      toast(err.message || 'Could not update status');
+      toast(err.message || t('Could not update status'));
     }
   }
   let lookOpen = $state('');
@@ -122,12 +122,12 @@
   }
 
   const nameMessage = $derived(
-    nameStatus === 'available' ? (nameClean && nameClean !== draftUser.trim().toLowerCase() ? `That username is available as ${nameClean}.` : 'That username is available.')
-    : nameStatus === 'taken' ? 'That username is taken.'
-    : nameStatus === 'yours' ? 'This is your current username.'
-    : nameStatus === 'checking' ? 'Checking that username…'
-    : nameStatus === 'invalid' ? 'Use letters, numbers, dots, or underscores.'
-    : nameStatus === 'reserved' ? 'That username is reserved.'
+    nameStatus === 'available' ? (nameClean && nameClean !== draftUser.trim().toLowerCase() ? t('That username is available as {name}.').replace('{name}', nameClean) : t('That username is available.'))
+    : nameStatus === 'taken' ? t('That username is taken.')
+    : nameStatus === 'yours' ? t('This is your current username.')
+    : nameStatus === 'checking' ? t('Checking that username…')
+    : nameStatus === 'invalid' ? t('Use letters, numbers, dots, or underscores.')
+    : nameStatus === 'reserved' ? t('That username is reserved.')
     : ''
   );
   const nameReady = $derived(nameStatus === 'available' || nameStatus === 'yours');
@@ -162,16 +162,16 @@
 
   async function saveUsername() {
     const username = cleanName(draftUser);
-    if (!username) return toast('Username required');
-    if (nameStatus === 'taken') return toast('That username is taken');
-    if (nameStatus === 'reserved') return toast('That username is reserved');
+    if (!username) return toast(t('Username required'));
+    if (nameStatus === 'taken') return toast(t('That username is taken'));
+    if (nameStatus === 'reserved') return toast(t('That username is reserved'));
     if (nameStatus === 'checking') return;
     accountBusy = true;
     try {
       await saveMe({ username });
       form.username = ui.me?.username || username;
       accountDialog = '';
-      toast('Username updated');
+      toast(t('Username updated'));
     } catch (err) {
       toast(err.message);
     } finally {
@@ -185,7 +185,7 @@
       const data = await api('/api/me/email', { method: 'POST', body: { email: draftEmail, password: emailPassword } });
       ui.me = { ...ui.me, ...data.user };
       accountDialog = '';
-      toast('Sign-in email updated');
+      toast(t('Sign-in email updated'));
     } catch (err) {
       toast(err.message);
     } finally {
@@ -216,7 +216,7 @@
         await saveRecovery(kept, ui.me.recovery, nextPassword);
       }
       accountDialog = '';
-      toast('Password updated');
+      toast(t('Password updated'));
     } catch (err) {
       toast(err.message);
     } finally {
@@ -247,7 +247,7 @@
     try {
       const data = await api('/api/me', { method: 'PATCH', body });
       ui.me = { ...ui.me, ...(data.user || {}), ...body };
-      if (ok) toast(ok);
+      if (ok) toast(t(ok));
     } catch (err) {
       toast(err.message);
     }
@@ -364,8 +364,10 @@
     const count = month ? new Date(Date.UTC(year, month, 0)).getUTCDate() : 31;
     return Array.from({ length: count }, (_, index) => index + 1);
   });
-  const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  const monthOptions = [{ value: '', label: 'Month' }, ...months.map((name, index) => ({ value: String(index + 1).padStart(2, '0'), label: name }))];
+  const monthOptions = $derived([{ value: '', label: 'Month' }, ...Array.from({ length: 12 }, (_, index) => ({
+    value: String(index + 1).padStart(2, '0'),
+    label: new Date(Date.UTC(2000, index, 1)).toLocaleString(locale.code, { month: 'long', timeZone: 'UTC' }),
+  }))]);
   const dayOptions = $derived([{ value: '', label: 'Day' }, ...birthdayDays.map((day) => ({ value: String(day).padStart(2, '0'), label: String(day) }))]);
   const thisYear = new Date().getFullYear();
   const yearOptions = [{ value: '', label: 'Year' }, ...Array.from({ length: thisYear - 1899 }, (_, index) => {
@@ -406,13 +408,25 @@
     syncBirthday();
   }
   const birthPreview = $derived(birthdayParts(form.birthday));
+  function birthLine(value) {
+    const parsed = parseBirthday(value);
+    if (!parsed) return '';
+    const monthName = new Date(Date.UTC(parsed.year || 2000, parsed.month - 1, parsed.day)).toLocaleString(locale.code, { month: 'short', timeZone: 'UTC' });
+    let line = monthName + ' ' + parsed.day;
+    if (parsed.year) {
+      const age = birthdayAge(value);
+      const years = age === 1 ? t('1 year old') : (age + ' ' + t('years old'));
+      line += ', ' + parsed.year + ' - ' + years;
+    }
+    return line;
+  }
   const statusColor = { online: '#3ecf8e', idle: '#f0b429', dnd: '#f06a6a', offline: '#8b8e98' };
 
   function joinedLabel(value) {
     if (!value) return '—';
     const d = new Date(value);
     if (Number.isNaN(d.getTime())) return '—';
-    return d.toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' });
+    return d.toLocaleDateString(locale.code, { month: 'long', day: 'numeric', year: 'numeric' });
   }
   let savedUrl = { avatarUrl: '', bannerUrl: '' };
   const inflight = { avatarUrl: null, bannerUrl: null };
@@ -599,13 +613,13 @@
 
   const showcaseChoice = $derived((ui.me?.tagChoices || []).find((choice) => choice.serverId === form.showcaseServerId) || null);
   const aliasNames = $derived(form.aliases.map((name) => String(name || '').trim()).filter(Boolean));
-  const aliasLabel = $derived(aliasNames.length ? (aliasNames.length === 1 ? '@' + aliasNames[0] : aliasNames.length + ' aliases') : 'Add');
-  const aboutLabel = $derived(String(aboutDraft || '').trim() ? 'Added' : 'Add');
+  const aliasLabel = $derived(aliasNames.length ? (aliasNames.length === 1 ? '@' + aliasNames[0] : aliasNames.length + ' ' + t('aliases')) : t('Add'));
+  const aboutLabel = $derived(String(aboutDraft || '').trim() ? t('Added') : t('Add'));
   const shownCount = $derived(ownedBadges(ui.me).filter((id) => badgeOn(id)).length);
   const badgeLabel = $derived(ownedBadges(ui.me).length ? (shownCount ? shownCount + ' on' : 'Off') : 'None');
   const showcaseLabel = $derived(form.showcaseBadge ? badgeNames[form.showcaseBadge] : 'None');
   const roleLabel = $derived(showcaseChoice?.name || 'None');
-  const songLabel = $derived(String(form.songUrl || '').trim() ? (form.songAutoplay ? 'Plays on open' : 'Saved') : 'Add');
+  const songLabel = $derived(String(form.songUrl || '').trim() ? (form.songAutoplay ? t('Plays on open') : t('Saved')) : t('Add'));
   function setNameColor(index, value) {
     const next = [...(form.nameColors || ['#5ce1ff', '#7c6af7'])];
     next[index] = value;
@@ -654,7 +668,7 @@
   function maskEmail(value) {
     const email = String(value || '').trim();
     const at = email.indexOf('@');
-    if (at <= 0) return email ? email : 'No email yet';
+    if (at <= 0) return email ? email : t('No email yet');
     return email.slice(0, 1) + '***' + email.slice(at);
   }
 
@@ -724,10 +738,10 @@
   }
 
   function wallNote() {
-    if (look.background === 'idb' || String(look.background || '').startsWith('data:')) return wall.video ? 'Your video sits behind the panels.' : 'Your picture sits behind the panels.';
-    if (look.background === 'night') return 'Night sits behind the panels.';
-    if (look.background === 'horizon') return 'Horizon sits behind the panels.';
-    return 'Space sits behind the panels.';
+    if (look.background === 'idb' || String(look.background || '').startsWith('data:')) return wall.video ? t('Your video sits behind the panels.') : t('Your picture sits behind the panels.');
+    if (look.background === 'night') return t('Night sits behind the panels.');
+    if (look.background === 'horizon') return t('Horizon sits behind the panels.');
+    return t('Space sits behind the panels.');
   }
 
   function pickWallpaper() {
@@ -923,20 +937,20 @@
       <div class="set-head">
         {#if page === 'profile' && lookOpen === 'badges'}
           <div class="look-intro">
-            <button type="button" class="look-back" onclick={() => (lookOpen = '')} aria-label="Back to Profile"><ChevronLeft size={18} /></button>
+            <button type="button" class="look-back" onclick={() => (lookOpen = '')} aria-label={t('Back to Profile')}><ChevronLeft size={18} /></button>
             <i class="look-mark"><Award size={18} /></i>
             <div>
               <h2>{t('Badges')}</h2>
-              <p>Choose what shows on your profile and next to your name.</p>
+              <p>{t('Choose what shows on your profile and next to your name.')}</p>
             </div>
           </div>
         {:else if page === 'account' && recoverOpen}
           <div class="look-intro">
-            <button type="button" class="look-back" onclick={() => (recoverOpen = false)} aria-label="Back to Account"><ChevronLeft size={18} /></button>
+            <button type="button" class="look-back" onclick={() => (recoverOpen = false)} aria-label={t('Back to Account')}><ChevronLeft size={18} /></button>
             <i class="look-mark"><KeyRound size={18} /></i>
             <div>
-              <h2>Passphrase</h2>
-              <p>The words you enter with your email and password.</p>
+              <h2>{t('Passphrase')}</h2>
+              <p>{t('The words you enter with your email and password.')}</p>
             </div>
           </div>
         {:else if page === 'media'}
@@ -945,19 +959,19 @@
           <div class="look-intro">
             <i class="look-mark"><Sparkles size={18} /></i>
             <div>
-              <h2>Theme</h2>
-              <p>Colors, panels, menus, and type for the whole app.</p>
+              <h2>{t('Theme')}</h2>
+              <p>{t('Colors, panels, menus, and type for the whole app.')}</p>
             </div>
           </div>
         {:else if page === 'account'}
           <div>
-            <h2 class="acct-title"><Sparkles size={16} /> Account</h2>
-            <p class="set-sub">Manage your account settings and preferences.</p>
+            <h2 class="acct-title"><Sparkles size={16} /> {t('Account')}</h2>
+            <p class="set-sub">{t('Manage your account settings and preferences.')}</p>
           </div>
         {:else if page === 'profile' && profilePart === 'looks'}
           <div>
-            <h2>Profile</h2>
-            <p class="set-sub">Customize how you appear on Nebula.</p>
+            <h2>{t('Profile')}</h2>
+            <p class="set-sub">{t('Customize how you appear on Nebula.')}</p>
           </div>
         {:else}
           <div>
@@ -970,23 +984,23 @@
         <Language />
       {:else if page === 'account' && recoverOpen}
         <section class="recover-page">
-          <p class="hint">You enter this with your email and password. It stays hidden until you type the account password. Passkeys are added in Security.</p>
+          <p class="hint">{t('You enter this with your email and password. It stays hidden until you type the account password. Passkeys are added in Security.')}</p>
           {#if revealed}
             <div class="recover-secret">{revealed}</div>
-            <button type="button" class="btn sm" onclick={() => (revealed = '')}>Hide</button>
+            <button type="button" class="btn sm" onclick={() => (revealed = '')}>{t('Hide')}</button>
           {/if}
-          <div class="field"><label>Password</label><input type="password" bind:value={recoverPassword} autocomplete="current-password" /></div>
-          <button type="button" class="btn" disabled={recoverBusy} onclick={() => showRecovery().catch((err) => toast(err.message))}>Show passphrase</button>
-          <div class="field"><label>New passphrase</label><input bind:value={recoverSecret} type="password" autocomplete="new-password" /></div>
+          <div class="field"><label>{t('Password')}</label><input type="password" bind:value={recoverPassword} autocomplete="current-password" /></div>
+          <button type="button" class="btn" disabled={recoverBusy} onclick={() => showRecovery().catch((err) => toast(err.message))}>{t('Show passphrase')}</button>
+          <div class="field"><label>{t('New passphrase')}</label><input bind:value={recoverSecret} type="password" autocomplete="new-password" /></div>
           <div class="recover-actions">
-            <button type="button" class="btn brand" disabled={recoverBusy} onclick={() => saveUnlock().catch((err) => toast(err.message))}>Save passphrase</button>
+            <button type="button" class="btn brand" disabled={recoverBusy} onclick={() => saveUnlock().catch((err) => toast(err.message))}>{t('Save passphrase')}</button>
           </div>
         </section>
       {:else if page === 'account'}
         <div class="acct-board">
           <div class="acct-hero">
             <div class="acct-hero-main">
-              <button type="button" class="studio-face" onclick={() => openPicture('avatar')} aria-label="Change picture">
+              <button type="button" class="studio-face" onclick={() => openPicture('avatar')} aria-label={t('Change picture')}>
                 <span class="studio-av" style="background:{form.avatarColor}">
                   {#if form.avatarUrl}<Photo url={form.avatarUrl} />{:else}{(form.displayName || form.username || '?').charAt(0).toUpperCase()}{/if}
                 </span>
@@ -998,7 +1012,7 @@
                 <div class="acct-status">
                   <button type="button" class="acct-status-btn" aria-expanded={accountStatusOpen} onclick={() => (accountStatusOpen = !accountStatusOpen)}>
                     <i class="dot {accountStatus.id}"></i>
-                    {accountStatus.label}
+                    {t(accountStatus.label)}
                     <ChevronDown size={14} />
                   </button>
                   {#if accountStatusOpen}
@@ -1006,7 +1020,7 @@
                       {#each accountStatuses as row (row.id)}
                         <button type="button" class:on={accountStatus.id === row.id} onclick={() => pickAccountStatus(row.id)}>
                           <i class="dot {row.id}"></i>
-                          {row.label}
+                          {t(row.label)}
                         </button>
                       {/each}
                     </div>
@@ -1021,7 +1035,7 @@
                 {/if}
               </div>
             </div>
-            <button type="button" class="acct-hero-banner" onclick={() => openPicture('banner')} aria-label="Change banner">
+            <button type="button" class="acct-hero-banner" onclick={() => openPicture('banner')} aria-label={t('Change banner')}>
               {#if form.bannerUrl}
                 <Photo url={form.bannerUrl} fill focus={bannerFocus(form)} />
               {:else}
@@ -1032,63 +1046,63 @@
           <div class="acct-card">
             <i class="acct-ico"><AtSign size={16} /></i>
             <div>
-              <strong>Username</strong>
-              <p>This is your unique Nebula username.</p>
+              <strong>{t('Username')}</strong>
+              <p>{t('This is your unique Nebula username.')}</p>
             </div>
             <em class="acct-side">@{ui.me?.username}</em>
-            <button type="button" class="acct-edit" onclick={() => openAccount('username')}>Edit</button>
+            <button type="button" class="acct-edit" onclick={() => openAccount('username')}>{t('Edit')}</button>
           </div>
           <div class="acct-card">
             <i class="acct-ico"><Mail size={16} /></i>
             <div>
-              <strong>Email</strong>
+              <strong>{t('Email')}</strong>
               <p>
-                {emailShown ? (ui.me?.email || 'No email yet') : maskEmail(ui.me?.email)}
+                {emailShown ? (ui.me?.email || t('No email yet')) : maskEmail(ui.me?.email)}
                 {#if ui.me?.email}
-                  <button type="button" class="acct-reveal" onclick={() => (emailShown = !emailShown)}>{emailShown ? 'Hide' : 'Reveal'}</button>
+                  <button type="button" class="acct-reveal" onclick={() => (emailShown = !emailShown)}>{emailShown ? t('Hide') : t('Reveal')}</button>
                 {/if}
               </p>
             </div>
-            <button type="button" class="acct-edit" onclick={() => openAccount('email')}>Edit</button>
+            <button type="button" class="acct-edit" onclick={() => openAccount('email')}>{t('Edit')}</button>
           </div>
           <div class="acct-card">
             <i class="acct-ico"><Lock size={16} /></i>
             <div>
-              <strong>Password</strong>
+              <strong>{t('Password')}</strong>
               <p>••••••••</p>
             </div>
-            <button type="button" class="acct-edit" onclick={() => openAccount('password')}>Edit</button>
+            <button type="button" class="acct-edit" onclick={() => openAccount('password')}>{t('Edit')}</button>
           </div>
           <div class="acct-card">
             <i class="acct-ico"><KeyRound size={16} /></i>
             <div>
-              <strong>Passphrase</strong>
-              <p>{ui.me?.recovery === 'pass' ? 'Passphrase set' : 'Not set up'}</p>
+              <strong>{t('Passphrase')}</strong>
+              <p>{ui.me?.recovery === 'pass' ? t('Passphrase set') : t('Not set up')}</p>
             </div>
-            <button type="button" class="acct-edit" onclick={() => (recoverOpen = true)}>Edit</button>
+            <button type="button" class="acct-edit" onclick={() => (recoverOpen = true)}>{t('Edit')}</button>
           </div>
           <Security bind:open={securityOpen} />
           <div class="acct-card">
             <i class="acct-ico"><Download size={16} /></i>
             <div>
-              <strong>Your data</strong>
-              <p>A JSON file with your profile, friends, and blocked list. It does not include your password.</p>
+              <strong>{t('Your data')}</strong>
+              <p>{t('A JSON file with your profile, friends, and blocked list. It does not include your password.')}</p>
             </div>
-            <button type="button" class="acct-edit accent" onclick={downloadData}><Download size={14} /> Download</button>
+            <button type="button" class="acct-edit accent" onclick={downloadData}><Download size={14} /> {t('Download')}</button>
           </div>
           <div class="acct-card danger">
             <i class="acct-ico"><Trash size={16} /></i>
             <div>
-              <strong>Delete account</strong>
-              <p>Deletes this profile, your messages, your files, and servers you alone own. Other people can no longer see them.</p>
+              <strong>{t('Delete account')}</strong>
+              <p>{t('Deletes this profile, your messages, your files, and servers you alone own. Other people can no longer see them.')}</p>
             </div>
-            <button type="button" class="acct-edit danger" onclick={() => { deletePassword = ''; accountDialog = 'delete'; }}><Trash size={14} /> Delete</button>
+            <button type="button" class="acct-edit danger" onclick={() => { deletePassword = ''; accountDialog = 'delete'; }}><Trash size={14} /> {t('Delete')}</button>
           </div>
-          <p class="acct-foot">Legal · <a href="/terms" onclick={(event) => openLegalLink(event, 'terms')}>Terms</a> · <a href="/guidelines" onclick={(event) => openLegalLink(event, 'guidelines')}>Guidelines</a> · <a href="/privacy" onclick={(event) => openLegalLink(event, 'privacy')}>Privacy</a></p>
+          <p class="acct-foot">{t('Legal')} · <a href="/terms" onclick={(event) => openLegalLink(event, 'terms')}>{t('Terms')}</a> · <a href="/guidelines" onclick={(event) => openLegalLink(event, 'guidelines')}>{t('Guidelines')}</a> · <a href="/privacy" onclick={(event) => openLegalLink(event, 'privacy')}>{t('Privacy')}</a></p>
         </div>
       {:else if page === 'accounts'}
         <section class="acct-section">
-          <h3>Saved on this device</h3>
+          <h3>{t('Saved on this device')}</h3>
           <div class="acct-list">
             {#each savedAccounts() as row (row.id)}
               <button type="button" class="acct-account" class:on={row.id === ui.me?.id} onclick={() => useSaved(row.id)}>
@@ -1101,9 +1115,9 @@
               </button>
             {/each}
             <button type="button" class="acct-account add" onclick={() => addAccount()}>
-              <Plus size={18} /> Add another account
+              <Plus size={18} /> {t('Add another account')}
             </button>
-            <p class="hint">{savedAccounts().length} of 7 accounts</p>
+            <p class="hint">{savedAccounts().length} {t('of 7 accounts')}</p>
           </div>
         </section>
       {:else if page === 'developer' || page === 'devdocs'}
@@ -1124,49 +1138,49 @@
         <DesktopApp />
       {:else if page === 'theme'}
         <section class="look-sec app-card">
-          <h3><Sparkles size={16} class="sec-ico" /> App theme</h3>
-          <p class="look-note">The colors and wallpaper of Nebula itself.</p>
+          <h3><Sparkles size={16} class="sec-ico" /> {t('App theme')}</h3>
+          <p class="look-note">{t('The colors and wallpaper of Nebula itself.')}</p>
           <div class="theme-top">
             <div>
-              <strong>Base</strong>
-              <div class="seg" role="group" aria-label="Base">
-                <button type="button" class:on={look.theme === 'dark'} onclick={() => setLook({ theme: 'dark' })}><Moon size={14} /> Dark</button>
-                <button type="button" class:on={look.theme === 'light'} onclick={() => setLook({ theme: 'light' })}><Sun size={14} /> Light</button>
-                <button type="button" class:on={look.theme === 'amoled'} onclick={() => setLook({ theme: 'amoled' })}><Circle size={14} /> AMOLED</button>
+              <strong>{t('Base')}</strong>
+              <div class="seg" role="group" aria-label={t('Base')}>
+                <button type="button" class:on={look.theme === 'dark'} onclick={() => setLook({ theme: 'dark' })}><Moon size={14} /> {t('Dark')}</button>
+                <button type="button" class:on={look.theme === 'light'} onclick={() => setLook({ theme: 'light' })}><Sun size={14} /> {t('Light')}</button>
+                <button type="button" class:on={look.theme === 'amoled'} onclick={() => setLook({ theme: 'amoled' })}><Circle size={14} /> {t('AMOLED')}</button>
               </div>
             </div>
             <div>
-              <strong>Accent</strong>
+              <strong>{t('Accent')}</strong>
               <div class="swatches app-swatches">
                 {#each appAccents as hex}
                   <button type="button" class="swatch" class:on={sameHex(look.accent, hex)} style="background:{hex}" aria-label={hex} onclick={() => setLook({ accent: hex })}></button>
                 {/each}
-                <label class="swatch rainbow" class:on={!appAccents.some((hex) => sameHex(look.accent, hex))} title="Custom accent">
-                  <input type="color" value={look.accent} aria-label="Custom accent" oninput={(e) => setLook({ accent: e.target.value })} />
+                <label class="swatch rainbow" class:on={!appAccents.some((hex) => sameHex(look.accent, hex))} title={t('Custom accent')}>
+                  <input type="color" value={look.accent} aria-label={t('Custom accent')} oninput={(e) => setLook({ accent: e.target.value })} />
                 </label>
               </div>
             </div>
           </div>
           <div class="logo-row">
             <div class="copy">
-              <strong>Logo</strong>
-              <em>{look.logo ? 'The planet mark uses this color.' : 'The planet mark matches your accent.'}</em>
+              <strong>{t('Logo')}</strong>
+              <em>{look.logo ? t('The planet mark uses this color.') : t('The planet mark matches your accent.')}</em>
             </div>
             <div>
               <div class="swatches app-swatches">
                 {#each appAccents as hex}
                   <button type="button" class="swatch" class:on={sameHex(look.logo || look.accent, hex)} style="background:{hex}" aria-label={hex} onclick={() => setLook({ logo: hex })}></button>
                 {/each}
-                <label class="swatch rainbow" class:on={!!look.logo && !appAccents.some((hex) => sameHex(look.logo, hex))} title="Custom logo color">
-                  <input type="color" value={look.logo || look.accent} aria-label="Custom logo color" oninput={(e) => setLook({ logo: e.target.value })} />
+                <label class="swatch rainbow" class:on={!!look.logo && !appAccents.some((hex) => sameHex(look.logo, hex))} title={t('Custom logo color')}>
+                  <input type="color" value={look.logo || look.accent} aria-label={t('Custom logo color')} oninput={(e) => setLook({ logo: e.target.value })} />
                 </label>
               </div>
-              {#if look.logo}<button type="button" class="btn sm" onclick={() => setLook({ logo: '' })}>Match accent</button>{/if}
+              {#if look.logo}<button type="button" class="btn sm" onclick={() => setLook({ logo: '' })}>{t('Match accent')}</button>{/if}
             </div>
           </div>
           <div class="app-bg">
             <div class="copy">
-              <strong>Wallpaper</strong>
+              <strong>{t('Wallpaper')}</strong>
               <em>{wallNote()}</em>
             </div>
           </div>
@@ -1175,74 +1189,74 @@
               <button type="button" class="wall-pick" class:on={wallOn(wall.id)} onclick={() => setLook({ background: wall.id })}>
                 {#if wallOn(wall.id)}<span class="tick"><Check size={11} strokeWidth={3} /></span>{/if}
                 <span class="shot" style:background-image={`url(${wall.src})`}></span>
-                {wall.label}
+                {t(wall.label)}
               </button>
             {/each}
           </div>
           <div class="wall-actions">
-            <button type="button" class="btn sm" onclick={pickWallpaper}>Upload picture or video</button>
-            {#if look.background === 'idb' || String(look.background || '').startsWith('data:')}<button type="button" class="btn sm" onclick={() => setLook({ background: '' })}>Use Space</button>{/if}
+            <button type="button" class="btn sm" onclick={pickWallpaper}>{t('Upload picture or video')}</button>
+            {#if look.background === 'idb' || String(look.background || '').startsWith('data:')}<button type="button" class="btn sm" onclick={() => setLook({ background: '' })}>{t('Use Space')}</button>{/if}
           </div>
           <div class="look-line">
             <div class="copy">
-              <strong>Blur background</strong>
-              <em>Soften the wallpaper behind the panels.</em>
+              <strong>{t('Blur background')}</strong>
+              <em>{t('Soften the wallpaper behind the panels.')}</em>
             </div>
             <button type="button" class="switch" class:on={look.blur} aria-pressed={look.blur} onclick={() => setLook({ blur: !look.blur })}><i></i></button>
           </div>
           <div class="look-line">
             <div class="copy">
-              <strong>Transparency</strong>
-              <em>How much of the wallpaper shows through the panels.</em>
+              <strong>{t('Transparency')}</strong>
+              <em>{t('How much of the wallpaper shows through the panels.')}</em>
             </div>
             <span class="glass-readout">{look.transparency}%</span>
           </div>
-          <input class="sound-range glass-range" type="range" min="0" max="100" step="1" value={look.transparency} aria-label="Panel transparency" oninput={(e) => setLook({ transparency: Number(e.target.value) })} />
+          <input class="sound-range glass-range" type="range" min="0" max="100" step="1" value={look.transparency} aria-label={t('Panel transparency')} oninput={(e) => setLook({ transparency: Number(e.target.value) })} />
           <div class="look-line">
             <div class="copy">
-              <strong>Animations</strong>
-              <em>Motion when panels and buttons change.</em>
+              <strong>{t('Animations')}</strong>
+              <em>{t('Motion when panels and buttons change.')}</em>
             </div>
             <button type="button" class="switch" class:on={look.motion} aria-pressed={look.motion} onclick={() => setLook({ motion: !look.motion })}><i></i></button>
           </div>
           <div class="look-line">
             <div class="copy">
-              <strong>Ignore server accent</strong>
-              <em>A server’s accent colors its icon. Turn this on to keep your theme instead.</em>
+              <strong>{t('Ignore server accent')}</strong>
+              <em>{t('A server’s accent colors its icon. Turn this on to keep your theme instead.')}</em>
             </div>
             <button type="button" class="switch" class:on={look.ignoreServerAccent} aria-pressed={look.ignoreServerAccent} onclick={() => setLook({ ignoreServerAccent: !look.ignoreServerAccent })}><i></i></button>
           </div>
         </section>
         <section class="look-sec app-card">
-          <h3><Palette size={16} class="sec-ico" /> Colors</h3>
-          <p class="look-note">Use the base theme, wash everything in one color, or set each part yourself.</p>
-          <div class="seg" role="group" aria-label="Color mode">
-            <button type="button" class:on={look.paint === 'theme'} onclick={() => setLook({ paint: 'theme' })}>Theme</button>
-            <button type="button" class:on={look.paint === 'one'} onclick={() => setLook({ paint: 'one' })}>One color</button>
-            <button type="button" class:on={look.paint === 'custom'} onclick={() => setLook({ paint: 'custom' })}>Custom</button>
+          <h3><Palette size={16} class="sec-ico" /> {t('Colors')}</h3>
+          <p class="look-note">{t('Use the base theme, wash everything in one color, or set each part yourself.')}</p>
+          <div class="seg" role="group" aria-label={t('Color mode')}>
+            <button type="button" class:on={look.paint === 'theme'} onclick={() => setLook({ paint: 'theme' })}>{t('Theme')}</button>
+            <button type="button" class:on={look.paint === 'one'} onclick={() => setLook({ paint: 'one' })}>{t('One color')}</button>
+            <button type="button" class:on={look.paint === 'custom'} onclick={() => setLook({ paint: 'custom' })}>{t('Custom')}</button>
           </div>
           {#if look.paint === 'one'}
-            <strong>One color</strong>
-            <p class="look-note">Panels, menus, and buttons follow this color.</p>
+            <strong>{t('One color')}</strong>
+            <p class="look-note">{t('Panels, menus, and buttons follow this color.')}</p>
             <div class="swatches">
               {#each appAccents as hex}
                 <button type="button" class="swatch" class:on={sameHex(look.one, hex)} style="background:{hex}" aria-label={hex} onclick={() => setLook({ one: hex, paint: 'one' })}></button>
               {/each}
-              <label class="swatch rainbow" title="Custom color">
+              <label class="swatch rainbow" title={t('Custom color')}>
                 <input type="color" value={look.one} oninput={(e) => setLook({ one: e.target.value, paint: 'one' })} />
               </label>
             </div>
           {:else if look.paint === 'custom'}
             {#each themeGroups as group}
               <div class="theme-group">
-                <h4>{group.title}</h4>
-                <p>{group.note}</p>
+                <h4>{t(group.title)}</h4>
+                <p>{t(group.note)}</p>
                 <div class="ink-grid">
                   {#each group.rows as [key, label, hint]}
-                    <label class="ink" class:set={!!look.colors[key]} title={hint || label}>
-                      <input type="color" value={look.colors[key] || '#ff4f9a'} oninput={(e) => setThemeColor(key, e.target.value)} aria-label={label} />
-                      <span>{label}</span>
-                      {#if look.colors[key]}<button type="button" aria-label={`Use the default ${label}`} onclick={(e) => { e.preventDefault(); setThemeColor(key, ''); }}>×</button>{/if}
+                    <label class="ink" class:set={!!look.colors[key]} title={t(hint || label)}>
+                      <input type="color" value={look.colors[key] || '#ff4f9a'} oninput={(e) => setThemeColor(key, e.target.value)} aria-label={t(label)} />
+                      <span>{t(label)}</span>
+                      {#if look.colors[key]}<button type="button" aria-label={t('Use the default') + ' ' + t(label)} onclick={(e) => { e.preventDefault(); setThemeColor(key, ''); }}>×</button>{/if}
                     </label>
                   {/each}
                 </div>
@@ -1250,22 +1264,22 @@
             {/each}
           {/if}
           <div class="look-block">
-            <strong>Text size</strong>
-            <div class="seg" role="group" aria-label="Text size">
+            <strong>{t('Text size')}</strong>
+            <div class="seg" role="group" aria-label={t('Text size')}>
               {#each textSizes as [id, label]}
-                <button type="button" class:on={look.textSize === id} onclick={() => setLook({ textSize: id })}>{label}</button>
+                <button type="button" class:on={look.textSize === id} onclick={() => setLook({ textSize: id })}>{t(label)}</button>
               {/each}
             </div>
           </div>
-          <button type="button" class="btn" onclick={resetThemeColors}>Reset colors</button>
+          <button type="button" class="btn" onclick={resetThemeColors}>{t('Reset colors')}</button>
         </section>
         <section class="look-sec app-card">
-          <h3><Sparkles size={16} class="sec-ico" /> Saved themes</h3>
-          <p class="look-note">Save this look under a name, then copy a link. Opening the link turns those colors on. Wallpapers stay on this device.</p>
+          <h3><Sparkles size={16} class="sec-ico" /> {t('Saved themes')}</h3>
+          <p class="look-note">{t('Save this look under a name, then copy a link. Opening the link turns those colors on. Wallpapers stay on this device.')}</p>
           <div class="theme-save">
-            <input bind:value={themeName} maxlength="32" placeholder="Theme name" aria-label="Theme name" onkeydown={(e) => { if (e.key === 'Enter') makeTheme(); }} />
-            <button type="button" class="btn brand" onclick={makeTheme}>Create theme</button>
-            <button type="button" class="btn" onclick={() => shareTheme(themeName)}>Share link</button>
+            <input bind:value={themeName} maxlength="32" placeholder={t('Theme name')} aria-label={t('Theme name')} onkeydown={(e) => { if (e.key === 'Enter') makeTheme(); }} />
+            <button type="button" class="btn brand" onclick={makeTheme}>{t('Create theme')}</button>
+            <button type="button" class="btn" onclick={() => shareTheme(themeName)}>{t('Share link')}</button>
           </div>
           {#if savedThemes.length}
             <div class="theme-lib">
@@ -1275,18 +1289,18 @@
                     {#each themeChips(row.pack) as hex}<i style:background={hex}></i>{/each}
                   </span>
                   <strong>{row.name}</strong>
-                  <button type="button" class="btn sm" onclick={() => applySaved(row)}>Use</button>
-                  <button type="button" class="btn sm" onclick={() => shareTheme(row)}>Share link</button>
-                  <button type="button" class="btn sm" onclick={() => deleteTheme(row.id)}>Remove</button>
+                  <button type="button" class="btn sm" onclick={() => applySaved(row)}>{t('Use')}</button>
+                  <button type="button" class="btn sm" onclick={() => shareTheme(row)}>{t('Share link')}</button>
+                  <button type="button" class="btn sm" onclick={() => deleteTheme(row.id)}>{t('Remove')}</button>
                 </div>
               {/each}
             </div>
           {:else}
-            <p class="hint">No saved themes yet. Name the look above and create one.</p>
+            <p class="hint">{t('No saved themes yet. Name the look above and create one.')}</p>
           {/if}
           {#if shareUrl}
             <label class="theme-link">
-              <span>Share link</span>
+              <span>{t('Share link')}</span>
               <input readonly value={shareUrl} onclick={(e) => e.currentTarget.select()} />
             </label>
           {/if}
@@ -1300,8 +1314,8 @@
             <section class="look-sec">
               <div class="look-line">
                 <div class="copy">
-                  <strong>Show badges</strong>
-                  <em>Display badges on your profile.</em>
+                  <strong>{t('Show badges')}</strong>
+                  <em>{t('Display badges on your profile.')}</em>
                 </div>
                 <button type="button" class="switch" class:on={shownCount > 0} aria-pressed={shownCount > 0} onclick={() => setAllBadges(shownCount === 0)}><i></i></button>
               </div>
@@ -1310,26 +1324,26 @@
                   {#each ownedBadges(ui.me) as id}
                     <button type="button" class="pick-card" class:on={badgeOn(id)} onclick={() => toggleBadge(id)}>
                       {#if id === 'early'}<MoonBadge />{:else if id === 'staff'}<StaffBadge rank={ui.me?.staff || ''} />{:else}<DevBadge on={true} />{/if}
-                      <span>{badgeNames[id]}</span>
+                      <span>{t(badgeNames[id])}</span>
                     </button>
                   {/each}
                 </div>
               {:else}
-                <p class="hint">You do not have a badge yet.</p>
+                <p class="hint">{t('You do not have a badge yet.')}</p>
               {/if}
-              <p class="look-kicker">Next to your name</p>
+              <p class="look-kicker">{t('Next to your name')}</p>
               <div class="pick-row">
-                <button type="button" class="pick-card" class:on={!form.showcaseBadge} onclick={() => (form.showcaseBadge = '')}>None</button>
+                <button type="button" class="pick-card" class:on={!form.showcaseBadge} onclick={() => (form.showcaseBadge = '')}>{t('None')}</button>
                 {#each ownedBadges(ui.me) as id}
                   <button type="button" class="pick-card" class:on={form.showcaseBadge === id} onclick={() => (form.showcaseBadge = id)}>
                     {#if id === 'early'}<MoonBadge />{:else if id === 'staff'}<StaffBadge rank={ui.me?.staff || ''} />{:else}<DevBadge on={true} />{/if}
-                    <span>{badgeNames[id]}</span>
+                    <span>{t(badgeNames[id])}</span>
                   </button>
                 {/each}
               </div>
-              <p class="look-kicker">Server tag</p>
+              <p class="look-kicker">{t('Server tag')}</p>
               <div class="pick-row">
-                <button type="button" class="pick-card" class:on={!form.showcaseServerId} onclick={() => (form.showcaseServerId = '')}>None</button>
+                <button type="button" class="pick-card" class:on={!form.showcaseServerId} onclick={() => (form.showcaseServerId = '')}>{t('None')}</button>
                 {#each ui.me?.tagChoices || [] as choice}
                   <button type="button" class="pick-card" class:on={form.showcaseServerId === choice.serverId} onclick={() => (form.showcaseServerId = choice.serverId)}>
                     <TagPill tag={choice} />
@@ -1338,31 +1352,31 @@
                 {/each}
               </div>
               {#if !(ui.me?.tagChoices || []).length}
-                <p class="hint">None of your servers have a tag yet.</p>
+                <p class="hint">{t('None of your servers have a tag yet.')}</p>
               {/if}
             </section>
-            <button type="button" class="btn brand look-save" onclick={save}>Save changes</button>
+            <button type="button" class="btn brand look-save" onclick={save}>{t('Save changes')}</button>
           {:else if page === 'profile'}
             {#if profilePart === 'looks'}
             <div class="studio">
               <div class="studio-tabs" role="tablist">
-                <button type="button" class:on={lookTab === 'profile'} onclick={() => (lookTab = 'profile')}><Star size={14} /> Profile</button>
-                <button type="button" class:on={lookTab === 'colors'} onclick={() => (lookTab = 'colors')}><Palette size={14} /> Colors</button>
-                <button type="button" class:on={lookTab === 'effects'} onclick={() => (lookTab = 'effects')}><Sparkles size={14} /> Effects</button>
-                <button type="button" onclick={() => (lookOpen = 'badges')}><Award size={14} /> Badges</button>
+                <button type="button" class:on={lookTab === 'profile'} onclick={() => (lookTab = 'profile')}><Star size={14} /> {t('Profile')}</button>
+                <button type="button" class:on={lookTab === 'colors'} onclick={() => (lookTab = 'colors')}><Palette size={14} /> {t('Colors')}</button>
+                <button type="button" class:on={lookTab === 'effects'} onclick={() => (lookTab = 'effects')}><Sparkles size={14} /> {t('Effects')}</button>
+                <button type="button" onclick={() => (lookOpen = 'badges')}><Award size={14} /> {t('Badges')}</button>
               </div>
               {#if lookTab === 'profile'}
                 <div class="studio-id">
-                  <button type="button" class="studio-face" onclick={() => openPicture('avatar')} aria-label="Change picture">
+                  <button type="button" class="studio-face" onclick={() => openPicture('avatar')} aria-label={t('Change picture')}>
                     <span class="studio-av" style="background:{form.avatarColor}">
                       {#if form.avatarUrl}<Photo url={form.avatarUrl} />{:else}{(form.displayName || form.username || '?').charAt(0).toUpperCase()}{/if}
                     </span>
                     <span class="studio-pen"><Pencil size={14} /></span>
                   </button>
                   <div class="studio-fields">
-                    <label>Display name<input bind:value={form.displayName} maxlength="32" /></label>
-                    <label>User id<input value={ui.me?.uid != null ? String(ui.me.uid) : '—'} disabled /></label>
-                    <label>Username<input bind:value={form.username} maxlength="32" /></label>
+                    <label>{t('Display name')}<input bind:value={form.displayName} maxlength="32" /></label>
+                    <label>{t('User id')}<input value={ui.me?.uid != null ? String(ui.me.uid) : '—'} disabled /></label>
+                    <label>{t('Username')}<input bind:value={form.username} maxlength="32" /></label>
                     <button type="button" class="studio-badge-row" onclick={() => (lookOpen = 'badges')}>
                       <span>{t('Badges')}</span>
                       <span class="studio-badge-icons">
@@ -1373,28 +1387,28 @@
                       <ChevronRight size={16} />
                     </button>
                     <div class="studio-links">
-                      <button type="button" onclick={() => openPicture('banner')}>{form.bannerUrl ? 'Change banner' : 'Add a banner'}</button>
-                      {#if form.bannerUrl}<button type="button" onclick={() => clearPicture('banner')}>Remove banner</button>{/if}
-                      {#if form.avatarUrl}<button type="button" onclick={() => clearPicture('avatar')}>Remove picture</button>{/if}
+                      <button type="button" onclick={() => openPicture('banner')}>{form.bannerUrl ? t('Change banner') : t('Add a banner')}</button>
+                      {#if form.bannerUrl}<button type="button" onclick={() => clearPicture('banner')}>{t('Remove banner')}</button>{/if}
+                      {#if form.avatarUrl}<button type="button" onclick={() => clearPicture('avatar')}>{t('Remove picture')}</button>{/if}
                     </div>
                   </div>
                 </div>
               {/if}
               {#if lookTab === 'profile' || lookTab === 'colors'}
                 <section class="studio-block">
-                  <h4><Palette size={15} /> Profile colors</h4>
+                  <h4><Palette size={15} /> {t('Profile colors')}</h4>
                   <div class="studio-styles">
                     {#each [['solid', 'Solid'], ['gradient', 'Gradient'], ['glow', 'Glow'], ['rainbow', 'Rainbow']] as [id, label] (id)}
-                      <button type="button" class:on={form.profileStyle === id} onclick={() => (form.profileStyle = id)}>{label}</button>
+                      <button type="button" class:on={form.profileStyle === id} onclick={() => (form.profileStyle = id)}>{t(label)}</button>
                     {/each}
                   </div>
                   <div class="swatch-row">
                     {#each accentPresets.slice(0, 10) as hex}
                       <button type="button" class="swatch-dot" class:on={sameHex(form.profileColors[accentSlot] || form.profileColors[0], hex)} style="background:{hex}" aria-label={hex} onclick={() => setProfileColor(accentSlot, hex)}></button>
                     {/each}
-                    <label class="swatch-dot dropper" title="Custom color">
+                    <label class="swatch-dot dropper" title={t('Custom color')}>
                       <Pipette size={14} />
-                      <input type="color" value={form.profileColors[accentSlot] || '#7c6af7'} aria-label="Custom profile color" oninput={(e) => setProfileColor(accentSlot, e.target.value)} />
+                      <input type="color" value={form.profileColors[accentSlot] || '#7c6af7'} aria-label={t('Custom profile color')} oninput={(e) => setProfileColor(accentSlot, e.target.value)} />
                     </label>
                   </div>
                   <div class="shade-studio">
@@ -1403,7 +1417,7 @@
                       {#if form.profileStyle !== 'solid'}
                         <div class="colorbox-swatches">
                           {#each [0, 1] as i}
-                            <button type="button" class="colorbox-swatch" class:on={accentSlot === i} style="background:{form.profileColors[i] || '#7c6af7'}" aria-label={i === 0 ? 'First color' : 'Second color'} onclick={() => (accentSlot = i)}></button>
+                            <button type="button" class="colorbox-swatch" class:on={accentSlot === i} style="background:{form.profileColors[i] || '#7c6af7'}" aria-label={i === 0 ? t('First color') : t('Second color')} onclick={() => (accentSlot = i)}></button>
                           {/each}
                         </div>
                       {/if}
@@ -1420,7 +1434,7 @@
                             onblur={() => { rgbFocus = false; commitRgb(); }}
                             onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commitRgb(); } }}
                           />
-                          <button type="button" aria-label="Copy RGB" onclick={copyRgb}><Copy size={12} /></button>
+                          <button type="button" aria-label={t('Copy RGB')} onclick={copyRgb}><Copy size={12} /></button>
                         </label>
                       </div>
                     </div>
@@ -1429,10 +1443,10 @@
               {/if}
               {#if lookTab === 'effects'}
                 <section class="studio-block">
-                  <h4><Sparkles size={15} /> Profile text</h4>
+                  <h4><Sparkles size={15} /> {t('Profile text')}</h4>
                   <div class="effect-tiles">
                     {#each effects as [id, label] (id)}
-                      <button type="button" class="effect-tile" class:on={form.nameEffect === id || (id === '' && form.nameEffect === 'plain')} title={label} aria-label={label} onclick={() => (form.nameEffect = id)}>
+                      <button type="button" class="effect-tile" class:on={form.nameEffect === id || (id === '' && form.nameEffect === 'plain')} title={t(label)} aria-label={t(label)} onclick={() => (form.nameEffect = id)}>
                         <img src="./fx/text-{id || 'plain'}.png" alt="" />
                       </button>
                     {/each}
@@ -1442,116 +1456,116 @@
                         <ColorWheel variant="bar" value={form.nameColors[nameSlot] || '#5ce1ff'} onpick={(c) => setNameColor(nameSlot, c)} />
                         <div class="colorbox-swatches">
                           {#each [0, 1] as i}
-                            <button type="button" class="colorbox-swatch" class:on={nameSlot === i} style="background:{form.nameColors[i] || '#5ce1ff'}" aria-label={i === 0 ? 'First color' : 'Second color'} onclick={() => (nameSlot = i)}></button>
+                            <button type="button" class="colorbox-swatch" class:on={nameSlot === i} style="background:{form.nameColors[i] || '#5ce1ff'}" aria-label={i === 0 ? t('First color') : t('Second color')} onclick={() => (nameSlot = i)}></button>
                           {/each}
                         </div>
                       </div>
                     {/if}
-                    <h4>Name style</h4>
+                    <h4>{t('Name style')}</h4>
                     <div class="font-pills">
                       {#each fonts as [id, label, family] (id)}
                         <button type="button" class:on={form.nameFont === id} onclick={() => (form.nameFont = id)}>
-                          <span style="font-family:{family}">{label}</span>
+                          <span style="font-family:{family}">{t(label)}</span>
                         </button>
                       {/each}
                     </div>
                 </section>
               {/if}
               <div class="studio-foot">
-                <button type="button" class="btn" onclick={resetLook}>Reset</button>
-                <button type="button" class="btn brand" onclick={save}>Save changes</button>
+                <button type="button" class="btn" onclick={resetLook}>{t('Reset')}</button>
+                <button type="button" class="btn brand" onclick={save}>{t('Save changes')}</button>
               </div>
             </div>
             {:else if profilePart === 'about'}
             <section class="look-sec">
-              <h3><User size={16} class="sec-ico" /> About</h3>
-              <div class="field"><label>Pronouns</label><input bind:value={form.pronouns} maxlength="40" placeholder="Add your pronouns" /></div>
+              <h3><User size={16} class="sec-ico" /> {t('About')}</h3>
+              <div class="field"><label>{t('Pronouns')}</label><input bind:value={form.pronouns} maxlength="40" placeholder={t('Add your pronouns')} /></div>
               <div class="field">
-                <label class="with-icon"><Cake size={14} /> Birthday</label>
+                <label class="with-icon"><Cake size={14} /> {t('Birthday')}</label>
                 <div class="birth-row">
                   <Select value={birthMonth} placeholder="Month" options={monthOptions} onpick={setBirthMonth} />
                   <Select value={birthDay} placeholder="Day" options={dayOptions} onpick={setBirthDay} />
                   <Select value={birthYear} placeholder="Year" options={yearOptions} onpick={setBirthYear} />
                 </div>
-                <p class="hint">{birthdayLabel(form.birthday) || (birthYear && birthMonth && birthDay ? 'Pick a birthday that has already happened.' : 'Shown on your profile with the year and age.')}</p>
+                <p class="hint">{birthLine(form.birthday) || (birthYear && birthMonth && birthDay ? t('Pick a birthday that has already happened.') : t('Shown on your profile with the year and age.'))}</p>
                 <div class="look-line">
                   <div class="copy">
-                    <strong>Zodiac sign</strong>
-                    <em>{form.showZodiac ? (birthPreview?.sign || 'Shown under your birthday.') : 'Hidden on your profile.'}</em>
+                    <strong>{t('Zodiac sign')}</strong>
+                    <em>{form.showZodiac ? (birthPreview?.sign ? t(birthPreview.sign) : t('Shown under your birthday.')) : t('Hidden on your profile.')}</em>
                   </div>
                   <button type="button" class="switch" class:on={form.showZodiac} aria-pressed={form.showZodiac} onclick={() => (form.showZodiac = !form.showZodiac)}><i></i></button>
                 </div>
               </div>
-              <div class="field"><label class="with-icon"><MapPin size={14} /> Location</label><input bind:value={form.location} maxlength="40" placeholder="Belgium BE" /></div>
+              <div class="field"><label class="with-icon"><MapPin size={14} /> {t('Location')}</label><input bind:value={form.location} maxlength="40" placeholder="Belgium BE" /></div>
               <div class="field">
-                <label class="with-icon"><Clock size={14} /> Timezone</label>
+                <label class="with-icon"><Clock size={14} /> {t('Timezone')}</label>
                 <select bind:value={form.timezone}>
-                  <option value="">Use this device</option>
+                  <option value="">{t('Use this device')}</option>
                   {#each timeZones as zone}
                     <option value={zone}>{zone.replaceAll('_', ' ')}</option>
                   {/each}
                 </select>
-                <p class="hint">Shown on your profile. Last seen uses this timezone.</p>
+                <p class="hint">{t('Shown on your profile. Last seen uses this timezone.')}</p>
               </div>
-              <div class="field"><label class="with-icon"><Languages size={14} /> Languages</label><input bind:value={form.languages} maxlength="80" placeholder="EN, NL, AR" /><p class="hint">Separate languages with commas.</p></div>
-              <div class="field"><label class="with-icon"><Link size={14} /> Website</label><input bind:value={form.website} maxlength="200" placeholder="https://example.com" /></div>
-              <div class="field"><label class="with-icon"><Briefcase size={14} /> Occupation</label><input bind:value={form.occupation} maxlength="40" placeholder="Student" /></div>
+              <div class="field"><label class="with-icon"><Languages size={14} /> {t('Languages')}</label><input bind:value={form.languages} maxlength="80" placeholder="EN, NL, AR" /><p class="hint">{t('Separate languages with commas.')}</p></div>
+              <div class="field"><label class="with-icon"><Link size={14} /> {t('Website')}</label><input bind:value={form.website} maxlength="200" placeholder="https://example.com" /></div>
+              <div class="field"><label class="with-icon"><Briefcase size={14} /> {t('Occupation')}</label><input bind:value={form.occupation} maxlength="40" placeholder={t('Student')} /></div>
               <div class="field">
-                <label class="with-icon"><Heart size={14} /> Relationship</label>
+                <label class="with-icon"><Heart size={14} /> {t('Relationship')}</label>
                 <Select value={form.relationship} placeholder="None" options={relationshipOptions} onpick={(value) => (form.relationship = value)} />
               </div>
               <button type="button" class="bg-row" onclick={() => togglePanel('aliases')}>
-                <span class="copy"><strong>Aliases</strong><em>{aliasLabel}</em></span>
+                <span class="copy"><strong>{t('Aliases')}</strong><em>{aliasLabel}</em></span>
                 <ChevronRight size={16} class="row-chev" />
               </button>
               {#if lookOpen === 'aliases'}
                 <div class="look-panel">
-                  <p class="hint">Shown on your profile. You can add 10. These are not usernames.</p>
+                  <p class="hint">{t('Shown on your profile. You can add 10. These are not usernames.')}</p>
                   <div class="alias-edit">
                     {#each form.aliases as alias, i}
                       <div class="alias-line">
                         <input value={alias} maxlength="32" placeholder="apple" oninput={(e) => setAlias(i, e.target.value)} />
-                        <button type="button" class="btn sm" onclick={() => removeAlias(i)}>Remove</button>
+                        <button type="button" class="btn sm" onclick={() => removeAlias(i)}>{t('Remove')}</button>
                       </div>
                     {/each}
                   </div>
                   {#if form.aliases.length < 10}
-                    <button type="button" class="btn sm" onclick={addAlias}>Add alias</button>
+                    <button type="button" class="btn sm" onclick={addAlias}>{t('Add alias')}</button>
                   {/if}
                 </div>
               {/if}
               <button type="button" class="bg-row" onclick={() => togglePanel('about')}>
-                <span class="copy"><strong>About me</strong><em>{aboutLabel}</em></span>
+                <span class="copy"><strong>{t('About me')}</strong><em>{aboutLabel}</em></span>
                 <ChevronRight size={16} class="row-chev" />
               </button>
               {#if lookOpen === 'about'}
                 <div class="look-panel">
-                  <textarea bind:value={aboutDraft} maxlength="190" rows="4" placeholder="Say a little about yourself"></textarea>
+                  <textarea bind:value={aboutDraft} maxlength="190" rows="4" placeholder={t('Say a little about yourself')}></textarea>
                 </div>
               {/if}
               <button type="button" class="bg-row" onclick={() => togglePanel('song')}>
-                <span class="copy"><strong>Profile song</strong><em>{songLabel}</em></span>
+                <span class="copy"><strong>{t('Profile song')}</strong><em>{songLabel}</em></span>
                 <ChevronRight size={16} class="row-chev" />
               </button>
               {#if lookOpen === 'song'}
                 <div class="look-panel">
                   <div class="field">
-                    <label>YouTube link</label>
+                    <label>{t('YouTube link')}</label>
                     <input bind:value={form.songUrl} maxlength="300" placeholder="https://www.youtube.com/watch?v=" />
                   </div>
                   {#if ui.me?.songError}
                     <p class="hint" style="color:var(--danger)">{ui.me.songError}</p>
                   {:else if ui.me?.songUrl && !ui.me?.songFile}
-                    <p class="hint">Saving the song onto the server…</p>
+                    <p class="hint">{t('Saving the song onto the server…')}</p>
                   {/if}
                   <div class="field">
-                    <label>Start at</label>
+                    <label>{t('Start at')}</label>
                     <input bind:value={form.songStart} maxlength="8" placeholder="0:00" />
                   </div>
                   <div class="look-line">
                     <div class="copy">
-                      <strong>Play on open</strong>
-                      <em>Start your profile song when the profile opens.</em>
+                      <strong>{t('Play on open')}</strong>
+                      <em>{t('Start your profile song when the profile opens.')}</em>
                     </div>
                     <button type="button" class="switch" class:on={form.songAutoplay} aria-pressed={form.songAutoplay} onclick={() => (form.songAutoplay = !form.songAutoplay)}><i></i></button>
                   </div>
@@ -1560,75 +1574,75 @@
             </section>
             {:else}
             <section class="look-sec">
-              <h3><Shield size={16} class="sec-ico" /> Privacy</h3>
+              <h3><Shield size={16} class="sec-ico" /> {t('Privacy')}</h3>
               <div class="field">
-                <label>Last seen</label>
+                <label>{t('Last seen')}</label>
                 <div class="choice-row">
-                  <button type="button" class="btn" class:brand={(ui.me?.lastSeenPrivacy || (ui.me?.hideLastSeen ? 'nobody' : 'everyone')) === 'everyone'} onclick={() => setPrivacy({ lastSeenPrivacy: 'everyone' }, 'Last seen shown to everyone')}>Everyone</button>
-                  <button type="button" class="btn" class:brand={(ui.me?.lastSeenPrivacy || (ui.me?.hideLastSeen ? 'nobody' : 'everyone')) === 'nobody'} onclick={() => setPrivacy({ lastSeenPrivacy: 'nobody' }, 'Last seen hidden')}>Nobody</button>
+                  <button type="button" class="btn" class:brand={(ui.me?.lastSeenPrivacy || (ui.me?.hideLastSeen ? 'nobody' : 'everyone')) === 'everyone'} onclick={() => setPrivacy({ lastSeenPrivacy: 'everyone' }, 'Last seen shown to everyone')}>{t('Everyone')}</button>
+                  <button type="button" class="btn" class:brand={(ui.me?.lastSeenPrivacy || (ui.me?.hideLastSeen ? 'nobody' : 'everyone')) === 'nobody'} onclick={() => setPrivacy({ lastSeenPrivacy: 'nobody' }, 'Last seen hidden')}>{t('Nobody')}</button>
                 </div>
-                <p class="hint">People you hide your last seen from only see “recently”, “within a week”, or “within a month”. You see the same kind of time for them. Sending, reading, or typing still shows you online for 30 seconds.</p>
+                <p class="hint">{t('People you hide your last seen from only see “recently”, “within a week”, or “within a month”. You see the same kind of time for them. Sending, reading, or typing still shows you online for 30 seconds.')}</p>
               </div>
               <div class="field">
-                <label>Who can message you</label>
+                <label>{t('Who can message you')}</label>
                 <div class="privacy-pick">
                   <Select value={ui.me?.dmPrivacy || 'servers'} options={messageOptions} onpick={(value) => setPrivacy({ dmPrivacy: value }, 'Message privacy updated')} />
                 </div>
-                <p class="hint">Friends can always message you. Blocked people never can.</p>
+                <p class="hint">{t('Friends can always message you. Blocked people never can.')}</p>
               </div>
               <div class="field">
-                <label>Who can add you to group chats</label>
+                <label>{t('Who can add you to group chats')}</label>
                 <div class="privacy-pick">
                   <Select value={ui.me?.groupPrivacy || 'friends'} options={groupOptions} onpick={(value) => setPrivacy({ groupPrivacy: value }, 'Group privacy updated')} />
                 </div>
-                <p class="hint">With Nobody, no one can put you in a group chat, not even friends. You can still make your own.</p>
+                <p class="hint">{t('With Nobody, no one can put you in a group chat, not even friends. You can still make your own.')}</p>
               </div>
               <div class="field">
-                <label>Who can call you</label>
+                <label>{t('Who can call you')}</label>
                 <div class="privacy-pick">
                   <Select value={ui.me?.callPrivacy || 'everyone'} options={callOptions} onpick={(value) => setPrivacy({ callPrivacy: value }, 'Call privacy updated')} />
                 </div>
-                <p class="hint">Friends can always call you, unless you pick Nobody. Blocked people never can.</p>
+                <p class="hint">{t('Friends can always call you, unless you pick Nobody. Blocked people never can.')}</p>
               </div>
               <div class="field">
-                <label>Who can send links</label>
+                <label>{t('Who can send links')}</label>
                 <div class="privacy-pick">
                   <Select value={ui.me?.linkPrivacy || 'everyone'} options={shareOptions} onpick={(value) => setPrivacy({ linkPrivacy: value }, 'Link privacy updated')} />
                 </div>
-                <p class="hint">Friends can always send you links, unless you pick Nobody. Blocked people never can.</p>
+                <p class="hint">{t('Friends can always send you links, unless you pick Nobody. Blocked people never can.')}</p>
               </div>
               <div class="field">
-                <label>Who can send media</label>
+                <label>{t('Who can send media')}</label>
                 <div class="privacy-pick">
                   <Select value={ui.me?.mediaPrivacy || 'everyone'} options={shareOptions} onpick={(value) => setPrivacy({ mediaPrivacy: value }, 'Media privacy updated')} />
                 </div>
-                <p class="hint">Friends can always send you photos, videos, GIFs, and files, unless you pick Nobody. Blocked people never can.</p>
+                <p class="hint">{t('Friends can always send you photos, videos, GIFs, and files, unless you pick Nobody. Blocked people never can.')}</p>
               </div>
               <div class="field">
-                <label>Who can see your stories</label>
+                <label>{t('Who can see your stories')}</label>
                 <div class="privacy-pick">
                   <Select value={ui.me?.storyPrivacy || 'everyone'} options={shareOptions} onpick={(value) => setPrivacy({ storyPrivacy: value }, 'Story privacy updated')} />
                 </div>
-                <p class="hint">Stories stay on your profile for 24 hours. Friends can always see them, unless you pick Nobody. Blocked people never can.</p>
+                <p class="hint">{t('Stories stay on your profile for 24 hours. Friends can always see them, unless you pick Nobody. Blocked people never can.')}</p>
               </div>
             </section>
             {/if}
             {#if profilePart !== 'looks'}
-            <button type="button" class="btn brand look-save" onclick={save}>Save changes</button>
+            <button type="button" class="btn brand look-save" onclick={save}>{t('Save changes')}</button>
             {/if}
           {/if}
         </div>
         <div class="preview-sticky" class:look-preview={page === 'profile'}>
           {#if page === 'profile'}
-            <header class="preview-label"><Eye size={16} /> Preview</header>
+            <header class="preview-label"><Eye size={16} /> {t('Preview')}</header>
           {:else}
-            <p class="label">Preview</p>
+            <p class="label">{t('Preview')}</p>
           {/if}
           <div class="preview-card profile-card skin-{form.profileStyle || 'gradient'}" style="--shade-a:{form.profileColors[0]};--shade-b:{form.profileColors[1]}">
             {#if form.bannerUrl}
-              <div class="pop-banner can-move" style="background:{form.accentColor || 'var(--brand)'}" role="button" tabindex="0" aria-label="Drag to reposition banner" onpointerdown={startBannerDrag} onkeydown={nudgeBanner}>
+              <div class="pop-banner can-move" style="background:{form.accentColor || 'var(--brand)'}" role="button" tabindex="0" aria-label={t('Drag to reposition banner')} onpointerdown={startBannerDrag} onkeydown={nudgeBanner}>
                 <Photo url={form.bannerUrl} fill focus={bannerFocus(form)} />
-                <span class="banner-move">Drag to reposition</span>
+                <span class="banner-move">{t('Drag to reposition')}</span>
               </div>
             {:else}
               <div class="pop-banner" style="background:{form.accentColor || 'var(--brand)'}"></div>
@@ -1656,29 +1670,29 @@
                 {#if aboutDraft}<p class="profile-status">{aboutDraft}</p>{/if}
               </div>
               <section class="profile-panel">
-                <div class="profile-row"><span><User size={14} /> Display name</span><strong>{form.displayName || form.username}</strong></div>
-                <div class="profile-row"><span><AtSign size={14} /> Username</span><strong>@{form.username}</strong></div>
+                <div class="profile-row"><span><User size={14} /> {t('Display name')}</span><strong>{form.displayName || form.username}</strong></div>
+                <div class="profile-row"><span><AtSign size={14} /> {t('Username')}</span><strong>@{form.username}</strong></div>
                 {#if form.aliases.some((name) => String(name || '').trim())}
                   <div class="profile-row alias-row">
-                    <span><Tags size={14} /> Aliases</span>
+                    <span><Tags size={14} /> {t('Aliases')}</span>
                     <strong class="alias-names">@{form.aliases.filter((name) => String(name || '').trim()).join(', @')}</strong>
                   </div>
                 {/if}
                 {#if String(form.pronouns || '').trim()}
-                  <div class="profile-row"><span><Smile size={14} /> Pronouns</span><strong>{form.pronouns}</strong></div>
+                  <div class="profile-row"><span><Smile size={14} /> {t('Pronouns')}</span><strong>{form.pronouns}</strong></div>
                 {/if}
               </section>
               <ProfileFacts birthday={form.birthday} showZodiac={form.showZodiac} location={form.location} languages={form.languages} website={form.website} occupation={form.occupation} relationship={form.relationship} />
               <section class="profile-panel">
-                <div class="profile-row"><span><Clock size={14} /> Last seen</span><strong>{profileSeen(ui.me, nowClock.t)}</strong></div>
+                <div class="profile-row"><span><Clock size={14} /> {t('Last seen')}</span><strong>{profileSeen(ui.me, nowClock.t)}</strong></div>
               </section>
               <div class="pop-meta">
                 <div>
-                  <span>Member since</span>
+                  <span>{t('Member since')}</span>
                   <strong>{joinedLabel(ui.me?.createdAt)}</strong>
                 </div>
                 <div>
-                  <span>User id</span>
+                  <span>{t('User id')}</span>
                   <strong>{ui.me?.uid != null ? `#${ui.me.uid}` : '—'}</strong>
                 </div>
               </div>
@@ -1693,62 +1707,62 @@
     <div class="poll-overlay" role="presentation" onclick={() => (accountDialog = '')}>
       <div class="poll-sheet acct-dialog" role="dialog" onclick={(e) => e.stopPropagation()}>
         <div class="row">
-          <h3>{accountDialog === 'username' ? 'Update your username' : accountDialog === 'email' ? 'Update your email' : 'Update your password'}</h3>
+          <h3>{accountDialog === 'username' ? t('Update your username') : accountDialog === 'email' ? t('Update your email') : accountDialog === 'delete' ? t('Delete account') : t('Update your password')}</h3>
           <button type="button" class="btn icon" onclick={() => (accountDialog = '')}><X size={16} /></button>
         </div>
         {#if accountDialog === 'username'}
-          <p class="hint">This is the name people use to find you.</p>
+          <p class="hint">{t('This is the name people use to find you.')}</p>
           <div class="field name-check" class:ok={nameStatus === 'available' || nameStatus === 'yours'} class:bad={nameStatus === 'taken' || nameStatus === 'invalid' || nameStatus === 'reserved'}>
-            <label>Username</label>
+            <label>{t('Username')}</label>
             <div class="name-field">
               <input bind:value={draftUser} maxlength="32" autocomplete="off" spellcheck="false" />
               {#if nameStatus === 'available' || nameStatus === 'yours'}
-                <span class="name-mark ok" aria-label="Available"><Check size={14} strokeWidth={3} /></span>
+                <span class="name-mark ok" aria-label={t('Available')}><Check size={14} strokeWidth={3} /></span>
               {:else if nameStatus === 'taken' || nameStatus === 'invalid' || nameStatus === 'reserved'}
-                <span class="name-mark bad" aria-label="Unavailable"><X size={14} strokeWidth={3} /></span>
+                <span class="name-mark bad" aria-label={t('Unavailable')}><X size={14} strokeWidth={3} /></span>
               {/if}
             </div>
             {#if nameMessage}<p class="name-status" class:ok={nameStatus === 'available' || nameStatus === 'yours'} class:bad={nameStatus === 'taken' || nameStatus === 'invalid' || nameStatus === 'reserved'}>{nameMessage}</p>{/if}
           </div>
           <div class="modify-actions">
-            <button type="button" class="btn" onclick={() => (accountDialog = '')}>Cancel</button>
-            <button type="button" class="btn brand" disabled={accountBusy || !nameReady} onclick={saveUsername}>Done</button>
+            <button type="button" class="btn" onclick={() => (accountDialog = '')}>{t('Cancel')}</button>
+            <button type="button" class="btn brand" disabled={accountBusy || !nameReady} onclick={saveUsername}>{t('Done')}</button>
           </div>
         {:else if accountDialog === 'email'}
-          <p class="hint">Enter your password to confirm this change.</p>
-          <div class="field"><label>Email</label><input bind:value={draftEmail} maxlength="120" /></div>
-          <div class="field"><label>Password</label><input type={showPw ? 'text' : 'password'} bind:value={emailPassword} /></div>
+          <p class="hint">{t('Enter your password to confirm this change.')}</p>
+          <div class="field"><label>{t('Email')}</label><input bind:value={draftEmail} maxlength="120" /></div>
+          <div class="field"><label>{t('Password')}</label><input type={showPw ? 'text' : 'password'} bind:value={emailPassword} /></div>
           <div class="modify-actions">
-            <button type="button" class="btn" onclick={() => (accountDialog = '')}>Cancel</button>
-            <button type="button" class="btn brand" disabled={accountBusy} onclick={saveEmail}>Done</button>
+            <button type="button" class="btn" onclick={() => (accountDialog = '')}>{t('Cancel')}</button>
+            <button type="button" class="btn brand" disabled={accountBusy} onclick={saveEmail}>{t('Done')}</button>
           </div>
         {:else if accountDialog === 'delete'}
-          <p class="hint">Enter the account password. This deletes the profile, messages, direct messages, files, and servers you alone own right away. The username is free again. This cannot be undone.</p>
-          <div class="field"><label>Password</label><input type="password" bind:value={deletePassword} autocomplete="current-password" /></div>
+          <p class="hint">{t('Enter the account password. This deletes the profile, messages, direct messages, files, and servers you alone own right away. The username is free again. This cannot be undone.')}</p>
+          <div class="field"><label>{t('Password')}</label><input type="password" bind:value={deletePassword} autocomplete="current-password" /></div>
           <div class="modify-actions">
-            <button type="button" class="btn" onclick={() => (accountDialog = '')}>Cancel</button>
-            <button type="button" class="btn danger-fill" disabled={accountBusy || !deletePassword} onclick={deleteAccount}>Delete account</button>
+            <button type="button" class="btn" onclick={() => (accountDialog = '')}>{t('Cancel')}</button>
+            <button type="button" class="btn danger-fill" disabled={accountBusy || !deletePassword} onclick={deleteAccount}>{t('Delete account')}</button>
           </div>
         {:else}
-          <p class="hint">Enter your current password and a new password.</p>
+          <p class="hint">{t('Enter your current password and a new password.')}</p>
           <div class="field">
-            <label>Current password</label>
+            <label>{t('Current password')}</label>
             <input type={showPw ? 'text' : 'password'} bind:value={currentPassword} />
           </div>
           <div class="field">
-            <label>New password</label>
+            <label>{t('New password')}</label>
             <input type={showPw ? 'text' : 'password'} bind:value={nextPassword} />
           </div>
           <div class="field">
-            <label>Confirm new password</label>
+            <label>{t('Confirm new password')}</label>
             <input type={showPw ? 'text' : 'password'} bind:value={confirmPassword} />
           </div>
           <button type="button" class="btn ghost sm" onclick={() => (showPw = !showPw)}>
-            {#if showPw}<EyeOff size={14} /> Hide{:else}<Eye size={14} /> Show{/if}
+            {#if showPw}<EyeOff size={14} /> {t('Hide')}{:else}<Eye size={14} /> {t('Show')}{/if}
           </button>
           <div class="modify-actions">
-            <button type="button" class="btn" onclick={() => (accountDialog = '')}>Cancel</button>
-            <button type="button" class="btn brand" disabled={accountBusy} onclick={savePassword}>Done</button>
+            <button type="button" class="btn" onclick={() => (accountDialog = '')}>{t('Cancel')}</button>
+            <button type="button" class="btn brand" disabled={accountBusy} onclick={savePassword}>{t('Done')}</button>
           </div>
         {/if}
       </div>

@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { callDevices, setCallMic, setCallSpeaker, setCallProcessing } from '../voice.js';
   import { toast } from '../state.svelte.js';
+  import { t } from '../i18n.svelte.js';
   import { pttChord, setPttChord, chordFromEvent, chordFromPointer, chordLabel, setRecordingBind } from '../keybinds.js';
 
   let mics = $state([]);
@@ -158,24 +159,24 @@
       };
       tick();
     } catch (err) {
-      toast(err.message || 'Allow the microphone to test it');
+      toast(err.message || t('Allow the microphone to test it'));
     }
   }
 </script>
 
 <div class="sound-page">
   <div class="voice-devices">
-    <label>Microphone
+    <label>{t('Microphone')}
       <select value={micId} onchange={pickMic}>
-        <option value="">Default</option>
+        <option value="">{t('Default')}</option>
         {#each mics as row}
           <option value={row.deviceId}>{deviceLabel(row, 'Microphone')}</option>
         {/each}
       </select>
     </label>
-    <label>Speakers
+    <label>{t('Speakers')}
       <select value={speakerId} onchange={pickSpeaker}>
-        <option value="">Default</option>
+        <option value="">{t('Default')}</option>
         {#each speakers as row}
           <option value={row.deviceId}>{deviceLabel(row, 'Speakers')}</option>
         {/each}
@@ -183,57 +184,57 @@
     </label>
   </div>
 
-  <p class="sound-kicker">Output volume {output}%</p>
-  <input class="sound-range" type="range" min="0" max="100" value={output} oninput={setOutput} aria-label="Output volume" />
-  <p class="sound-kicker">Soundboard volume {board}%</p>
-  <input class="sound-range" type="range" min="0" max="100" value={board} oninput={setBoard} aria-label="Soundboard volume" />
-  <p class="hint">Sounds people play in calls. Slide to 0 to mute them.</p>
+  <p class="sound-kicker">{t('Output volume')} {output}%</p>
+  <input class="sound-range" type="range" min="0" max="100" value={output} oninput={setOutput} aria-label={t('Output volume')} />
+  <p class="sound-kicker">{t('Soundboard volume')} {board}%</p>
+  <input class="sound-range" type="range" min="0" max="100" value={board} oninput={setBoard} aria-label={t('Soundboard volume')} />
+  <p class="hint">{t('Sounds people play in calls. Slide to 0 to mute them.')}</p>
 
-  <p class="sound-kicker">Mic test</p>
+  <p class="sound-kicker">{t('Mic test')}</p>
   <div class="mic-test">
-    <button type="button" class="btn brand sm" onclick={testMic}>{testing ? 'Stop' : 'Test mic'}</button>
+    <button type="button" class="btn brand sm" onclick={testMic}>{testing ? t('Stop') : t('Test mic')}</button>
     <span class="mic-track"><i style="width:{level}%"></i></span>
   </div>
-  <p class="hint">Say something: the bar moves and you hear yourself (use headphones).</p>
+  <p class="hint">{t('Say something: the bar moves and you hear yourself (use headphones).')}</p>
 
-  <p class="sound-kicker">Input mode</p>
+  <p class="sound-kicker">{t('Input mode')}</p>
   <div class="voice-modes">
     <button type="button" class:on={mode === 'voice'} onclick={() => setMode('voice')}>
-      <strong>Voice activity</strong>
-      <span>Your mic is on while you’re not muted.</span>
+      <strong>{t('Voice activity')}</strong>
+      <span>{t('Your mic is on while you’re not muted.')}</span>
     </button>
     <button type="button" class:on={mode === 'ptt'} onclick={() => setMode('ptt')}>
-      <strong>Push to talk</strong>
-      <span>Hold {ptt} to talk while you are in a call and not typing.</span>
+      <strong>{t('Push to talk')}</strong>
+      <span>{t('Hold')} {ptt} {t('to talk while you are in a call and not typing.')}</span>
     </button>
   </div>
   <div class="sound-row">
     <div class="copy">
-      <strong>Push to talk key</strong>
-      <em>Click the key, then press the key or shortcut you want to hold.</em>
+      <strong>{t('Push to talk key')}</strong>
+      <em>{t('Click the key, then press the key or shortcut you want to hold.')}</em>
     </div>
     <button type="button" class="bind-keys bind-edit" class:on={arming} onclick={armPtt}>
-      <kbd>{arming ? 'Press a key or mouse button' : ptt}</kbd>
+      <kbd>{arming ? t('Press a key or mouse button') : ptt}</kbd>
     </button>
   </div>
 
-  <p class="sound-kicker">Voice processing</p>
+  <p class="sound-kicker">{t('Voice processing')}</p>
   <div class="sound-row">
-    <div class="copy"><strong>Noise suppression</strong><em>Your browser’s filter. It softens fans, keyboards and steady background noise.</em></div>
+    <div class="copy"><strong>{t('Noise suppression')}</strong><em>{t('Your browser’s filter. It softens fans, keyboards and steady background noise.')}</em></div>
     <button type="button" class="switch" class:on={noise} aria-pressed={noise} onclick={() => toggle('noise')}><i></i></button>
   </div>
   <div class="sound-row">
-    <div class="copy"><strong>Echo cancellation</strong><em>Stops others hearing themselves through your speakers.</em></div>
+    <div class="copy"><strong>{t('Echo cancellation')}</strong><em>{t('Stops others hearing themselves through your speakers.')}</em></div>
     <button type="button" class="switch" class:on={echo} aria-pressed={echo} onclick={() => toggle('echo')}><i></i></button>
   </div>
   <div class="sound-row">
-    <div class="copy"><strong>Automatic gain</strong><em>Keeps your volume even. Turn off for music or a good mic.</em></div>
+    <div class="copy"><strong>{t('Automatic gain')}</strong><em>{t('Keeps your volume even. Turn off for music or a good mic.')}</em></div>
     <button type="button" class="switch" class:on={gain} aria-pressed={gain} onclick={() => toggle('gain')}><i></i></button>
   </div>
 
-  <p class="sound-kicker">Joining calls</p>
+  <p class="sound-kicker">{t('Joining calls')}</p>
   <div class="sound-row">
-    <div class="copy"><strong>Join calls muted</strong><em>Your mic starts off in every call. Unmute when you’re ready.</em></div>
+    <div class="copy"><strong>{t('Join calls muted')}</strong><em>{t('Your mic starts off in every call. Unmute when you’re ready.')}</em></div>
     <button type="button" class="switch" class:on={joinMuted} aria-pressed={joinMuted} onclick={() => toggle('join')}><i></i></button>
   </div>
 </div>

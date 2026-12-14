@@ -2,6 +2,7 @@
   import { ChevronLeft, ChevronRight, MonitorSmartphone, Users } from '@lucide/svelte';
   import { ui, logout, toast } from '../state.svelte.js';
   import { api } from '../api.js';
+  import { locale, t } from '../i18n.svelte.js';
 
   let { open = $bindable(false) } = $props();
 
@@ -10,7 +11,7 @@
   let busy = $state(false);
 
   const count = $derived(info?.sessionCount ?? ui.me?.sessionCount ?? 0);
-  const people = $derived(count === 1 ? '1 person' : `${count} people`);
+  const people = $derived(count === 1 ? t('1 person') : `${count} ${t('people')}`);
 
   function show(next) {
     view = next;
@@ -36,14 +37,14 @@
   }
 
   function ago(value) {
-    const t = Number(value);
-    if (!t) return 'Active now';
-    const mins = Math.max(0, Math.round((Date.now() - t) / 60000));
-    if (mins < 1) return 'Active now';
-    if (mins < 60) return `${mins}m ago`;
+    const stamp = Number(value);
+    if (!stamp) return t('Active now');
+    const mins = Math.max(0, Math.round((Date.now() - stamp) / 60000));
+    if (mins < 1) return t('Active now');
+    if (mins < 60) return `${mins} ${t('minutes ago')}`;
     const hours = Math.round(mins / 60);
-    if (hours < 36) return `${hours}h ago`;
-    return new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' });
+    if (hours < 36) return `${hours} ${t('hours ago')}`;
+    return new Date(stamp).toLocaleDateString(locale.code, { month: 'short', day: 'numeric' });
   }
 
   async function removeSession(row) {
@@ -56,7 +57,7 @@
       }
       ui.me = { ...ui.me, ...data.user };
       info = data;
-      toast('Logged that session out');
+      toast(t('Logged that session out'));
     } catch (err) {
       toast(err.message);
     } finally {
@@ -73,24 +74,24 @@
   <div class="acct-card">
     <i class="acct-ico"><Users size={16} /></i>
     <div>
-      <strong>Logged in</strong>
+      <strong>{t('Logged in')}</strong>
       <p>{people}</p>
     </div>
-    <button type="button" class="acct-edit" onclick={() => show('devices')}>View <ChevronRight size={14} /></button>
+    <button type="button" class="acct-edit" onclick={() => show('devices')}>{t('View')} <ChevronRight size={14} /></button>
   </div>
 {:else}
-  <button type="button" class="crumb" onclick={() => show('home')}><ChevronLeft size={16} /> Account</button>
+  <button type="button" class="crumb" onclick={() => show('home')}><ChevronLeft size={16} /> {t('Account')}</button>
   <section class="look-card">
-    <h3>Logged in</h3>
-    <p class="hint">{people} {count === 1 ? 'is' : 'are'} currently logged in to this account.</p>
+    <h3>{t('Logged in')}</h3>
+    <p class="hint">{count === 1 ? t('1 person is currently logged in to this account.') : `${count} ${t('people are currently logged in to this account.')}`}</p>
     {#each info?.sessions || [] as row (row.id)}
       <div class="device-row">
         <MonitorSmartphone size={16} />
         <div>
-          <strong>{row.current ? 'This session' : 'Signed-in session'}</strong>
+          <strong>{row.current ? t('This session') : t('Signed-in session')}</strong>
           <span>{ago(row.lastSeen)}</span>
         </div>
-        <button type="button" class="btn sm" disabled={busy} onclick={() => removeSession(row)}>Log out</button>
+        <button type="button" class="btn sm" disabled={busy} onclick={() => removeSession(row)}>{t('Log out')}</button>
       </div>
     {/each}
   </section>

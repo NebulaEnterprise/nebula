@@ -3,6 +3,7 @@
   import Photo from './Photo.svelte';
   import { api, fileUrl, uploadFile } from '../api.js';
   import { ui, toast, touchProfileMedia } from '../state.svelte.js';
+  import { t } from '../i18n.svelte.js';
 
   let busy = $state('');
   let storyAt = $state(-1);
@@ -72,19 +73,19 @@
     <div class="media-id">
       <strong>@{ui.me?.username}</strong>
       <em>{ui.me?.displayName || ui.me?.username}</em>
-      <p>{photos.length} {photos.length === 1 ? 'post' : 'posts'} · {stories.length} {stories.length === 1 ? 'story' : 'stories'}</p>
+      <p>{photos.length} {photos.length === 1 ? t('post') : t('posts')} · {stories.length} {stories.length === 1 ? t('story') : t('stories')}</p>
     </div>
   </header>
 
   <section class="media-block">
     <div class="media-label">
-      <h3>Stories</h3>
-      <button type="button" class="btn sm" disabled={busy === 'stories'} onclick={() => storyInput?.click()}>{busy === 'stories' ? 'Adding…' : 'Add story'}</button>
+      <h3>{t('Stories')}</h3>
+      <button type="button" class="btn sm" disabled={busy === 'stories'} onclick={() => storyInput?.click()}>{busy === 'stories' ? t('Adding…') : t('Add story')}</button>
     </div>
     <div class="ig-stories media-stories">
       <button type="button" class="ig-story add" onclick={() => storyInput?.click()}>
         <Plus size={16} />
-        <span>Story</span>
+        <span>{t('Story')}</span>
       </button>
       {#each stories as story, index (story.id)}
         <div class="ig-story-wrap">
@@ -93,33 +94,33 @@
               {#if isVideo(story)}<video src={fileUrl(story.url)} muted playsinline></video>{:else}<Photo url={story.url} fill />{/if}
             </span>
           </button>
-          <button type="button" class="ig-x" title="Remove story" onclick={() => removeMedia('stories', story.id)}><X size={12} /></button>
+          <button type="button" class="ig-x" title={t('Remove story')} onclick={() => removeMedia('stories', story.id)}><X size={12} /></button>
         </div>
       {/each}
     </div>
-    {#if !stories.length}<p class="hint">Stories stay on your profile for 24 hours.</p>{/if}
+    {#if !stories.length}<p class="hint">{t('Stories stay on your profile for 24 hours.')}</p>{/if}
   </section>
 
   <section class="media-block">
     <div class="media-label">
-      <h3>Posts</h3>
-      <button type="button" class="btn sm" disabled={busy === 'gallery'} onclick={() => photoInput?.click()}>{busy === 'gallery' ? 'Adding…' : 'Add post'}</button>
+      <h3>{t('Posts')}</h3>
+      <button type="button" class="btn sm" disabled={busy === 'gallery'} onclick={() => photoInput?.click()}>{busy === 'gallery' ? t('Adding…') : t('Add post')}</button>
     </div>
     <div class="media-grid">
       <button type="button" class="media-add" onclick={() => photoInput?.click()}>
         <Plus size={22} />
-        <span>{busy === 'gallery' ? 'Adding…' : 'New post'}</span>
+        <span>{busy === 'gallery' ? t('Adding…') : t('New post')}</span>
       </button>
       {#each photos as photo, index (photo.id)}
         <div class="media-cell">
-          <button type="button" class="ig-open" title="View post" onclick={() => (photoAt = index)}>
+          <button type="button" class="ig-open" title={t('View post')} onclick={() => (photoAt = index)}>
             {#if isVideo(photo)}<video src={fileUrl(photo.url)} muted playsinline></video>{:else}<Photo url={photo.url} fill />{/if}
           </button>
-          <button type="button" class="ig-x" title="Remove post" onclick={() => removeMedia('gallery', photo.id)}><X size={12} /></button>
+          <button type="button" class="ig-x" title={t('Remove post')} onclick={() => removeMedia('gallery', photo.id)}><X size={12} /></button>
         </div>
       {/each}
     </div>
-    {#if !photos.length}<p class="hint">Posts show on the back of your profile, like a photo grid.</p>{/if}
+    {#if !photos.length}<p class="hint">{t('Posts show on the back of your profile, like a photo grid.')}</p>{/if}
   </section>
 
   {#if storyAt >= 0 && stories[storyAt]}

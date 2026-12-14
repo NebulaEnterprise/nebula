@@ -1,6 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import { DESKTOP_VERSION, versionBehind } from '../desktopVersion.js';
+  import { t } from '../i18n.svelte.js';
 
   const desk = typeof window !== 'undefined' ? window.nebulaDesktop : null;
   let settings = $state({
@@ -56,37 +57,37 @@
 </script>
 
 <div class="sound-page">
-  <p class="sound-kicker">Version</p>
+  <p class="sound-kicker">{t('Version')}</p>
   <div class="sound-row">
     <div class="copy">
       {#if installed}
-        <strong>You're on {installed}</strong>
+        <strong>{t('You are on')} {installed}</strong>
         {#if versionBehind(installed)}
-          <em>Version {DESKTOP_VERSION} is ready. Download it from the Nebula home page.</em>
+          <em>{t('Version')} {DESKTOP_VERSION} {t('is ready. Download it from the Nebula home page.')}</em>
         {:else}
-          <em>This is the current desktop app.</em>
+          <em>{t('This is the current desktop app.')}</em>
         {/if}
       {:else}
-        <strong>Version not reported</strong>
-        <em>This copy is older than {DESKTOP_VERSION}. Download the update from the home page.</em>
+        <strong>{t('Version not reported')}</strong>
+        <em>{t('This copy is older than')} {DESKTOP_VERSION}. {t('Download the update from the home page.')}</em>
       {/if}
     </div>
   </div>
-  <p class="hint">These are saved on this computer by the Nebula app.</p>
+  <p class="hint">{t('These are saved on this computer by the Nebula app.')}</p>
   {#if desk && typeof desk.settings !== 'function'}
-    <p class="hint">Update the Nebula desktop app to change these.</p>
+    <p class="hint">{t('Update the Nebula desktop app to change these.')}</p>
   {/if}
   {#each rows as row}
-    {#if row.group}<p class="sound-kicker">{row.group}</p>{/if}
+    {#if row.group}<p class="sound-kicker">{t(row.group)}</p>{/if}
     <div class="sound-row">
       <div class="copy">
-        <strong>{row.title}</strong>
-        <em>{row.text}</em>
+        <strong>{t(row.title)}</strong>
+        <em>{t(row.text)}</em>
         {#if row.id === 'slideNotifications'}
           {#if desk && typeof desk.slideNotice === 'function'}
-            <button type="button" class="slide-preview" onclick={previewSlide}>Preview</button>
+            <button type="button" class="slide-preview" onclick={previewSlide}>{t('Preview')}</button>
           {:else if desk}
-            <em>Update the Nebula desktop app to use this.</em>
+            <em>{t('Update the Nebula desktop app to use this.')}</em>
           {/if}
         {/if}
       </div>

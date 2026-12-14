@@ -4,6 +4,7 @@
   import { api } from '../api.js';
   import { look, setLook } from '../look.svelte.js';
   import { recoveryCode } from '../vault.js';
+  import { t } from '../i18n.svelte.js';
 
   let { page = 'messages' } = $props();
 
@@ -29,7 +30,7 @@
     try {
       const data = await api('/api/me', { method: 'PATCH', body });
       ui.me = { ...ui.me, ...(data.user || {}), ...body };
-      toast(ok);
+      toast(t(ok));
     } catch (err) { toast(err.message); }
   }
 
@@ -47,14 +48,14 @@
 
   async function savePhrase() {
     const next = phrase.trim();
-    if (!password) return toast('Enter your password');
-    if (next.length < 8) return toast('Use a passphrase of at least 8 characters');
+    if (!password) return toast(t('Enter your password'));
+    if (next.length < 8) return toast(t('Use a passphrase of at least 8 characters'));
     busy = true;
     try {
       await saveRecovery(next, 'pass', password);
       phrase = '';
       password = '';
-      toast('Passphrase saved');
+      toast(t('Passphrase saved'));
     } catch (err) { toast(err.message); }
     finally { busy = false; }
   }
@@ -66,7 +67,7 @@
 
   async function addPasskey() {
     const typed = revealPassword;
-    if (!typed) return toast('Enter your password');
+    if (!typed) return toast(t('Enter your password'));
     const code = recoveryCode();
     busy = true;
     try {
@@ -74,7 +75,7 @@
       shownCode = code;
       askMode = '';
       revealPassword = '';
-      toast('Passkey saved. Copy it, then hide it.');
+      toast(t('Passkey saved. Copy it, then hide it.'));
     } catch (err) { toast(err.message); }
     finally { busy = false; }
   }
@@ -86,7 +87,7 @@
 
   async function revealCode() {
     const typed = revealPassword;
-    if (!typed) return toast('Enter your password');
+    if (!typed) return toast(t('Enter your password'));
     busy = true;
     try {
       const opened = await revealRecovery(typed);
@@ -104,8 +105,8 @@
   async function copyCode(code) {
     try {
       await navigator.clipboard.writeText(code);
-      toast('Code copied');
-    } catch (_) { toast('Copy the code above'); }
+      toast(t('Code copied'));
+    } catch (_) { toast(t('Copy the code above')); }
   }
 
   function ignore(person) {
@@ -126,7 +127,7 @@
 
 <div class="prefs">
   {#if page === 'messages'}
-    <p class="lead">How messages are written and shown.</p>
+    <p class="lead">{t('How messages are written and shown.')}</p>
     {#each [
       ['enterToSend', 'Enter to send messages', 'Off: Ctrl or Command and Enter sends. Shift and Enter always adds a line.'],
       ['linkPreviews', 'Link previews', 'Show the card under a link when a message has one.'],
@@ -137,134 +138,134 @@
       ['mediaAutoplay', 'Media autoplay', 'Start videos you attach as soon as they are staged.'],
     ] as [id, title, text]}
       <div class="row">
-        <div><strong>{title}</strong><em>{text}</em></div>
+        <div><strong>{t(title)}</strong><em>{t(text)}</em></div>
         <button type="button" class="switch" class:on={!!prefs[id]} aria-pressed={!!prefs[id]} onclick={() => setPref(id, !prefs[id])}><i></i></button>
       </div>
     {/each}
     <div class="row stack">
-      <div><strong>Message font size</strong><em>The size of message text in chat.</em></div>
+      <div><strong>{t('Message font size')}</strong><em>{t('The size of message text in chat.')}</em></div>
       <div class="picks">
         {#each [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large']] as [id, label]}
-          <button type="button" class="btn" class:brand={prefs.messageFont === id} onclick={() => setPref('messageFont', id)}>{label}</button>
+          <button type="button" class="btn" class:brand={prefs.messageFont === id} onclick={() => setPref('messageFont', id)}>{t(label)}</button>
         {/each}
       </div>
     </div>
   {:else if page === 'security'}
-    <p class="lead">A passphrase is words you choose. A passkey is a code like XXXX-XXXX-XXXX-XXXX. The code stays hidden until you enter your password.</p>
-    <h3>Passphrase</h3>
+    <p class="lead">{t('A passphrase is words you choose. A passkey is a code like XXXX-XXXX-XXXX-XXXX. The code stays hidden until you enter your password.')}</p>
+    <h3>{t('Passphrase')}</h3>
     <div class="row">
       <div>
-        <strong>{ui.me?.recovery === 'pass' ? 'Passphrase saved' : 'No passphrase yet'}</strong>
-        <em>{ui.me?.recovery === 'pass' ? 'You enter it with your email and password. Saving a new one replaces it.' : 'At least 8 characters. You enter it with your email and password.'}</em>
+        <strong>{ui.me?.recovery === 'pass' ? t('Passphrase saved') : t('No passphrase yet')}</strong>
+        <em>{ui.me?.recovery === 'pass' ? t('You enter it with your email and password. Saving a new one replaces it.') : t('At least 8 characters. You enter it with your email and password.')}</em>
       </div>
     </div>
     <div class="field">
-      <label>Password</label>
+      <label>{t('Password')}</label>
       <input type="password" bind:value={password} autocomplete="current-password" />
     </div>
     <div class="field">
-      <label>New passphrase</label>
+      <label>{t('New passphrase')}</label>
       <input type="password" bind:value={phrase} autocomplete="new-password" />
     </div>
-    <button type="button" class="btn brand" disabled={busy} onclick={savePhrase}>Save passphrase</button>
-    <h3>Passkeys</h3>
-    <p class="hint">Reveal asks for your password before the code is shown.</p>
+    <button type="button" class="btn brand" disabled={busy} onclick={savePhrase}>{t('Save passphrase')}</button>
+    <h3>{t('Passkeys')}</h3>
+    <p class="hint">{t('Reveal asks for your password before the code is shown.')}</p>
     <div class="person">
       <div>
-        <strong>{ui.me?.recovery === 'code' || shownCode ? 'Passkey saved' : 'No passkey yet'}</strong>
+        <strong>{ui.me?.recovery === 'code' || shownCode ? t('Passkey saved') : t('No passkey yet')}</strong>
         <em class="secret">{shownCode || '••••-••••-••••-••••'}</em>
       </div>
       {#if shownCode}
         <span class="pair">
-          <button type="button" class="btn sm" onclick={() => copyCode(shownCode)}>Copy</button>
-          <button type="button" class="btn sm" onclick={hideCode}>Hide</button>
+          <button type="button" class="btn sm" onclick={() => copyCode(shownCode)}>{t('Copy')}</button>
+          <button type="button" class="btn sm" onclick={hideCode}>{t('Hide')}</button>
         </span>
       {:else}
-        <button type="button" class="btn sm" disabled={busy} onclick={openReveal}>Reveal</button>
+        <button type="button" class="btn sm" disabled={busy} onclick={openReveal}>{t('Reveal')}</button>
       {/if}
     </div>
-    <button type="button" class="btn brand" disabled={busy} onclick={openAdd}>Add a passkey</button>
+    <button type="button" class="btn brand" disabled={busy} onclick={openAdd}>{t('Add a passkey')}</button>
   {:else if page === 'social'}
-    <p class="lead">Who can reach you, and who you have set aside.</p>
+    <p class="lead">{t('Who can reach you, and who you have set aside.')}</p>
     <div class="row stack">
-      <div><strong>Who can send friend requests</strong><em>Nobody stops new requests. People in your servers can still request when you pick that.</em></div>
+      <div><strong>{t('Who can send friend requests')}</strong><em>{t('Nobody stops new requests. People in your servers can still request when you pick that.')}</em></div>
       <div class="picks">
         {#each requestChoices as [id, label]}
-          <button type="button" class="btn" class:brand={(ui.me?.friendPrivacy || 'everyone') === id} onclick={() => setPrivacy({ friendPrivacy: id }, 'Friend requests updated')}>{label}</button>
+          <button type="button" class="btn" class:brand={(ui.me?.friendPrivacy || 'everyone') === id} onclick={() => setPrivacy({ friendPrivacy: id }, 'Friend requests updated')}>{t(label)}</button>
         {/each}
       </div>
     </div>
     <div class="row stack">
-      <div><strong>Who can message you</strong><em>Friends can always message you. Blocked people never can.</em></div>
+      <div><strong>{t('Who can message you')}</strong><em>{t('Friends can always message you. Blocked people never can.')}</em></div>
       <div class="picks">
         {#each messageChoices as [id, label]}
-          <button type="button" class="btn" class:brand={(ui.me?.dmPrivacy || 'servers') === id} onclick={() => setPrivacy({ dmPrivacy: id }, 'Message privacy updated')}>{label}</button>
+          <button type="button" class="btn" class:brand={(ui.me?.dmPrivacy || 'servers') === id} onclick={() => setPrivacy({ dmPrivacy: id }, 'Message privacy updated')}>{t(label)}</button>
         {/each}
       </div>
     </div>
     <div class="row">
-      <div><strong>Friend activity visibility</strong><em>Show “Playing …” next to people in the member list.</em></div>
+      <div><strong>{t('Friend activity visibility')}</strong><em>{t('Show “Playing …” next to people in the member list.')}</em></div>
       <button type="button" class="switch" class:on={!!prefs.showFriendActivity} aria-pressed={!!prefs.showFriendActivity} onclick={() => setPref('showFriendActivity', !prefs.showFriendActivity)}><i></i></button>
     </div>
     <div class="row">
-      <div><strong>Mutual friends visibility</strong><em>Saved for profile details that list friends you share.</em></div>
+      <div><strong>{t('Mutual friends visibility')}</strong><em>{t('Saved for profile details that list friends you share.')}</em></div>
       <button type="button" class="switch" class:on={prefs.showMutual !== false} aria-pressed={prefs.showMutual !== false} onclick={() => setPref('showMutual', !(prefs.showMutual !== false))}><i></i></button>
     </div>
-    <h3>Blocked users</h3>
+    <h3>{t('Blocked users')}</h3>
     {#each ui.blocked || [] as person (person.id)}
       <div class="person">
         <div><strong>{person.displayName || person.username}</strong><em>@{person.username}</em></div>
-        <button type="button" class="btn sm" onclick={() => unblock(person)}>Unblock</button>
+        <button type="button" class="btn sm" onclick={() => unblock(person)}>{t('Unblock')}</button>
       </div>
     {:else}
-      <p class="hint">You have not blocked anyone.</p>
+      <p class="hint">{t('You have not blocked anyone.')}</p>
     {/each}
-    <h3>Ignored users</h3>
-    <p class="hint">Ignored friends do not send you a notification. They can still message you.</p>
+    <h3>{t('Ignored users')}</h3>
+    <p class="hint">{t('Ignored friends do not send you a notification. They can still message you.')}</p>
     {#each ui.friends || [] as person (person.id)}
       <div class="person">
-        <div><strong>{person.displayName || person.username}</strong><em>{prefs.ignored.includes(String(person.id)) ? 'Ignored' : 'Not ignored'}</em></div>
-        <button type="button" class="btn sm" onclick={() => ignore(person)}>{prefs.ignored.includes(String(person.id)) ? 'Stop ignoring' : 'Ignore'}</button>
+        <div><strong>{person.displayName || person.username}</strong><em>{prefs.ignored.includes(String(person.id)) ? t('Ignored') : t('Not ignored')}</em></div>
+        <button type="button" class="btn sm" onclick={() => ignore(person)}>{prefs.ignored.includes(String(person.id)) ? t('Stop ignoring') : t('Ignore')}</button>
       </div>
     {:else}
-      <p class="hint">No friends to ignore yet.</p>
+      <p class="hint">{t('No friends to ignore yet.')}</p>
     {/each}
   {:else if page === 'access'}
-    <p class="lead">Make Nebula easier to see and operate.</p>
+    <p class="lead">{t('Make Nebula easier to see and operate.')}</p>
     <div class="row">
-      <div><strong>Reduce animations</strong><em>Turns off motion in the app theme as well.</em></div>
+      <div><strong>{t('Reduce animations')}</strong><em>{t('Turns off motion in the app theme as well.')}</em></div>
       <button type="button" class="switch" class:on={!!prefs.reduceMotion || look.motion === false} aria-pressed={!!prefs.reduceMotion || look.motion === false} onclick={toggleMotion}><i></i></button>
     </div>
     <div class="row">
-      <div><strong>Reduce transparency</strong><em>Uses solid panels instead of see-through ones.</em></div>
+      <div><strong>{t('Reduce transparency')}</strong><em>{t('Uses solid panels instead of see-through ones.')}</em></div>
       <button type="button" class="switch" class:on={!!prefs.reduceTransparency} aria-pressed={!!prefs.reduceTransparency} onclick={() => setPref('reduceTransparency', !prefs.reduceTransparency)}><i></i></button>
     </div>
     <div class="row">
-      <div><strong>High contrast</strong><em>Stronger borders and text.</em></div>
+      <div><strong>{t('High contrast')}</strong><em>{t('Stronger borders and text.')}</em></div>
       <button type="button" class="switch" class:on={!!prefs.highContrast} aria-pressed={!!prefs.highContrast} onclick={() => setPref('highContrast', !prefs.highContrast)}><i></i></button>
     </div>
     <div class="row stack">
-      <div><strong>Text scaling</strong><em>The size of menus and labels.</em></div>
+      <div><strong>{t('Text scaling')}</strong><em>{t('The size of menus and labels.')}</em></div>
       <div class="picks">
         {#each [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large'], ['xl', 'Extra large']] as [id, label]}
-          <button type="button" class="btn" class:brand={(prefs.textScale || look.textSize || 'normal') === id} onclick={() => toggleText(id)}>{label}</button>
+          <button type="button" class="btn" class:brand={(prefs.textScale || look.textSize || 'normal') === id} onclick={() => toggleText(id)}>{t(label)}</button>
         {/each}
       </div>
     </div>
     <div class="row">
-      <div><strong>Screen reader support</strong><em>Keeps extra names available to assistive technology.</em></div>
+      <div><strong>{t('Screen reader support')}</strong><em>{t('Keeps extra names available to assistive technology.')}</em></div>
       <button type="button" class="switch" class:on={!!prefs.screenReader} aria-pressed={!!prefs.screenReader} onclick={() => setPref('screenReader', !prefs.screenReader)}><i></i></button>
     </div>
     <div class="row stack">
-      <div><strong>Colorblind-friendly options</strong><em>Shifts success and danger colors so they are not only red and green.</em></div>
+      <div><strong>{t('Colorblind-friendly options')}</strong><em>{t('Shifts success and danger colors so they are not only red and green.')}</em></div>
       <div class="picks">
         {#each [['off', 'Off'], ['deuter', 'Deuteranopia'], ['protan', 'Protanopia'], ['tritan', 'Tritanopia']] as [id, label]}
-          <button type="button" class="btn" class:brand={(prefs.colorblind || 'off') === id} onclick={() => setPref('colorblind', id)}>{label}</button>
+          <button type="button" class="btn" class:brand={(prefs.colorblind || 'off') === id} onclick={() => setPref('colorblind', id)}>{t(label)}</button>
         {/each}
       </div>
     </div>
     <div class="row">
-      <div><strong>Keyboard navigation</strong><em>Draws a clear outline on the control you have focused.</em></div>
+      <div><strong>{t('Keyboard navigation')}</strong><em>{t('Draws a clear outline on the control you have focused.')}</em></div>
       <button type="button" class="switch" class:on={!!prefs.keyboardNav} aria-pressed={!!prefs.keyboardNav} onclick={() => setPref('keyboardNav', !prefs.keyboardNav)}><i></i></button>
     </div>
   {/if}
@@ -272,16 +273,16 @@
 
 {#if askMode}
   <div class="poll-overlay" role="presentation" onclick={() => (askMode = '')}>
-    <form class="poll-sheet acct-dialog" role="dialog" aria-label={askMode === 'add' ? 'Add a passkey' : 'View passkey'} onclick={(e) => e.stopPropagation()} onsubmit={(e) => { e.preventDefault(); askMode === 'add' ? addPasskey() : revealCode(); }}>
-      <h3>{askMode === 'add' ? 'Add a passkey' : 'Enter your password'}</h3>
-      <p class="hint">{askMode === 'add' ? 'Enter your password. Nebula will make a code like XXXX-XXXX-XXXX-XXXX.' : 'Your password is required to view this passkey.'}</p>
+    <form class="poll-sheet acct-dialog" role="dialog" aria-label={askMode === 'add' ? t('Add a passkey') : t('View passkey')} onclick={(e) => e.stopPropagation()} onsubmit={(e) => { e.preventDefault(); askMode === 'add' ? addPasskey() : revealCode(); }}>
+      <h3>{askMode === 'add' ? t('Add a passkey') : t('Enter your password')}</h3>
+      <p class="hint">{askMode === 'add' ? t('Enter your password. Nebula will make a code like XXXX-XXXX-XXXX-XXXX.') : t('Your password is required to view this passkey.')}</p>
       <div class="field">
-        <label for="passkey-password">Password</label>
+        <label for="passkey-password">{t('Password')}</label>
         <input id="passkey-password" type="password" bind:value={revealPassword} autocomplete="current-password" autofocus />
       </div>
       <div class="picks">
-        <button type="submit" class="btn brand" disabled={busy}>{askMode === 'add' ? 'Add' : 'Reveal'}</button>
-        <button type="button" class="btn" onclick={() => (askMode = '')}>Cancel</button>
+        <button type="submit" class="btn brand" disabled={busy}>{askMode === 'add' ? t('Add') : t('Reveal')}</button>
+        <button type="button" class="btn" onclick={() => (askMode = '')}>{t('Cancel')}</button>
       </div>
     </form>
   </div>

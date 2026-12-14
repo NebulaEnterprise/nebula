@@ -3,6 +3,7 @@
   import { MapPin, Check } from '@lucide/svelte';
   import { ui } from '../state.svelte.js';
   import { DESKTOP_VERSION, versionBehind } from '../desktopVersion.js';
+  import { t } from '../i18n.svelte.js';
 
   const desk = typeof window !== 'undefined' ? window.nebulaDesktop : null;
   const corners = [
@@ -90,7 +91,7 @@
 </script>
 
 <div class="overlay-page" style:--accent={accent} style:--line={tint(accent, 0.78)} style:--glow={tint(accent, 0.5)} style:--soft={tint(accent, 0.35)}>
-  <p class="lead">Customize your in-game overlay experience.</p>
+  <p class="lead">{t('Customize your in-game overlay experience.')}</p>
   <div class="stage" class:dimmed={!settings.gameOverlay}>
     <div class="hud {corner}" style:transform="scale({scale})" style:transform-origin={origin}>
       {#each people as person, index (`${person.name}-${index}`)}
@@ -114,39 +115,39 @@
     </div>
     <p class="stage-note">
       {#if !settings.gameOverlay}
-        Voice Chat Overlay is off, so this stays hidden over a game.
+        {t('Voice Chat Overlay is off, so this stays hidden over a game.')}
       {:else if settings.overlayHideAlone && !livePeople}
-        Hidden until you join a call. This is the list players see.
+        {t('Hidden until you join a call. This is the list players see.')}
       {:else if livePeople}
-        Your call, in the {corners.find((row) => row[0] === corner)?.[1] || 'corner'} of the screen.
+        {t('Your call, in the')} {t(corners.find((row) => row[0] === corner)?.[1] || 'corner')} {t('of the screen.')}
       {:else}
-        Preview. It sits in the {corners.find((row) => row[0] === corner)?.[1] || 'corner'} while you play.
+        {t('Preview. It sits in the')} {t(corners.find((row) => row[0] === corner)?.[1] || 'corner')} {t('while you play.')}
       {/if}
     </p>
   </div>
   {#if desk && ready && !capable}
-    <p class="need">Download desktop {DESKTOP_VERSION} to use this overlay. You're on {installed || 'an older copy'}.</p>
+    <p class="need">{t('Download desktop')} {DESKTOP_VERSION} {t('to use this overlay. You are on')} {installed || t('an older copy')}.</p>
   {:else if installed && versionBehind(installed)}
-    <p class="need">Version {DESKTOP_VERSION} is ready. Download it from the Nebula home page.</p>
+    <p class="need">{t('Version')} {DESKTOP_VERSION} {t('is ready. Download it from the Nebula home page.')}</p>
   {/if}
 
   <div class="size">
     <div>
-      <strong>Size</strong>
-      <em>Drag left to make the overlay smaller.</em>
+      <strong>{t('Size')}</strong>
+      <em>{t('Drag left to make the overlay smaller.')}</em>
     </div>
     <div class="size-control">
-      <span>Small</span>
+      <span>{t('Small')}</span>
       <input type="range" min="0.5" max="1.25" step="0.05" value={scale} disabled={!capable} aria-label="Overlay size" oninput={(event) => save('overlayScale', Number(event.currentTarget.value))} />
-      <span>Large</span>
+      <span>{t('Large')}</span>
       <b>{Math.round(scale * 100)}%</b>
     </div>
   </div>
 
   <div class="size">
     <div>
-      <strong>Color</strong>
-      <em>Changes the glow around the call list.</em>
+      <strong>{t('Color')}</strong>
+      <em>{t('Changes the glow around the call list.')}</em>
     </div>
     <div class="swatches">
       {#each swatches as hex}
@@ -160,21 +161,21 @@
 
   <div class="row top">
     <div>
-      <strong>Voice Chat Overlay</strong>
-      <em>Shows users who are in call while you play.</em>
+      <strong>{t('Voice Chat Overlay')}</strong>
+      <em>{t('Shows users who are in call while you play.')}</em>
     </div>
     <button type="button" class="switch" class:on={!!settings.gameOverlay} aria-pressed={!!settings.gameOverlay} disabled={!capable} onclick={() => save('gameOverlay', !settings.gameOverlay)}><i></i></button>
   </div>
 
   <div class="position">
-    <div class="pos-label"><MapPin size={16} /> <span>Position</span></div>
-    <p>Pinned. Choose where the overlay should appear.</p>
+    <div class="pos-label"><MapPin size={16} /> <span>{t('Position')}</span></div>
+    <p>{t('Pinned. Choose where the overlay should appear.')}</p>
     <div class="spots">
       {#each corners as [id, label]}
         <button type="button" class="spot {id}" class:on={settings.overlayCorner === id} disabled={!capable} onclick={() => save('overlayCorner', id)}>
           {#if settings.overlayCorner === id}<span class="tick"><Check size={12} strokeWidth={3} /></span>{/if}
           <span class="mini"></span>
-          {label}
+          {t(label)}
         </button>
       {/each}
     </div>
@@ -182,19 +183,19 @@
 
   <div class="row">
     <div>
-      <strong>Hide when alone</strong>
-      <em>Only show the overlay when you are in a call.</em>
+      <strong>{t('Hide when alone')}</strong>
+      <em>{t('Only show the overlay when you are in a call.')}</em>
     </div>
     <button type="button" class="switch" class:on={!!settings.overlayHideAlone} aria-pressed={!!settings.overlayHideAlone} disabled={!capable} onclick={() => save('overlayHideAlone', !settings.overlayHideAlone)}><i></i></button>
   </div>
   <div class="row">
     <div>
-      <strong>Show Speaking Indicator</strong>
-      <em>Highlight who is currently speaking.</em>
+      <strong>{t('Show Speaking Indicator')}</strong>
+      <em>{t('Highlight who is currently speaking.')}</em>
     </div>
     <button type="button" class="switch" class:on={settings.overlaySpeaking !== false} aria-pressed={settings.overlaySpeaking !== false} disabled={!capable} onclick={() => save('overlaySpeaking', !(settings.overlaySpeaking !== false))}><i></i></button>
   </div>
-  <p class="foot">Press Shift+F1 in a game to show or hide it. A game in exclusive fullscreen can cover it.</p>
+  <p class="foot">{t('Press Shift+F1 in a game to show or hide it. A game in exclusive fullscreen can cover it.')}</p>
 </div>
 
 <style>

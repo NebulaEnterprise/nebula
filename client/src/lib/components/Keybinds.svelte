@@ -1,6 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import { BIND_GROUPS, bindOn, setBind, chordOf, chordLabel, chordFromEvent, chordFromPointer, setChord, setRecordingBind } from '../keybinds.js';
+  import { t } from '../i18n.svelte.js';
 
   let off = $state({});
   let listening = $state('');
@@ -72,14 +73,14 @@
 </script>
 
 <div class="sound-page">
-  <p class="hint">Click a shortcut, then press the keys or mouse button you want. Esc cancels.</p>
+  <p class="hint">{t('Click a shortcut, then press the keys or mouse button you want. Esc cancels.')}</p>
   {#each BIND_GROUPS as group}
-    {#if group.label}<p class="sound-kicker">{group.label}</p>{/if}
+    {#if group.label}<p class="sound-kicker">{t(group.label)}</p>{/if}
     {#each group.rows as row}
       <div class="sound-row bind-row">
         <div class="copy">
-          <strong>{row.title}</strong>
-          {#if row.text}<em>{row.text}</em>{/if}
+          <strong>{t(row.title)}</strong>
+          {#if row.text}<em>{t(row.text)}</em>{/if}
         </div>
         {#if row.locked}
           <span class="bind-keys">
@@ -87,11 +88,11 @@
               {#if key === '/'}<span class="bind-or">/</span>{:else}<kbd>{key}</kbd>{/if}
             {/each}
           </span>
-          <span class="bind-lock">On</span>
+          <span class="bind-lock">{t('On')}</span>
         {:else}
           <button type="button" class="bind-keys bind-edit" class:on={listening === row.id} onclick={() => arm(row.id)}>
             {#if listening === row.id}
-              <kbd>Press a key or mouse button</kbd>
+              <kbd>{t('Press a key or mouse button')}</kbd>
             {:else}
               {#each labels(row.id) as key}<kbd>{key}</kbd>{/each}
             {/if}
