@@ -6049,7 +6049,6 @@ app.post('/api/servers/:id/members/:userId/roles', auth, (req, res) => {
   if (!g) return;
   const mem = g.members[req.params.userId];
   if (!mem) return res.status(404).json({ error: 'Member not found' });
-  if (isRootAccount(users[req.params.userId])) return res.status(403).json({ error: 'That account is not affected by permissions' });
   const roleId = String(req.body?.roleId || '');
   const role = (g.roles || []).find((r) => r.id === roleId);
   if (!role || role.id === 'everyone') return res.status(400).json({ error: 'Pick a role' });
@@ -8270,6 +8269,7 @@ function staffAccount(user, viewer) {
     reports: reportsAgainst(user),
     protected: isRootAccount(user),
     canEdit: canEditAccount(viewer, user),
+    canAssignRoles: canEditAccount(viewer, user) || (isRootAccount(user) && isOfficialOwner(viewer)),
     canModerate: ownerView && !isRootAccount(user) && String(viewer.id) !== String(user.id),
     avatarUrl: user.avatarUrl || '',
     avatarColor: user.avatarColor || '#7c5cff',
@@ -8512,14 +8512,16 @@ app.post('/api/staff/users/:id', auth, (req, res) => {
   if (!isNebulaStaff(req.user)) return res.status(403).json({ error: 'Only Nebula staff can open admin' });
   const target = users[String(req.params.id || '')];
   if (!target) return res.status(404).json({ error: 'Account not found' });
-  if (isRootAccount(target)) return res.status(400).json({ error: 'That account is not affected by permissions' });
   const action = String(req.body?.action || '');
+  if (isRootAccount(target) && action !== 'role') return res.status(400).json({ error: 'That account is not affected by permissions' });
   const reason = String(req.body?.reason || req.body?.text || '').trim().slice(0, 240);
   const ownerOnly = new Set(['disable', 'enable', 'delete', 'restore', 'purge', 'global-ban', 'global-unban', 'password', 'email', 'premium', 'badge']);
   const needsReason = new Set(['global-ban', 'suspend', 'disable', 'delete', 'purge', 'kick', 'server-ban', 'delete-messages', 'lock', 'warn', 'case', 'timeout']);
   if (ownerOnly.has(action)) {
     if (!isOfficialOwner(req.user)) return res.status(403).json({ error: 'Only the server owners can do that' });
     if (String(target.id) === String(req.user.id)) return res.status(400).json({ error: 'That account stays as it is' });
+  } else if (action === 'role' && isRootAccount(target)) {
+    if (!isOfficialOwner(req.user)) return res.status(403).json({ error: 'Only the server owners can assign that role' });
   } else if (!canEditAccount(req.user, target)) {
     return res.status(403).json({ error: 'You cannot change that account' });
   }

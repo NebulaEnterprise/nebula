@@ -588,8 +588,8 @@
                   <h3>{membership.name} {#if membership.banned}<em class="bad">Banned</em>{/if}</h3>
                   <div class="pop-role-list profile-roles">
                     {#each membership.roles as role (role.id)}
-                      <em class="pop-role" class:can-drop={selected.canEdit && role.id !== 'everyone'}>
-                        {#if selected.canEdit && role.id !== 'everyone'}
+                      <em class="pop-role" class:can-drop={(selected.canAssignRoles || selected.canEdit) && role.id !== 'everyone'}>
+                        {#if (selected.canAssignRoles || selected.canEdit) && role.id !== 'everyone'}
                           <button type="button" class="role-x" title={'Remove ' + role.name} aria-label={'Remove ' + role.name} disabled={!!busy} onclick={() => run('role', { serverId: membership.id, roleId: role.id, remove: true })}>
                             <i style="background:{role.color || '#99aab5'}"></i>
                             <X size={9} />
@@ -600,7 +600,7 @@
                         {role.name}
                       </em>
                     {/each}
-                    {#if selected.canEdit}
+                    {#if selected.canAssignRoles || selected.canEdit}
                       <button type="button" class="role-add" title="Add role" aria-label="Add role" onclick={() => (roleMenu = roleMenu === membership.id ? '' : membership.id)}><Plus size={14} /></button>
                     {/if}
                   </div>
