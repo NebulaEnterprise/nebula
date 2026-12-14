@@ -31,6 +31,7 @@ const defaults = {
   colorblind: 'off',
   keyboardNav: false,
   autoMedia: true,
+  miniMessages: true,
 };
 
 function load() {

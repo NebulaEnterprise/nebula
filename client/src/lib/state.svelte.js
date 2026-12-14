@@ -1268,7 +1268,7 @@ function clearDmUnread(userId, lastId) {
 }
 
 export function openQuick(user) {
-  if (!user || !user.id) return;
+  if (!user || !user.id || prefs.miniMessages === false) return;
   const same = ui.quickUser && String(ui.quickUser.id) === String(user.id);
   ui.quickUser = same ? { ...ui.quickUser, ...user } : user;
   ui.quickOpen = true;

@@ -8983,5 +8983,36 @@ const replyMore = {
   "sr-Latn": { "If you message someone first, they can reply.": "Ako vi prvi pošaljete poruku, mogu da odgovore." },
 };
 for (const code of Object.keys(replyMore)) Object.assign(packs[code], replyMore[code]);
+const miniMore = {
+  "zh-CN": { "Mini message box": "小消息框", "The floating Messages button. Turn this off to hide it.": "浮动的“消息”按钮。关闭后会隐藏它。" },
+  "zh-TW": { "Mini message box": "小訊息框", "The floating Messages button. Turn this off to hide it.": "浮動的「訊息」按鈕。關閉後會隱藏它。" },
+  "es": { "Mini message box": "Mini cuadro de mensajes", "The floating Messages button. Turn this off to hide it.": "El botón flotante de Mensajes. Desactívalo para ocultarlo." },
+  "hi": { "Mini message box": "मिनी संदेश बॉक्स", "The floating Messages button. Turn this off to hide it.": "तैरता हुआ संदेश बटन। इसे छिपाने के लिए बंद करें।" },
+  "ar": { "Mini message box": "صندوق الرسائل الصغير", "The floating Messages button. Turn this off to hide it.": "زر الرسائل العائم. أوقف هذا لإخفائه." },
+  "fr": { "Mini message box": "Mini boîte de messages", "The floating Messages button. Turn this off to hide it.": "Le bouton Messages flottant. Désactivez-le pour le masquer." },
+  "pt-BR": { "Mini message box": "Mini caixa de mensagens", "The floating Messages button. Turn this off to hide it.": "O botão flutuante de Mensagens. Desligue para ocultá-lo." },
+  "pt-PT": { "Mini message box": "Mini caixa de mensagens", "The floating Messages button. Turn this off to hide it.": "O botão flutuante de Mensagens. Desliga para o ocultar." },
+  "bn": { "Mini message box": "মিনি বার্তা বাক্স", "The floating Messages button. Turn this off to hide it.": "ভাসমান বার্তা বোতাম। লুকাতে এটি বন্ধ করুন।" },
+  "ru": { "Mini message box": "Мини-окно сообщений", "The floating Messages button. Turn this off to hide it.": "Плавающая кнопка «Сообщения». Выключите, чтобы скрыть её." },
+  "ur": { "Mini message box": "منی پیغام خانہ", "The floating Messages button. Turn this off to hide it.": "تیرتا پیغام بٹن۔ چھپانے کے لیے اسے بند کریں۔" },
+  "id": { "Mini message box": "Kotak pesan mini", "The floating Messages button. Turn this off to hide it.": "Tombol Pesan yang mengambang. Matikan untuk menyembunyikannya." },
+  "de": { "Mini message box": "Mini-Nachrichtenfeld", "The floating Messages button. Turn this off to hide it.": "Die schwebende Schaltfläche „Nachrichten“. Schalte sie aus, um sie auszublenden." },
+  "ja": { "Mini message box": "ミニメッセージボックス", "The floating Messages button. Turn this off to hide it.": "浮かぶ「メッセージ」ボタン。オフにすると非表示になります。" },
+  "ko": { "Mini message box": "미니 메시지 상자", "The floating Messages button. Turn this off to hide it.": "떠 있는 메시지 버튼입니다. 끄면 숨겨집니다." },
+  "vi": { "Mini message box": "Hộp tin nhắn nhỏ", "The floating Messages button. Turn this off to hide it.": "Nút Tin nhắn nổi. Tắt để ẩn nó." },
+  "tr": { "Mini message box": "Mini mesaj kutusu", "The floating Messages button. Turn this off to hide it.": "Yüzen Mesajlar düğmesi. Gizlemek için kapat." },
+  "fa": { "Mini message box": "جعبه پیام کوچک", "The floating Messages button. Turn this off to hide it.": "دکمه شناور پیام‌ها. برای پنهان کردن آن را خاموش کنید." },
+  "nl": { "Mini message box": "Mini-berichtenvenster", "The floating Messages button. Turn this off to hide it.": "De zwevende knop Berichten. Zet dit uit om hem te verbergen." },
+  "it": { "Mini message box": "Mini casella messaggi", "The floating Messages button. Turn this off to hide it.": "Il pulsante Messaggi flottante. Disattivalo per nasconderlo." },
+  "th": { "Mini message box": "กล่องข้อความเล็ก", "The floating Messages button. Turn this off to hide it.": "ปุ่มข้อความที่ลอยอยู่ ปิดเพื่อซ่อน" },
+  "uk": { "Mini message box": "Міні-вікно повідомлень", "The floating Messages button. Turn this off to hide it.": "Плаваюча кнопка «Повідомлення». Вимкніть, щоб сховати її." },
+  "pl": { "Mini message box": "Miniokno wiadomości", "The floating Messages button. Turn this off to hide it.": "Pływający przycisk Wiadomości. Wyłącz, aby go ukryć." },
+  "sw": { "Mini message box": "Kisanduku kidogo cha ujumbe", "The floating Messages button. Turn this off to hide it.": "Kitufe kinachoelea cha Ujumbe. Zima ili kukificha." },
+  "ps": { "Mini message box": "د پیغام کوچنی بکس", "The floating Messages button. Turn this off to hide it.": "د پیغامونو لامبو وهونکی تڼۍ. د پټولو لپاره یې بند کړئ." },
+  "tg": { "Mini message box": "Қуттии хурди паём", "The floating Messages button. Turn this off to hide it.": "Тугмаи шинокунандаи Паёмҳо. Барои пинҳон кардан хомӯш кунед." },
+  "sr-Cyrl": { "Mini message box": "Мини кутија за поруке", "The floating Messages button. Turn this off to hide it.": "Плутајуће дугме Поруке. Искључите да бисте га сакрили." },
+  "sr-Latn": { "Mini message box": "Mini kutija za poruke", "The floating Messages button. Turn this off to hide it.": "Plutajuće dugme Poruke. Isključite da biste ga sakrili." },
+};
+for (const code of Object.keys(miniMore)) Object.assign(packs[code], miniMore[code]);
 locale.rtl = false;
 applyLanguage(savedCode());

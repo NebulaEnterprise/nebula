@@ -243,6 +243,10 @@
       <div><strong>{t('Keyboard navigation')}</strong><em>{t('Draws a clear outline on the control you have focused.')}</em></div>
       <button type="button" class="switch" class:on={!!prefs.keyboardNav} aria-pressed={!!prefs.keyboardNav} onclick={() => setPref('keyboardNav', !prefs.keyboardNav)}><i></i></button>
     </div>
+    <div class="row">
+      <div><strong>{t('Mini message box')}</strong><em>{t('The floating Messages button. Turn this off to hide it.')}</em></div>
+      <button type="button" class="switch" class:on={prefs.miniMessages !== false} aria-pressed={prefs.miniMessages !== false} onclick={() => setPref('miniMessages', prefs.miniMessages === false)}><i></i></button>
+    </div>
     <h3>{t('Chat & Messages')}</h3>
     <p class="lead">{t('How messages are written and shown.')}</p>
     {#each [

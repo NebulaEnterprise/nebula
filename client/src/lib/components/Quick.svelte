@@ -3,6 +3,7 @@
   import Avatar from './Avatar.svelte';
   import Attachment from './Attachment.svelte';
   import { ui, openQuick, closeQuick, openDm, loadDms, toast, deliveryTone, relation, revealList, prepareRoom, sealRoomText, sendDmVoice } from '../state.svelte.js';
+  import { prefs } from '../prefs.svelte.js';
   import { api } from '../api.js';
   import { isSealedText } from '../vault.js';
   import { formatContent, emojiScale } from '../format.js';
@@ -174,6 +175,10 @@
       }
     }
     return out;
+  });
+
+  $effect(() => {
+    if (prefs.miniMessages === false) closeQuick();
   });
 
   $effect(() => {
@@ -443,7 +448,7 @@
   }
 </script>
 
-{#if ui.me && !hidden}
+{#if ui.me && !hidden && prefs.miniMessages !== false}
   {#if !ui.quickOpen}
     <button class="quick-pill" title="Messages" onclick={() => (ui.quickOpen = true)}>
       <MessageSquare size={16} />
