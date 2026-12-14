@@ -22,6 +22,10 @@
   const quickTyping = $derived(!!(ui.quickUser && ui.dmTyping && ui.dmTyping[ui.quickUser.id]));
   let typeToken = 0;
   const miniWindow = typeof location !== 'undefined' && new URLSearchParams(location.search).get('mini') === '1';
+  let popped = $state(false);
+  let slot = $state(null);
+  let pipWin = null;
+  let pipAt = { x: 80, y: 80 };
 
   function readPlace() {
     try {
@@ -31,7 +35,11 @@
     return null;
   }
 
-  const dockStyle = $derived(!miniWindow && pos ? `left:${pos.x}px;top:${pos.y}px;right:auto;bottom:auto;width:${pos.w}px;` : '');
+  const dockStyle = $derived(
+    popped
+      ? 'position:fixed;inset:0;width:100%;height:100%;right:auto;bottom:auto;margin:0;border-radius:0;box-shadow:none;'
+      : (!miniWindow && pos ? `left:${pos.x}px;top:${pos.y}px;right:auto;bottom:auto;width:${pos.w}px;` : '')
+  );
 
   const who = $derived(person && ui.quickUser && String(person.id) === String(ui.quickUser.id) ? { ...ui.quickUser, ...person } : ui.quickUser);
   const unread = $derived(Object.values(ui.activity.dms || {}).reduce((sum, row) => sum + (Number(row?.unread) || 0), 0));
@@ -129,26 +137,113 @@
     } catch (_) {}
   }
 
-  function detachMini(screenX, screenY) {
-    rememberMiniUser();
+  function placeForEdge(pointer, width, height) {
+    let x = pointer.sx - 48;
+    let y = Math.max(0, pointer.sy - 28);
+    if (pointer.x >= window.innerWidth - 2) x = pointer.sx + 16;
+    else if (pointer.x <= 2) x = pointer.sx - width - 16;
+    if (pointer.y <= 2) y = pointer.sy - height - 16;
+    else if (pointer.y >= window.innerHeight - 2) y = pointer.sy + 16;
+    return { x: Math.round(x), y: Math.round(y) };
+  }
+
+  function copyMiniStyles(doc) {
+    for (const node of document.querySelectorAll('link[rel="stylesheet"], style')) {
+      try { doc.head.appendChild(node.cloneNode(true)); } catch (_) {}
+    }
+  }
+
+  function restoreDock() {
+    popped = false;
+    pipWin = null;
+    if (dock && slot && dock.parentElement !== slot) slot.appendChild(dock);
+  }
+
+  function movePip(x, y) {
+    pipAt = { x, y };
+    try { pipWin?.moveTo(x, y); } catch (_) {}
+  }
+
+  function openPicture(spot, width, height) {
+    const api = window.documentPictureInPicture;
+    if (!api || typeof api.requestWindow !== 'function' || !dock) return false;
+    const existing = api.window;
+    if (existing && !existing.closed) {
+      pipWin = existing;
+      popped = true;
+      movePip(spot.x, spot.y);
+      try { existing.focus(); } catch (_) {}
+      return true;
+    }
+    const opening = api.requestWindow({ width, height });
+    opening.then((pip) => {
+      pipWin = pip;
+      pipAt = spot;
+      copyMiniStyles(pip.document);
+      pip.document.title = 'Messages';
+      pip.document.documentElement.classList.add('mini-app');
+      pip.document.body.style.margin = '0';
+      pip.document.body.style.background = '#1a1b22';
+      pip.document.body.style.overflow = 'hidden';
+      popped = true;
+      pip.document.body.appendChild(dock);
+      movePip(spot.x, spot.y);
+      pip.addEventListener('pagehide', () => restoreDock(), { once: true });
+    }).catch(() => {
+      toast('Could not move Messages onto another screen');
+    });
+    return true;
+  }
+
+  function detachMini(pointer) {
     const width = Math.round(dock?.getBoundingClientRect().width || 360);
     const height = Math.round(dock?.getBoundingClientRect().height || 560);
-    const left = Math.round(screenX - 48);
-    const top = Math.round(screenY - 28);
-    const win = window.open(miniHref(), 'nebula-mini', `popup=yes,width=${width},height=${height},left=${left},top=${top}`);
+    const spot = placeForEdge(pointer, width, height);
+    const desktop = window.nebulaDesktop;
+    if (desktop?.openMini) {
+      rememberMiniUser();
+      desktop.openMini({ url: miniHref(), x: spot.x, y: spot.y, width, height });
+      ui.quickOpen = false;
+      return true;
+    }
+    if (desktop) return openPicture(spot, width, height);
+    rememberMiniUser();
+    const win = window.open(miniHref(), 'nebula-mini', `popup=yes,width=${width},height=${height},left=${spot.x},top=${spot.y}`);
     if (!win) {
       toast('Allow pop-ups to move Messages onto another screen');
       return false;
     }
-    try { win.moveTo(left, top); } catch (_) {}
+    try { win.moveTo(spot.x, spot.y); } catch (_) {}
     ui.quickOpen = false;
     return true;
+  }
+
+  function dragPip(event) {
+    if (!pipWin || pipWin.closed) return;
+    const startX = event.screenX;
+    const startY = event.screenY;
+    const originX = pipAt.x;
+    const originY = pipAt.y;
+    const target = event.currentTarget;
+    try { target.setPointerCapture?.(event.pointerId); } catch (_) {}
+    const move = (e) => movePip(Math.round(originX + (e.screenX - startX)), Math.round(originY + (e.screenY - startY)));
+    const up = () => {
+      target.removeEventListener('pointermove', move);
+      target.removeEventListener('pointerup', up);
+    };
+    target.addEventListener('pointermove', move);
+    target.addEventListener('pointerup', up);
+    event.preventDefault();
   }
 
   function startDrag(event) {
     if (miniWindow || event.button !== 0) return;
     const target = event.target;
     if (target instanceof Element && target.closest('button')) return;
+    if (popped) {
+      dragPip(event);
+      return;
+    }
     const node = dock;
     if (!node) return;
     const rect = node.getBoundingClientRect();
@@ -174,7 +269,7 @@
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       const atEdge = pointer.x <= 2 || pointer.y <= 2 || pointer.x >= window.innerWidth - 2 || pointer.y >= window.innerHeight - 2;
-      if (atEdge && detachMini(pointer.sx, pointer.sy)) return;
+      if (atEdge && detachMini(pointer)) return;
       try { localStorage.setItem('nebula-quick-pos', JSON.stringify(pos)); } catch (_) {}
     };
     window.addEventListener('pointermove', move);
@@ -506,7 +601,8 @@
       {#if unread}<em>{unread > 99 ? '99+' : unread}</em>{/if}
     </button>
   {:else}
-    <aside class="quick-dock" class:dragging bind:this={dock} style={dockStyle}>
+    <div class="quick-hold" bind:this={slot}>
+    <aside class="quick-dock" class:dragging class:popped bind:this={dock} style={dockStyle}>
       <header onpointerdown={startDrag}>
         {#if ui.quickUser}
           <button class="icon" title="All messages" onclick={() => (ui.quickUser = null)}><ChevronLeft size={16} /></button>
@@ -519,7 +615,7 @@
           <strong>Messages</strong>
           {#if unread}<em>{unread > 99 ? '99+' : unread}</em>{/if}
         {/if}
-        <button class="icon" title="Hide" onclick={() => miniWindow ? window.close() : closeQuick()}><X size={16} /></button>
+        <button class="icon" title="Hide" onclick={() => { if (miniWindow) { window.close(); return; } const pip = pipWin; if (popped) restoreDock(); if (pip && !pip.closed) { try { pip.close(); } catch (_) {} } closeQuick(); }}><X size={16} /></button>
       </header>
       {#if ui.quickUser}
         <div class="quick-log" bind:this={log} onscroll={onScroll}>
@@ -592,5 +688,6 @@
         </div>
       {/if}
     </aside>
+    </div>
   {/if}
 {/if}

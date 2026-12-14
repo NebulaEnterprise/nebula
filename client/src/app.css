@@ -3456,7 +3456,12 @@ html.mini-app .quick-dock {
   inset: 0; width: auto; height: auto; right: 0; bottom: 0;
   border: 0; border-radius: 0; box-shadow: none;
 }
-html.mini-app .quick-dock header { cursor: default; }
+html.mini-app .quick-dock header { cursor: grab; }
+html.mini-app.electron-mini .quick-dock header { -webkit-app-region: drag; }
+html.mini-app.electron-mini .quick-dock header button,
+html.mini-app.electron-mini .quick-dock header .avatar { -webkit-app-region: no-drag; }
+.quick-hold { display: contents; }
+.quick-dock.popped { border: 0; }
 
 .tab { display: inline-flex; align-items: center; gap: 6px; }
 .tab-count, .side-head .pill-count, .nav-item .pill-count, .cat .pill-count {

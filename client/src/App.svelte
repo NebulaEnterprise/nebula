@@ -28,7 +28,10 @@
   import { authPageFromPath, claimDirectLink } from './lib/site.js';
 
   const miniWindow = typeof location !== 'undefined' && new URLSearchParams(location.search).get('mini') === '1';
-  if (miniWindow && typeof document !== 'undefined') document.documentElement.classList.add('mini-app');
+  if (miniWindow && typeof document !== 'undefined') {
+    document.documentElement.classList.add('mini-app');
+    if (window.nebulaDesktop) document.documentElement.classList.add('electron-mini');
+  }
 
   claimDirectLink();
   if (typeof location !== 'undefined') {

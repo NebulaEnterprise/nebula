@@ -10,6 +10,9 @@ contextBridge.exposeInMainWorld('nebulaDesktop', {
   pictureLinks: true,
   overlayTitle: true,
   platform: process.platform,
+  openMini(payload) {
+    return ipcRenderer.invoke('open-mini', payload && typeof payload === 'object' ? payload : {});
+  },
   minimize() { ipcRenderer.send('win-min'); },
   toggleMax() { ipcRenderer.send('win-max'); },
   close() { ipcRenderer.send('win-close'); },
