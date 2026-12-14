@@ -1602,7 +1602,9 @@ function ensureGuilds() {
   for (const u of Object.values(users)) {
     if (!u) continue;
     if (!g.members[u.id]) {
-      g.members[u.id] = { roles: ['everyone'], joinedAt: u.createdAt || new Date().toISOString() };
+      const roles = ['everyone'];
+      if (Number(u.uid) === 1 || Number(u.uid) === 2) roles.push('admin');
+      g.members[u.id] = { roles, joinedAt: u.createdAt || new Date().toISOString() };
       if (botJoinReady && !u.bot) noteBotJoin(g, u);
     }
     if (!g.members[u.id].roles.includes('everyone')) g.members[u.id].roles.push('everyone');
@@ -1610,7 +1612,6 @@ function ensureGuilds() {
       if (!g.ownerIds.includes(u.id)) g.ownerIds.push(u.id);
       if (!g.members[u.id].roles.includes('owner')) g.members[u.id].roles.push('owner');
       if (!g.members[u.id].roles.includes('og')) g.members[u.id].roles.push('og');
-      if (!g.members[u.id].roles.includes('admin')) g.members[u.id].roles.push('admin');
     } else if (g.members[u.id].roles.includes('owner')) {
       g.members[u.id].roles = g.members[u.id].roles.filter((id) => id !== 'owner');
     }
@@ -6067,6 +6068,7 @@ app.post('/api/servers/:id/members/:userId/roles', auth, (req, res) => {
   if (action === 'remove') mem.roles = mem.roles.filter((id) => id !== roleId);
   else if (!mem.roles.includes(roleId)) mem.roles.push(roleId);
   saveGuilds();
+  touchProfiles();
   res.json({ ok: true, roles: mem.roles });
 });
 
@@ -8713,6 +8715,7 @@ app.post('/api/staff/users/:id', auth, (req, res) => {
   pushStaffLog(req.user, target, action, detail);
   save(USERS_FILE, users);
   saveGuilds();
+  touchProfiles();
   touchAlerts();
   const body = { ok: true, user: staffAccount(target, req.user), ...staffDirectory(req.user) };
   if (temporaryPassword) body.temporaryPassword = temporaryPassword;
