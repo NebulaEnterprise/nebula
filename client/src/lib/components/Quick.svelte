@@ -1,8 +1,8 @@
 <script>
-  import { MessageSquare, X, ChevronLeft, ExternalLink, Phone, EyeOff } from '@lucide/svelte';
+  import { MessageSquare, X, ChevronLeft, ExternalLink, Phone, EyeOff, Mic, Square, Trash2 } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Attachment from './Attachment.svelte';
-  import { ui, openQuick, closeQuick, openDm, loadDms, toast, deliveryTone, relation, revealList, prepareRoom, sealRoomText } from '../state.svelte.js';
+  import { ui, openQuick, closeQuick, openDm, loadDms, toast, deliveryTone, relation, revealList, prepareRoom, sealRoomText, sendDmVoice } from '../state.svelte.js';
   import { api } from '../api.js';
   import { isSealedText } from '../vault.js';
   import { formatContent, emojiScale } from '../format.js';
@@ -21,6 +21,7 @@
   let pos = $state(readPlace());
   const quickTyping = $derived(!!(ui.quickUser && ui.dmTyping && ui.dmTyping[ui.quickUser.id]));
   let typeToken = 0;
+  const miniWindow = typeof location !== 'undefined' && new URLSearchParams(location.search).get('mini') === '1';
 
   function readPlace() {
     try {
@@ -30,11 +31,11 @@
     return null;
   }
 
-  const dockStyle = $derived(pos ? `left:${pos.x}px;top:${pos.y}px;right:auto;bottom:auto;width:${pos.w}px;` : '');
+  const dockStyle = $derived(!miniWindow && pos ? `left:${pos.x}px;top:${pos.y}px;right:auto;bottom:auto;width:${pos.w}px;` : '');
 
   const who = $derived(person && ui.quickUser && String(person.id) === String(ui.quickUser.id) ? { ...ui.quickUser, ...person } : ui.quickUser);
   const unread = $derived(Object.values(ui.activity.dms || {}).reduce((sum, row) => sum + (Number(row?.unread) || 0), 0));
-  const hidden = $derived(ui.mode === 'dm' || ui.mode === 'group' || ui.mode === 'friends' || ui.mode === 'add');
+  const hidden = $derived(!miniWindow && (ui.mode === 'dm' || ui.mode === 'group' || ui.mode === 'friends' || ui.mode === 'add'));
   const rows = $derived([...(ui.dms || [])].filter((dm) => dm.other).sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0)));
   const emoji = $derived.by(() => {
     const map = new Map();
@@ -107,8 +108,45 @@
     loading = false;
   }
 
+  function miniHref() {
+    const url = new URL(location.href);
+    url.searchParams.set('mini', '1');
+    url.hash = '';
+    return url.toString();
+  }
+
+  function rememberMiniUser() {
+    try {
+      const user = ui.quickUser;
+      localStorage.setItem('nebula-mini-user', user?.id ? JSON.stringify({
+        id: user.id,
+        username: user.username || '',
+        displayName: user.displayName || '',
+        avatarUrl: user.avatarUrl || '',
+        avatarColor: user.avatarColor || '',
+        status: user.status || '',
+      }) : '');
+    } catch (_) {}
+  }
+
+  function detachMini(screenX, screenY) {
+    rememberMiniUser();
+    const width = Math.round(dock?.getBoundingClientRect().width || 360);
+    const height = Math.round(dock?.getBoundingClientRect().height || 560);
+    const left = Math.round(screenX - 48);
+    const top = Math.round(screenY - 28);
+    const win = window.open(miniHref(), 'nebula-mini', `popup=yes,width=${width},height=${height},left=${left},top=${top}`);
+    if (!win) {
+      toast('Allow pop-ups to move Messages onto another screen');
+      return false;
+    }
+    try { win.moveTo(left, top); } catch (_) {}
+    ui.quickOpen = false;
+    return true;
+  }
+
   function startDrag(event) {
-    if (event.button !== 0) return;
+    if (miniWindow || event.button !== 0) return;
     const target = event.target;
     if (target instanceof Element && target.closest('button')) return;
     const node = dock;
@@ -119,8 +157,10 @@
     const originX = rect.left;
     const originY = rect.top;
     const width = rect.width;
+    let pointer = { x: event.clientX, y: event.clientY, sx: event.screenX, sy: event.screenY };
     dragging = true;
     const move = (e) => {
+      pointer = { x: e.clientX, y: e.clientY, sx: e.screenX, sy: e.screenY };
       const maxX = Math.max(8, window.innerWidth - width - 8);
       const maxY = Math.max(8, window.innerHeight - 56);
       pos = {
@@ -133,6 +173,8 @@
       dragging = false;
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      const atEdge = pointer.x <= 2 || pointer.y <= 2 || pointer.x >= window.innerWidth - 2 || pointer.y >= window.innerHeight - 2;
+      if (atEdge && detachMini(pointer.sx, pointer.sy)) return;
       try { localStorage.setItem('nebula-quick-pos', JSON.stringify(pos)); } catch (_) {}
     };
     window.addEventListener('pointermove', move);
@@ -303,6 +345,151 @@
     return () => { if (id) stopQuick(id); };
   });
 
+  $effect(() => {
+    if (!miniWindow || !ui.me) return;
+    ui.quickOpen = true;
+    if (ui.quickUser?.id) {
+      rememberMiniUser();
+      return;
+    }
+    try {
+      const saved = JSON.parse(localStorage.getItem('nebula-mini-user') || 'null');
+      if (saved?.id) ui.quickUser = saved;
+    } catch (_) {}
+  });
+
+  let voiceRec = null;
+  let voiceChunks = [];
+  let voiceTimer = 0;
+  let voiceDrop = false;
+  let voiceRecording = $state(false);
+  let voiceSeconds = $state(0);
+  let voicePreview = $state(null);
+
+  function voiceClock(seconds) {
+    const s = Math.max(0, Number(seconds) || 0);
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }
+
+  function discardVoice() {
+    if (voicePreview?.url) URL.revokeObjectURL(voicePreview.url);
+    voicePreview = null;
+  }
+
+  function cancelVoice() {
+    voiceDrop = true;
+    if (voiceTimer) clearInterval(voiceTimer);
+    voiceTimer = 0;
+    if (voiceRec && voiceRec.state !== 'inactive') voiceRec.stop();
+    else discardVoice();
+  }
+
+  async function startVoice() {
+    if (sending || voiceRecording) return;
+    voiceDrop = false;
+    discardVoice();
+    let stream = null;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (_) {
+      toast('Allow the microphone to record a voice message');
+      return;
+    }
+    voiceChunks = [];
+    const mime = typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '';
+    let rec = null;
+    try {
+      rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+    } catch (_) {
+      stream.getTracks().forEach((track) => track.stop());
+      toast('This browser cannot record a voice message');
+      return;
+    }
+    voiceRec = rec;
+    rec.ondataavailable = (event) => {
+      if (event.data && event.data.size) voiceChunks.push(event.data);
+    };
+    rec.onstop = () => {
+      stream.getTracks().forEach((track) => track.stop());
+      voiceRecording = false;
+      if (voiceTimer) clearInterval(voiceTimer);
+      voiceTimer = 0;
+      if (voiceDrop) {
+        voiceDrop = false;
+        voiceChunks = [];
+        return;
+      }
+      const recorded = rec.mimeType || 'audio/webm';
+      const type = /mp4|m4a|aac/i.test(recorded) ? 'audio/mp4' : 'audio/webm';
+      const blob = new Blob(voiceChunks, { type });
+      const ext = type === 'audio/mp4' ? 'm4a' : 'webm';
+      const file = new File([blob], 'voice-message.' + ext, { type });
+      voicePreview = { url: URL.createObjectURL(blob), file };
+    };
+    rec.start();
+    voiceRecording = true;
+    voiceSeconds = 0;
+    if (voiceTimer) clearInterval(voiceTimer);
+    voiceTimer = setInterval(() => { voiceSeconds += 1; }, 1000);
+  }
+
+  function stopVoice() {
+    if (voiceTimer) clearInterval(voiceTimer);
+    voiceTimer = 0;
+    if (voiceRec && voiceRec.state !== 'inactive') voiceRec.stop();
+    else voiceRecording = false;
+  }
+
+  async function sendVoice() {
+    const file = voicePreview?.file;
+    const user = who;
+    if (!file || !user?.id || sending) return;
+    const url = voicePreview.url;
+    voicePreview = null;
+    if (url) URL.revokeObjectURL(url);
+    sending = true;
+    const tempId = 'local-' + Math.random().toString(36).slice(2, 10);
+    const localUrl = URL.createObjectURL(file);
+    messages = [...messages, {
+      id: tempId,
+      createdAt: new Date().toISOString(),
+      author: ui.me,
+      content: '',
+      files: [{ url: localUrl, name: 'Voice message', kind: 'audio', voice: 1 }],
+    }];
+    follow = true;
+    try {
+      const opened = await sendDmVoice(user.id, file);
+      if (opened) messages = [...messages.filter((msg) => msg.id !== tempId && msg.id !== opened.id), opened];
+      else messages = messages.filter((msg) => msg.id !== tempId);
+    } catch (err) {
+      messages = messages.filter((msg) => msg.id !== tempId);
+      const tone = deliveryTone(err.message);
+      if (tone) {
+        messages = [...messages, {
+          id: 'local-clyde-' + Date.now(),
+          kind: 'clyde',
+          createdAt: new Date().toISOString(),
+          content: undeliveredText(tone),
+        }];
+        return;
+      }
+      toast(err.message || 'Could not send');
+    } finally {
+      URL.revokeObjectURL(localUrl);
+      sending = false;
+    }
+  }
+
+  $effect(() => () => {
+    if (voiceTimer) clearInterval(voiceTimer);
+    if (voiceRec && voiceRec.state !== 'inactive') {
+      voiceDrop = true;
+      try { voiceRec.stop(); } catch (_) {}
+    }
+    if (voicePreview?.url) URL.revokeObjectURL(voicePreview.url);
+  });
+
   async function openFull() {
     const user = ui.quickUser;
     if (!user) return;
@@ -332,7 +519,7 @@
           <strong>Messages</strong>
           {#if unread}<em>{unread > 99 ? '99+' : unread}</em>{/if}
         {/if}
-        <button class="icon" title="Hide" onclick={closeQuick}><X size={16} /></button>
+        <button class="icon" title="Hide" onclick={() => miniWindow ? window.close() : closeQuick()}><X size={16} /></button>
       </header>
       {#if ui.quickUser}
         <div class="quick-log" bind:this={log} onscroll={onScroll}>
@@ -370,9 +557,24 @@
         {#if quickTyping}
           <p class="quick-typing"><span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span> <strong>{who.displayName || who.username}</strong> is typing...</p>
         {/if}
-        <form class="quick-compose" onsubmit={(event) => { event.preventDefault(); send(); }}>
-          <input bind:value={draft} maxlength="2000" placeholder={'Message @' + (who?.username || '')} onkeydown={onKey} oninput={() => markQuick(ui.quickUser?.id)} />
-          <button class="send" type="submit" disabled={sending || !draft.trim()}>Send</button>
+        <form class="quick-compose" onsubmit={(event) => { event.preventDefault(); voicePreview ? sendVoice() : send(); }}>
+          {#if voiceRecording || voicePreview}
+            <div class="quick-voice">
+              <button type="button" class="icon" title="Discard" onclick={cancelVoice}><Trash2 size={16} /></button>
+              {#if voiceRecording}
+                <span class="rec-dot"></span>
+                <span class="rec-time">{voiceClock(voiceSeconds)}</span>
+                <button type="button" class="icon stop" title="Stop" onclick={stopVoice}><Square size={14} /></button>
+              {:else}
+                <audio src={voicePreview.url} controls preload="metadata"></audio>
+                <button class="send" type="submit" disabled={sending}>Send</button>
+              {/if}
+            </div>
+          {:else}
+            <button type="button" class="quick-mic" title="Voice message" disabled={sending} onclick={startVoice}><Mic size={16} /></button>
+            <input bind:value={draft} maxlength="2000" placeholder={'Message @' + (who?.username || '')} onkeydown={onKey} oninput={() => markQuick(ui.quickUser?.id)} />
+            <button class="send" type="submit" disabled={sending || !draft.trim()}>Send</button>
+          {/if}
         </form>
       {:else}
         <div class="quick-list">

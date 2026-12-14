@@ -3459,6 +3459,29 @@ export function dismissLocal(id) {
   ui.messages = ui.messages.filter((msg) => msg.id !== id);
 }
 
+export async function sendDmVoice(userId, file) {
+  if (!userId || !file) return null;
+  if (file.size > 25 * 1024 * 1024) throw new Error('Files can be up to 25 MB');
+  const where = { mode: 'dm', dmUserId: userId };
+  const voiceType = /mp4|m4a|aac/i.test(file.type || file.name || '') ? 'audio/mp4' : 'audio/webm';
+  const label = voiceType === 'audio/mp4' ? 'voice-message.m4a' : 'voice-message.webm';
+  const packed = await roomMaster(where);
+  const sealed = await sealFile(masterOf(packed), await file.arrayBuffer(), label, voiceType);
+  const data = await uploadFile(new Blob([sealed], { type: 'application/octet-stream' }), () => {}, 'file', '/api/upload?slot=file&chat=1&name=file');
+  if (!data?.url) throw new Error('The file did not upload');
+  const body = {
+    files: [{ url: data.url, name: 'Voice message', enc: 1, spoiler: false, kind: 'audio', voice: 1 }],
+  };
+  if (packed?.wraps) body.wraps = packed.wraps;
+  const sent = await api('/api/dms/' + encodeURIComponent(userId) + '/messages', { method: 'POST', body });
+  loadDms();
+  const opened = sent?.message ? (await revealList([sent.message], where))[0] : null;
+  if (opened && ui.mode === 'dm' && String(ui.dmUser?.id || '') === String(userId) && !ui.messages.some((msg) => msg.id === opened.id)) {
+    ui.messages = [...ui.messages, opened];
+  }
+  return opened;
+}
+
 export async function sendFiles(list) {
   const files = [...(list || [])].slice(0, 10).map((item) => {
     if (typeof File !== 'undefined' && item instanceof File) return { file: item, name: item.name || 'file', alt: '', spoiler: false };
