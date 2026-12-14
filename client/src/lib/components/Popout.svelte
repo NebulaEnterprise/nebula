@@ -61,6 +61,26 @@
     full = '';
   });
 
+  function marksFor(roles) {
+    if (ui.serverId !== 'nebula-official') return null;
+    const ids = new Set((roles || []).map((role) => role && role.id).filter(Boolean));
+    const staff = ids.has('admin') ? 'admin' : ids.has('manager') ? 'manager' : ids.has('moderator') ? 'moderator' : '';
+    return { staff, developer: ids.has('developer') };
+  }
+
+  function applyRoles(userId, roles) {
+    const marks = marksFor(roles);
+    const patch = marks ? { roles, staff: marks.staff, developer: marks.developer } : { roles };
+    if (ui.popout?.user && String(ui.popout.user.id) === String(userId)) {
+      ui.popout = { ...ui.popout, roleStamp: Date.now(), user: { ...ui.popout.user, ...patch } };
+    }
+    ui.members = (ui.members || []).map((member) => member && String(member.id) === String(userId) ? { ...member, ...patch } : member);
+    if (marks && ui.me && String(ui.me.id) === String(userId)) ui.me = { ...ui.me, staff: marks.staff, developer: marks.developer };
+    if (marks) {
+      ui.messages = (ui.messages || []).map((msg) => msg?.author && String(msg.author.id) === String(userId) ? { ...msg, author: { ...msg.author, staff: marks.staff, developer: marks.developer } } : msg);
+    }
+  }
+
   async function grantRole(role) {
     if (!role || !u || !ui.serverId || busy) return;
     busy = role.id;
@@ -71,8 +91,7 @@
       });
       const next = { id: role.id, name: role.name, color: role.color || '', position: role.position || 0, icon: role.icon || '' };
       const have = [...(u.roles || []).filter((row) => row && row.id !== role.id), next];
-      if (ui.popout && ui.popout.user && ui.popout.user.id === u.id) ui.popout = { ...ui.popout, user: { ...ui.popout.user, roles: have } };
-      ui.members = (ui.members || []).map((member) => member && member.id === u.id ? { ...member, roles: have } : member);
+      applyRoles(u.id, have);
       roleOpen = false;
       toast('Added ' + role.name);
     } catch (err) {
@@ -92,8 +111,7 @@
       });
       const have = (u.roles || []).filter((row) => row && row.id !== role.id);
       if (have.filter((row) => row && row.id !== 'everyone' && row.id !== 'owner').length <= 3) rolesOpen = false;
-      if (ui.popout && ui.popout.user && ui.popout.user.id === u.id) ui.popout = { ...ui.popout, user: { ...ui.popout.user, roles: have } };
-      ui.members = (ui.members || []).map((member) => member && member.id === u.id ? { ...member, roles: have } : member);
+      applyRoles(u.id, have);
       toast('Removed ' + role.name);
     } catch (err) {
       toast(err.message);

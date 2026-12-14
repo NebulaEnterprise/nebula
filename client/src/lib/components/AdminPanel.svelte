@@ -3,7 +3,7 @@
   import { Search, Shield, Users, Server, Activity, AlertTriangle, Bot, Ban, Clock, VolumeX, UserX, X, Copy, Download, Zap, Lock, Trash2, RefreshCw, BadgeCheck, Crown, Mail, Calendar, StickyNote, Settings, Gavel, FileText, Plus } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import { api } from '../api.js';
-  import { toast, staffReport } from '../state.svelte.js';
+  import { ui, toast, staffReport } from '../state.svelte.js';
 
   let people = $state([]);
   let counts = $state({ accounts: 0, people: 0, bots: 0, online: 0, disabled: 0, servers: 0, reports: 0 });
@@ -151,6 +151,26 @@
     return ['Member', 'good'];
   }
 
+  function paintRoleBadge(userId) {
+    const person = people.find((row) => String(row.id) === String(userId));
+    const home = (person?.roles || []).find((server) => server.id === 'nebula-official');
+    if (!home) return;
+    const ids = new Set((home.roles || []).map((role) => role && role.id).filter(Boolean));
+    const staff = ids.has('admin') ? 'admin' : ids.has('manager') ? 'manager' : ids.has('moderator') ? 'moderator' : '';
+    const developer = ids.has('developer');
+    const roleRows = (home.roles || []).filter((role) => role && role.id !== 'everyone' && role.id !== 'owner');
+    if (ui.popout?.user && String(ui.popout.user.id) === String(userId)) {
+      const next = { ...ui.popout.user, staff, developer };
+      if (ui.serverId === 'nebula-official') next.roles = roleRows;
+      ui.popout = { ...ui.popout, roleStamp: Date.now(), user: next };
+    }
+    if (ui.serverId === 'nebula-official') {
+      ui.members = (ui.members || []).map((member) => member && String(member.id) === String(userId) ? { ...member, roles: roleRows, staff, developer } : member);
+      ui.messages = (ui.messages || []).map((msg) => msg?.author && String(msg.author.id) === String(userId) ? { ...msg, author: { ...msg.author, staff, developer } } : msg);
+    }
+    if (ui.me && String(ui.me.id) === String(userId)) ui.me = { ...ui.me, staff, developer };
+  }
+
   function apply(data) {
     people = data.users || [];
     counts = { ...counts, ...(data.counts || {}) };
@@ -226,6 +246,7 @@
         body: { action, reason: reason.trim(), hours: Number(hours) || 24, minutes: Number(minutes) || 60, serverId, roleId, since, text: note, email: nextEmail, username: nextName, displayName: nextDisplay, ...extra },
       });
       apply(data);
+      if (action === 'role') paintRoleBadge(selected.id);
       tempPassword = data.temporaryPassword || '';
       pending = '';
       reason = '';

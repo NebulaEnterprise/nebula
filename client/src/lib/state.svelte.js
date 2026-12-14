@@ -2352,10 +2352,12 @@ function adoptMe(members) {
     && !!mine.songAutoplay === !!ui.me.songAutoplay
     && JSON.stringify(mine.showcase ?? null) === JSON.stringify(ui.me.showcase ?? null)
     && (mine.showcaseBadge || '') === (ui.me.showcaseBadge || '')
-    && JSON.stringify(mine.tagChoices || []) === JSON.stringify(ui.me.tagChoices || []);
+    && JSON.stringify(mine.tagChoices || []) === JSON.stringify(ui.me.tagChoices || [])
+    && (ui.serverId !== 'nebula-official' || ((mine.staff || '') === (ui.me.staff || '') && !!mine.developer === !!ui.me.developer));
   if (same) return;
   ui.me = {
     ...ui.me,
+    ...(ui.serverId === 'nebula-official' ? { staff: mine.staff || '', developer: !!mine.developer } : {}),
     displayName,
     username,
     nameEffect,
@@ -2391,6 +2393,20 @@ function adoptMe(members) {
   rememberAccount(ui.me, localStorage.getItem('dc_token') || '');
 }
 
+function paintOpenCard(stampAtFetch) {
+  const open = ui.popout?.user;
+  if (!open || ui.mode !== 'chat') return;
+  if ((ui.popout.roleStamp || 0) !== stampAtFetch) return;
+  const member = (ui.members || []).find((row) => row && String(row.id) === String(open.id));
+  if (!member) return;
+  const next = { ...open, roles: member.roles || [] };
+  if (ui.serverId === 'nebula-official') {
+    next.staff = member.staff || '';
+    next.developer = !!member.developer;
+  }
+  ui.popout = { ...ui.popout, user: next };
+}
+
 function applyMemberNames(members) {
   const byId = new Map((members || []).map((member) => [member.id, member]));
   if (!byId.size || !ui.messages.length) return;
@@ -2405,7 +2421,10 @@ function applyMemberNames(members) {
     const nameFont = member.nameFont || msg.author.nameFont || '';
     const nameColors = member.nameColors && member.nameColors.length ? member.nameColors : (msg.author.nameColors || []);
     const sameColors = nameColors.join(',') === (msg.author.nameColors || []).join(',');
-    if (username === msg.author.username && displayName === msg.author.displayName && avatarUrl === (msg.author.avatarUrl || '') && nameEffect === (msg.author.nameEffect || '') && nameFont === (msg.author.nameFont || '') && sameColors) return msg;
+    const official = ui.serverId === 'nebula-official';
+    const staff = official ? (member.staff || '') : (msg.author.staff || '');
+    const developer = official ? !!member.developer : !!msg.author.developer;
+    if (username === msg.author.username && displayName === msg.author.displayName && avatarUrl === (msg.author.avatarUrl || '') && nameEffect === (msg.author.nameEffect || '') && nameFont === (msg.author.nameFont || '') && sameColors && (msg.author.staff || '') === staff && !!msg.author.developer === developer) return msg;
     changed = true;
     return {
       ...msg,
@@ -2418,6 +2437,8 @@ function applyMemberNames(members) {
         nameEffect,
         nameFont,
         nameColors,
+        staff,
+        developer,
       },
     };
   });
@@ -2565,6 +2586,7 @@ export async function loadMembers(quiet) {
   try {
     do {
       membersAgain = false;
+      const stampAtFetch = ui.popout?.roleStamp || 0;
       const data = await api('/api/members?serverId=' + encodeURIComponent(ui.serverId));
       if (data.hidden) {
         ui.members = [];
@@ -2577,6 +2599,7 @@ export async function loadMembers(quiet) {
       ui.badgeDefs = data.badges || {};
       adoptMe(ui.members);
       applyMemberNames(ui.members);
+      paintOpenCard(stampAtFetch);
       warmMedia(ui.members.flatMap((m) => [m.avatarUrl, m.bannerUrl]));
     } while (membersAgain);
   } catch (_) {}
@@ -5105,6 +5128,7 @@ export async function openPopout(user, x, y) {
   }
   ui.popout = { user: seed, x, y };
   const opened = profileRevision;
+  const stampAtOpen = ui.popout.roleStamp || 0;
   warmMedia([seed.bannerUrl, seed.avatarUrl]);
   primeMedia([seed.bannerUrl, seed.avatarUrl]);
   loadFriends().catch(() => {});
@@ -5113,10 +5137,12 @@ export async function openPopout(user, x, y) {
     if (!fresh || !ui.popout || ui.popout.user?.id !== user.id) return;
     const gallery = mediaList(fresh.gallery, ui.popout.user.gallery);
     const stories = mediaList(fresh.stories, ui.popout.user.stories);
-    ui.popout = { user: withBotLook({ ...ui.popout.user, ...fresh, gallery, stories, roles: ui.popout.user.roles || [] }), x, y };
-    if (ui.me && String(ui.me.id) === String(fresh.id)) ui.me = { ...ui.me, gallery, stories };
+    const kept = ui.popout.roleStamp && ui.popout.roleStamp !== stampAtOpen;
+    const local = ui.popout.user;
+    ui.popout = { ...ui.popout, user: withBotLook({ ...local, ...fresh, gallery, stories, roles: local.roles || [], ...(kept ? { staff: local.staff, developer: local.developer } : {}) }) };
+    if (ui.me && String(ui.me.id) === String(fresh.id)) ui.me = { ...ui.me, gallery, stories, ...(kept ? { staff: local.staff, developer: local.developer } : {}) };
     warmMedia([fresh.bannerUrl, fresh.avatarUrl]);
-    if (ui.dmUser && String(ui.dmUser.id) === String(fresh.id)) ui.dmUser = { ...ui.dmUser, ...fresh };
+    if (ui.dmUser && String(ui.dmUser.id) === String(fresh.id)) ui.dmUser = { ...ui.dmUser, ...fresh, ...(kept ? { staff: local.staff, developer: local.developer } : {}) };
   }).catch(() => {});
   if (!inServer) return;
   try {
@@ -5128,8 +5154,10 @@ export async function openPopout(user, x, y) {
     if (opened !== profileRevision) return;
     const gallery = mediaList(fresh.gallery, ui.popout?.user?.gallery);
     const stories = mediaList(fresh.stories, ui.popout?.user?.stories);
-    ui.popout = { user: withBotLook({ ...seed, ...fresh, gallery, stories, roles: fresh.roles || [] }), x, y };
-    if (ui.me && String(ui.me.id) === String(fresh.id)) ui.me = { ...ui.me, gallery, stories };
+    const kept = ui.popout.roleStamp && ui.popout.roleStamp !== stampAtOpen;
+    const local = ui.popout.user;
+    ui.popout = { ...ui.popout, user: withBotLook({ ...seed, ...fresh, gallery, stories, roles: kept ? (local.roles || []) : (fresh.roles || []), ...(kept ? { staff: local.staff, developer: local.developer } : {}) }) };
+    if (ui.me && String(ui.me.id) === String(fresh.id)) ui.me = { ...ui.me, gallery, stories, ...(kept ? { staff: local.staff, developer: local.developer } : {}) };
     warmMedia([fresh.bannerUrl, fresh.avatarUrl]);
     primeMedia([fresh.bannerUrl, fresh.avatarUrl]);
   } catch (_) {}
