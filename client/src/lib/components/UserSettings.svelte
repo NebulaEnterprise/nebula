@@ -1361,8 +1361,8 @@
                   </button>
                   <div class="studio-fields">
                     <label>Display name<input bind:value={form.displayName} maxlength="32" /></label>
+                    <label>User id<input value={ui.me?.uid != null ? String(ui.me.uid) : '—'} disabled /></label>
                     <label>Username<input bind:value={form.username} maxlength="32" /></label>
-                    <label>User id<input value={ui.me?.uid != null ? `#${ui.me.uid}` : '—'} disabled /></label>
                     <button type="button" class="studio-badge-row" onclick={() => (lookOpen = 'badges')}>
                       <span>Badges</span>
                       <span class="studio-badge-icons">
