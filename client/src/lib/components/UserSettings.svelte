@@ -17,6 +17,7 @@
   import { parseSong, parseStamp, formatStamp } from '../song.svelte.js';
   import { ownedBadges, bannerFocus, parseBirthday, birthdayAge, birthdayParts, RELATIONSHIP_OPTIONS } from '../format.js';
   import ProfileFacts from './ProfileFacts.svelte';
+  import ProfileSnow from './ProfileSnow.svelte';
   import { openLegalLink } from '../site.js';
   import { api, pinMedia } from '../api.js';
   import Security from './Security.svelte';
@@ -326,6 +327,7 @@
       y: Number.isFinite(Number(ui.me?.bannerPos?.y)) ? Math.max(0, Math.min(100, Number(ui.me.bannerPos.y))) : 50,
     },
     nameEffect: ui.me?.nameEffect || '',
+    profileEffect: ui.me?.profileEffect === 'snow' ? 'snow' : '',
     nameFont: ['serif', 'mono', 'round', 'script', 'display'].includes(ui.me?.nameFont) ? ui.me.nameFont : '',
     profileStyle: ['solid', 'glow', 'rainbow'].includes(ui.me?.profileStyle) ? ui.me.profileStyle : 'gradient',
     nameColors: Array.isArray(ui.me?.nameColors) && ui.me.nameColors.length ? [...ui.me.nameColors] : ['#5ce1ff', '#7c6af7'],
@@ -822,6 +824,7 @@
     form.profileColors = Array.isArray(ui.me?.profileColors) && ui.me.profileColors.length >= 2 ? [...ui.me.profileColors] : ['#7c3aed', '#c084fc'];
     form.accentColor = form.profileColors[0];
     form.nameEffect = ui.me?.nameEffect || '';
+    form.profileEffect = ui.me?.profileEffect === 'snow' ? 'snow' : '';
     form.nameFont = ['serif', 'mono', 'round', 'script', 'display'].includes(ui.me?.nameFont) ? ui.me.nameFont : '';
     form.nameColors = Array.isArray(ui.me?.nameColors) && ui.me.nameColors.length ? [...ui.me.nameColors] : ['#5ce1ff', '#7c6af7'];
     accentSlot = 0;
@@ -1467,6 +1470,17 @@
                         </button>
                       {/each}
                     </div>
+                    <h4>{t('Profile card')}</h4>
+                    <p class="hint">{t('Snow falls across your profile card.')}</p>
+                    <div class="card-fx">
+                      <button type="button" class="effect-tile" class:on={!form.profileEffect} title={t('None')} aria-label={t('None')} onclick={() => (form.profileEffect = '')}>
+                        <span>{t('None')}</span>
+                      </button>
+                      <button type="button" class="effect-tile snow-pick" class:on={form.profileEffect === 'snow'} title={t('Snow')} aria-label={t('Snow')} onclick={() => (form.profileEffect = 'snow')}>
+                        <ProfileSnow />
+                        <span>{t('Snow')}</span>
+                      </button>
+                    </div>
                 </section>
               {/if}
               <div class="studio-foot">
@@ -1637,6 +1651,7 @@
             <p class="label">{t('Preview')}</p>
           {/if}
           <div class="preview-card profile-card skin-{form.profileStyle || 'gradient'}" style="--shade-a:{form.profileColors[0]};--shade-b:{form.profileColors[1]}">
+            {#if form.profileEffect === 'snow'}<ProfileSnow />{/if}
             {#if form.bannerUrl}
               <div class="pop-banner can-move" style="background:{form.accentColor || 'var(--brand)'}" role="button" tabindex="0" aria-label={t('Drag to reposition banner')} onpointerdown={startBannerDrag} onkeydown={nudgeBanner}>
                 <Photo url={form.bannerUrl} fill focus={bannerFocus(form)} />

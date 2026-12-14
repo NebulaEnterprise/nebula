@@ -9014,5 +9014,36 @@ const miniMore = {
   "sr-Latn": { "Mini message box": "Mini kutija za poruke", "The floating Messages button. Turn this off to hide it.": "Plutajuće dugme Poruke. Isključite da biste ga sakrili." },
 };
 for (const code of Object.keys(miniMore)) Object.assign(packs[code], miniMore[code]);
+const snowMore = {
+  "zh-CN": { "Profile card": "个人资料卡", "Snow": "雪", "Snow falls across your profile card.": "雪花会落在你的个人资料卡上。" },
+  "zh-TW": { "Profile card": "個人資料卡", "Snow": "雪", "Snow falls across your profile card.": "雪花會落在你的個人資料卡上。" },
+  "es": { "Profile card": "Tarjeta de perfil", "Snow": "Nieve", "Snow falls across your profile card.": "La nieve cae sobre tu tarjeta de perfil." },
+  "hi": { "Profile card": "प्रोफ़ाइल कार्ड", "Snow": "बर्फ़", "Snow falls across your profile card.": "बर्फ़ आपकी प्रोफ़ाइल कार्ड पर गिरती है।" },
+  "ar": { "Profile card": "بطاقة الملف", "Snow": "ثلج", "Snow falls across your profile card.": "يتساقط الثلج على بطاقة ملفك." },
+  "fr": { "Profile card": "Carte de profil", "Snow": "Neige", "Snow falls across your profile card.": "La neige tombe sur votre carte de profil." },
+  "pt-BR": { "Profile card": "Cartão de perfil", "Snow": "Neve", "Snow falls across your profile card.": "A neve cai no seu cartão de perfil." },
+  "pt-PT": { "Profile card": "Cartão de perfil", "Snow": "Neve", "Snow falls across your profile card.": "A neve cai no teu cartão de perfil." },
+  "bn": { "Profile card": "প্রোফাইল কার্ড", "Snow": "তুষার", "Snow falls across your profile card.": "তুষার আপনার প্রোফাইল কার্ডে পড়ে।" },
+  "ru": { "Profile card": "Карточка профиля", "Snow": "Снег", "Snow falls across your profile card.": "Снег падает по карточке профиля." },
+  "ur": { "Profile card": "پروفائل کارڈ", "Snow": "برف", "Snow falls across your profile card.": "برف آپ کے پروفائل کارڈ پر گرتی ہے۔" },
+  "id": { "Profile card": "Kartu profil", "Snow": "Salju", "Snow falls across your profile card.": "Salju turun di kartu profil Anda." },
+  "de": { "Profile card": "Profilkarte", "Snow": "Schnee", "Snow falls across your profile card.": "Schnee fällt über deine Profilkarte." },
+  "ja": { "Profile card": "プロフィールカード", "Snow": "雪", "Snow falls across your profile card.": "雪がプロフィールカードに降ります。" },
+  "ko": { "Profile card": "프로필 카드", "Snow": "눈", "Snow falls across your profile card.": "눈이 프로필 카드 위로 내립니다." },
+  "vi": { "Profile card": "Thẻ hồ sơ", "Snow": "Tuyết", "Snow falls across your profile card.": "Tuyết rơi trên thẻ hồ sơ của bạn." },
+  "tr": { "Profile card": "Profil kartı", "Snow": "Kar", "Snow falls across your profile card.": "Kar, profil kartının üzerine yağar." },
+  "fa": { "Profile card": "کارت نمایه", "Snow": "برف", "Snow falls across your profile card.": "برف روی کارت نمایه شما می‌بارد." },
+  "nl": { "Profile card": "Profielkaart", "Snow": "Sneeuw", "Snow falls across your profile card.": "Sneeuw valt over je profielkaart." },
+  "it": { "Profile card": "Scheda profilo", "Snow": "Neve", "Snow falls across your profile card.": "La neve cade sulla scheda del profilo." },
+  "th": { "Profile card": "การ์ดโปรไฟล์", "Snow": "หิมะ", "Snow falls across your profile card.": "หิมะตกลงบนการ์ดโปรไฟล์ของคุณ" },
+  "uk": { "Profile card": "Картка профілю", "Snow": "Сніг", "Snow falls across your profile card.": "Сніг падає на картку профілю." },
+  "pl": { "Profile card": "Karta profilu", "Snow": "Śnieg", "Snow falls across your profile card.": "Śnieg pada na kartę profilu." },
+  "sw": { "Profile card": "Kadi ya wasifu", "Snow": "Theluji", "Snow falls across your profile card.": "Theluji huanguka kwenye kadi yako ya wasifu." },
+  "ps": { "Profile card": "د پروفایل کارت", "Snow": "واوره", "Snow falls across your profile card.": "واوره ستاسو د پروفایل پر کارت اوريږي." },
+  "tg": { "Profile card": "Корти профил", "Snow": "Барф", "Snow falls across your profile card.": "Барф ба корти профили шумо меборад." },
+  "sr-Cyrl": { "Profile card": "Картица профила", "Snow": "Снег", "Snow falls across your profile card.": "Снег пада преко картице профила." },
+  "sr-Latn": { "Profile card": "Kartica profila", "Snow": "Sneg", "Snow falls across your profile card.": "Sneg pada preko kartice profila." },
+};
+for (const code of Object.keys(snowMore)) Object.assign(packs[code], snowMore[code]);
 locale.rtl = false;
 applyLanguage(savedCode());

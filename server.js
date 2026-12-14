@@ -1318,6 +1318,7 @@ function memberStamp(g) {
       m.nick || '',
       u.avatarUrl || '',
       u.nameEffect || '',
+      u.profileEffect || '',
       u.nameFont || '',
       u.profileStyle || '',
       Array.isArray(u.nameColors) ? u.nameColors.join(',') : '',
@@ -1971,6 +1972,7 @@ function listMember(g, u, viewer) {
     nameEffect: cleanNameEffect(u.nameEffect),
     nameFont: cleanNameFont(u.nameFont),
     nameColors: cleanNameColors(u.nameColors),
+    profileEffect: cleanProfileEffect(u.profileEffect),
     profileStyle: cleanProfileStyle(u.profileStyle),
     profileColors: profileShades(u.profileColors),
     badges: [...new Set([...(u.badges || []).filter((b) => b === 'early'), ...(signedUpForMoon(u) ? ['early'] : [])])],
@@ -3358,6 +3360,7 @@ function publicUser(u, viewer) {
     nameFont: cleanNameFont(u.nameFont),
     nameColors: cleanNameColors(u.nameColors),
     boxKey: cleanBoxKey(u.boxKey),
+    profileEffect: cleanProfileEffect(u.profileEffect),
     profileStyle: cleanProfileStyle(u.profileStyle),
     profileColors: profileShades(u.profileColors),
     songUrl: cleanSongUrl(u.songUrl),
@@ -3435,6 +3438,10 @@ function cleanNameFont(value) {
 
 function cleanProfileStyle(value) {
   return ['solid', 'glow', 'rainbow'].includes(value) ? value : 'gradient';
+}
+
+function cleanProfileEffect(value) {
+  return value === 'snow' ? 'snow' : '';
 }
 
 function cleanSongStart(value) {
@@ -5074,7 +5081,7 @@ app.get('/api/username-available', auth, (req, res) => {
 app.patch('/api/me', auth, (req, res) => {
   const {
     username, displayName, aliases, bio, aboutMe, pronouns, customStatus, status, hideLastSeen,
-    accentColor, avatarColor, bannerColor, avatarUrl, bannerUrl, serverTag, nameEffect, nameFont, nameColors, profileStyle, profileColors, songUrl, songStart, songAutoplay, boxKey,
+    accentColor, avatarColor, bannerColor, avatarUrl, bannerUrl, serverTag, nameEffect, nameFont, nameColors, profileEffect, profileStyle, profileColors, songUrl, songStart, songAutoplay, boxKey,
     shownBadges, showcaseServerId, showcaseBadge,
   } = req.body || {};
   if (showcaseServerId) {
@@ -5199,6 +5206,7 @@ app.patch('/api/me', auth, (req, res) => {
     if (next && (!ring.length || ring.some((row) => row.pub === next))) req.user.boxKey = next;
   }
   if (nameEffect !== undefined) req.user.nameEffect = cleanNameEffect(nameEffect);
+  if (profileEffect !== undefined) req.user.profileEffect = cleanProfileEffect(profileEffect);
   if (nameFont !== undefined) req.user.nameFont = cleanNameFont(nameFont);
   if (nameColors !== undefined) req.user.nameColors = cleanNameColors(nameColors);
   if (profileStyle !== undefined) req.user.profileStyle = cleanProfileStyle(profileStyle);
@@ -8677,6 +8685,7 @@ app.post('/api/staff/users/:id', auth, (req, res) => {
     detail = 'Status cleared';
   } else if (action === 'clear-effects') {
     target.nameEffect = '';
+    target.profileEffect = '';
     detail = 'Effects removed';
   } else if (action === 'delete-messages') {
     const since = Date.parse(req.body?.since || '') || 0;

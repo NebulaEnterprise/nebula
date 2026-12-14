@@ -2404,6 +2404,7 @@ function paintOpenCard(stampAtFetch) {
     next.staff = member.staff || '';
     next.developer = !!member.developer;
   }
+  next.profileEffect = member.profileEffect || '';
   ui.popout = { ...ui.popout, user: next };
 }
 
@@ -4947,7 +4948,7 @@ export async function saveBio(text) {
 export async function saveMe(body) {
   const previous = ui.me;
   const pending = { ...ui.me };
-  for (const key of ['displayName', 'username', 'aliases', 'pronouns', 'bio', 'aboutMe', 'birthday', 'showZodiac', 'location', 'languages', 'website', 'occupation', 'relationship', 'customStatus', 'status', 'nameEffect', 'nameFont', 'profileStyle', 'avatarColor', 'accentColor', 'showcaseServerId', 'showcaseBadge', 'songUrl', 'songStart', 'songAutoplay', 'timezone']) {
+  for (const key of ['displayName', 'username', 'aliases', 'pronouns', 'bio', 'aboutMe', 'birthday', 'showZodiac', 'location', 'languages', 'website', 'occupation', 'relationship', 'customStatus', 'status', 'nameEffect', 'nameFont', 'profileEffect', 'profileStyle', 'avatarColor', 'accentColor', 'showcaseServerId', 'showcaseBadge', 'songUrl', 'songStart', 'songAutoplay', 'timezone']) {
     if (body[key] !== undefined) pending[key] = body[key];
   }
   if (Array.isArray(body.shownBadges)) pending.shownBadges = body.shownBadges;
@@ -4968,6 +4969,7 @@ export async function saveMe(body) {
     aboutMe: data.user?.aboutMe ?? body.aboutMe ?? previous?.aboutMe ?? '',
     showcaseBadge: data.user?.showcaseBadge ?? body.showcaseBadge ?? previous?.showcaseBadge ?? '',
     nameEffect: data.user?.nameEffect || body.nameEffect || '',
+    profileEffect: data.user?.profileEffect ?? body.profileEffect ?? previous?.profileEffect ?? '',
     nameFont: data.user?.nameFont ?? body.nameFont ?? previous?.nameFont ?? '',
     profileStyle: data.user?.profileStyle || body.profileStyle || previous?.profileStyle || 'gradient',
     nameColors: data.user?.nameColors?.length ? data.user.nameColors : (body.nameColors || previous?.nameColors || []),
