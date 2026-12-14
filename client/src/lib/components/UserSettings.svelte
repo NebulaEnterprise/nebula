@@ -891,32 +891,32 @@
       {#if page === 'profile'}
         <div class="profile-subs">
           {#each [['looks', 'Looks'], ['about', 'About'], ['privacy', 'Privacy']] as [id, label]}
-            <button type="button" class:on={profilePart === id} onclick={() => { profilePart = id; lookOpen = ''; }}>{label}</button>
+            <button type="button" class:on={profilePart === id} onclick={() => { profilePart = id; lookOpen = ''; }}>{t(label)}</button>
           {/each}
         </div>
       {/if}
       <button class:on={page === 'media'} onclick={() => (ui.userPage = 'media')}><Images size={16} /> {t('Media')}</button>
       <button class:on={page === 'theme'} onclick={() => (ui.userPage = 'theme')}><Sparkles size={16} /> {t('Theme')}</button>
       <button class:on={page === 'language'} onclick={() => (ui.userPage = 'language')}><Languages size={16} /> {t('Language')}</button>
-      <div class="group">Preferences</div>
-      <button class:on={page === 'messages'} onclick={() => (ui.userPage = 'messages')}><MessageSquare size={16} /> Chat & Messages</button>
-      <button class:on={page === 'security'} onclick={() => (ui.userPage = 'security')}><Shield size={16} /> Security</button>
-      <button class:on={page === 'social'} onclick={() => (ui.userPage = 'social')}><Users size={16} /> Friends & Social</button>
-      <button class:on={page === 'access'} onclick={() => (ui.userPage = 'access')}><Accessibility size={16} /> Accessibility</button>
+      <div class="group">{t('Preferences')}</div>
+      <button class:on={page === 'messages'} onclick={() => (ui.userPage = 'messages')}><MessageSquare size={16} /> {t('Chat & Messages')}</button>
+      <button class:on={page === 'security'} onclick={() => (ui.userPage = 'security')}><Shield size={16} /> {t('Security')}</button>
+      <button class:on={page === 'social'} onclick={() => (ui.userPage = 'social')}><Users size={16} /> {t('Friends & Social')}</button>
+      <button class:on={page === 'access'} onclick={() => (ui.userPage = 'access')}><Accessibility size={16} /> {t('Accessibility')}</button>
       <button class:on={page === 'sounds'} onclick={() => (ui.userPage = 'sounds')}><Volume2 size={16} /> {t('Sounds')}</button>
       <button class:on={page === 'voice'} onclick={() => (ui.userPage = 'voice')}><Headphones size={16} /> {t('Voice & Audio')}</button>
       <button class:on={page === 'keybinds'} onclick={() => (ui.userPage = 'keybinds')}><Keyboard size={16} /> {t('Keybinds')}</button>
       {#if desktopApp}
-        <button class:on={page === 'overlay'} onclick={() => (ui.userPage = 'overlay')}><Layers size={16} /> Overlay</button>
-        <button class:on={page === 'desktop'} onclick={() => (ui.userPage = 'desktop')}><Monitor size={16} /> Desktop app</button>
+        <button class:on={page === 'overlay'} onclick={() => (ui.userPage = 'overlay')}><Layers size={16} /> {t('Overlay')}</button>
+        <button class:on={page === 'desktop'} onclick={() => (ui.userPage = 'desktop')}><Monitor size={16} /> {t('Desktop app')}</button>
       {/if}
-      <button class:on={page === 'developer' || page === 'devdocs'} onclick={() => { portalOpen = false; ui.userPage = 'developer'; }}><Code size={16} /> Developer</button>
+      <button class:on={page === 'developer' || page === 'devdocs'} onclick={() => { portalOpen = false; ui.userPage = 'developer'; }}><Code size={16} /> {t('Developer')}</button>
       {#if ui.me?.canAdmin}
-        <div class="group">Nebula staff</div>
-        <button class:on={page === 'admin'} onclick={() => (ui.userPage = 'admin')}><Flag size={16} /> Admin</button>
+        <div class="group">{t('Nebula staff')}</div>
+        <button class:on={page === 'admin'} onclick={() => (ui.userPage = 'admin')}><Flag size={16} /> {t('Admin')}</button>
       {/if}
-      <div class="group">Account</div>
-      <button class:on={page === 'accounts'} onclick={() => (ui.userPage = 'accounts')}><Users size={16} /> Switch accounts</button>
+      <div class="group">{t('Account')}</div>
+      <button class:on={page === 'accounts'} onclick={() => (ui.userPage = 'accounts')}><Users size={16} /> {t('Switch accounts')}</button>
       <button class="danger set-logout" onclick={logout}>{t('Sign out')}</button>
     </aside>
     <div class="set-main" class:look-main={page === 'profile' || page === 'theme'} class:media-main={page === 'media'}>
@@ -926,7 +926,7 @@
             <button type="button" class="look-back" onclick={() => (lookOpen = '')} aria-label="Back to Profile"><ChevronLeft size={18} /></button>
             <i class="look-mark"><Award size={18} /></i>
             <div>
-              <h2>Badges</h2>
+              <h2>{t('Badges')}</h2>
               <p>Choose what shows on your profile and next to your name.</p>
             </div>
           </div>
@@ -1364,7 +1364,7 @@
                     <label>User id<input value={ui.me?.uid != null ? String(ui.me.uid) : '—'} disabled /></label>
                     <label>Username<input bind:value={form.username} maxlength="32" /></label>
                     <button type="button" class="studio-badge-row" onclick={() => (lookOpen = 'badges')}>
-                      <span>Badges</span>
+                      <span>{t('Badges')}</span>
                       <span class="studio-badge-icons">
                         {#each ownedBadges(ui.me).slice(0, 5) as id}
                           {#if id === 'early'}<MoonBadge />{:else if id === 'staff'}<StaffBadge rank={ui.me?.staff || ''} />{:else}<DevBadge on={true} />{/if}
