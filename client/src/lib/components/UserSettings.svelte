@@ -1433,7 +1433,7 @@
                   </div>
                 </section>
               {/if}
-              {#if lookTab === 'profile' || lookTab === 'effects'}
+              {#if lookTab === 'effects'}
                 <section class="studio-block">
                   <h4><Sparkles size={15} /> Profile text</h4>
                   <div class="effect-tiles">
@@ -1443,7 +1443,6 @@
                       </button>
                     {/each}
                   </div>
-                  {#if lookTab === 'effects'}
                     {#if form.nameEffect && form.nameEffect !== 'plain'}
                       <div class="shade-studio name-shade">
                         <ColorWheel variant="bar" value={form.nameColors[nameSlot] || '#5ce1ff'} onpick={(c) => setNameColor(nameSlot, c)} />
@@ -1462,7 +1461,6 @@
                         </button>
                       {/each}
                     </div>
-                  {/if}
                 </section>
               {/if}
               <div class="studio-foot">
