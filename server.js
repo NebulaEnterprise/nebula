@@ -4322,6 +4322,12 @@ app.post('/api/auth/setup', (req, res) => {
   res.json(sessionFor(user, req));
 });
 
+app.get('/api/me/vault', auth, (req, res) => {
+  const vault = req.user.vault;
+  if (!vault || !vault.wrapped || !vault.salt) return res.json({ ok: true, vault: null });
+  res.json({ ok: true, vault: { wrapped: vault.wrapped, salt: vault.salt } });
+});
+
 app.post('/api/me/recovery', auth, (req, res) => {
   const vault = cleanVault(req.body || {});
   if (!vault) return res.status(400).json({ error: 'Choose a recovery code or a passphrase' });
