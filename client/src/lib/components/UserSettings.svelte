@@ -4,7 +4,7 @@
   import { t, locale } from '../i18n.svelte.js';
   import { ui, nowClock, saveMe, logout, toast, saveRecovery, revealRecovery, savedAccounts, switchAccount, addAccount, saveStatus } from '../state.svelte.js';
   import { loadSecret } from '../vault.js';
-  import { profileSeen } from '../seen.js';
+  import { profileSeen, zoneTag } from '../seen.js';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
   import ColorWheel from './ColorWheel.svelte';
@@ -35,6 +35,12 @@
   import { look, wall, saveWallpaper, setLook, savedThemes, createTheme, deleteTheme, useTheme, themeShareLink } from '../look.svelte.js';
 
   const timeZones = typeof Intl !== 'undefined' && Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : ['UTC', 'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles', 'Europe/London', 'Europe/Paris', 'Asia/Tokyo', 'Australia/Sydney'];
+  const deviceZoneTag = zoneTag();
+  const zoneChoices = timeZones.map((zone) => {
+    const tag = zoneTag(zone);
+    const place = zone.replaceAll('_', ' ');
+    return { value: zone, label: tag ? tag + ' — ' + place : place };
+  });
   let emailShown = $state(false);
   let recoverOpen = $state(false);
   let recoverSecret = $state('');
@@ -1523,9 +1529,9 @@
               <div class="field">
                 <label class="with-icon"><Clock size={14} /> {t('Timezone')}</label>
                 <select bind:value={form.timezone}>
-                  <option value="">{t('Use this device')}</option>
-                  {#each timeZones as zone}
-                    <option value={zone}>{zone.replaceAll('_', ' ')}</option>
+                  <option value="">{t('Use this device')}{deviceZoneTag ? ` (${deviceZoneTag})` : ''}</option>
+                  {#each zoneChoices as zone (zone.value)}
+                    <option value={zone.value}>{zone.label}</option>
                   {/each}
                 </select>
                 <p class="hint">{t('Shown on your profile. Last seen uses this timezone.')}</p>
@@ -1708,7 +1714,7 @@
               </section>
               <ProfileFacts birthday={form.birthday} showZodiac={form.showZodiac} location={form.location} languages={form.languages} website={form.website} occupation={form.occupation} relationship={form.relationship} />
               <section class="profile-panel">
-                <div class="profile-row"><span><Clock size={14} /> {t('Last seen')}</span><strong>{profileSeen(ui.me, nowClock.t)}</strong></div>
+                <div class="profile-row"><span><Clock size={14} /> {t('Last seen')}</span><strong>{profileSeen({ ...ui.me, timezone: form.timezone }, nowClock.t)}</strong></div>
               </section>
               <div class="pop-meta">
                 <div>

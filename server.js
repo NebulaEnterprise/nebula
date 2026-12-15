@@ -1984,6 +1984,7 @@ function listMember(g, u, viewer) {
     bot: !!u.bot,
     activity: listActivity(u),
     createdAt: u.createdAt || '',
+    timezone: cleanTimezone(u.timezone),
     roles: roles.filter((r) => r.id !== 'owner').map((r) => ({ id: r.id, name: r.name, color: r.color, position: r.position || 0, icon: r.icon || '', hoist: !!r.hoist })),
     roleIcon: iconRole ? iconRole.icon : '',
     roleColor: top && top.color ? top.color : '',
@@ -3304,6 +3305,17 @@ function cleanWebsite(value) {
 
 const RELATIONSHIP_CHOICES = new Set(['single', 'relationship', 'engaged', 'married', 'complicated']);
 
+function cleanTimezone(value) {
+  const zone = String(value || '').trim();
+  if (!zone || zone.length > 64 || !/^[A-Za-z0-9_+\-/]+$/.test(zone)) return '';
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: zone });
+    return zone;
+  } catch (_) {
+    return '';
+  }
+}
+
 function publicUser(u, viewer) {
   if (!u) return null;
   const seen = seenFor(u, viewer || u);
@@ -3324,6 +3336,7 @@ function publicUser(u, viewer) {
     website: cleanWebsite(u.website),
     occupation: cleanDetail(u.occupation, 40),
     relationship: RELATIONSHIP_CHOICES.has(u.relationship) ? u.relationship : '',
+    timezone: cleanTimezone(u.timezone),
     aliases: Array.isArray(u.aliases) ? u.aliases.slice(0, 10) : [],
     status: seen.status,
     statusChoice: self ? (u.status || 'online') : undefined,
@@ -5132,6 +5145,10 @@ app.patch('/api/me', auth, (req, res) => {
   if (detailBody.languages !== undefined) req.user.languages = cleanLanguages(detailBody.languages);
   if (nextWebsite !== undefined) req.user.website = nextWebsite;
   if (detailBody.occupation !== undefined) req.user.occupation = cleanDetail(detailBody.occupation, 40);
+  if (detailBody.timezone !== undefined) {
+    const zone = cleanTimezone(detailBody.timezone);
+    if (!String(detailBody.timezone || '').trim() || zone) req.user.timezone = zone;
+  }
   if (nextRelationship !== undefined) req.user.relationship = nextRelationship;
   if (customStatus !== undefined) req.user.customStatus = String(customStatus).slice(0, 128);
   let presenceChanged = false;

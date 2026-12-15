@@ -32,11 +32,31 @@ function zoneOf(user) {
   }
 }
 
+export function zoneTag(timeZone, now = Date.now()) {
+  const options = { hour: 'numeric', timeZoneName: 'short' };
+  if (timeZone) options.timeZone = timeZone;
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', options).formatToParts(now);
+    return (parts.find((part) => part.type === 'timeZoneName')?.value || '').replace(/\s+/g, ' ').trim();
+  } catch {
+    return '';
+  }
+}
+
+function clockOptions(timeZone) {
+  const options = { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' };
+  if (timeZone) options.timeZone = timeZone;
+  return options;
+}
+
 export function localClock(user, now = Date.now()) {
   const timeZone = zoneOf(user);
   if (!timeZone) return '';
   try {
-    return new Intl.DateTimeFormat(locale.code, { hour: 'numeric', minute: '2-digit', timeZone, timeZoneName: 'short' }).format(now);
+    const parts = new Intl.DateTimeFormat(locale.code, clockOptions(timeZone)).formatToParts(now);
+    const tag = (parts.find((part) => part.type === 'timeZoneName')?.value || '').replace(/\s+/g, ' ').trim();
+    const time = parts.filter((part) => part.type !== 'timeZoneName').map((part) => part.value).join('').replace(/\s+/g, ' ').trim();
+    return tag ? tag + ' ' + time : time;
   } catch {
     return '';
   }
@@ -50,7 +70,9 @@ export function profileSeen(user, now = Date.now()) {
   if (!hidden && at) {
     const d = new Date(at);
     if (!Number.isNaN(d.getTime())) {
-      return d.toLocaleString(locale.code, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone });
+      const options = { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' };
+      if (timeZone) options.timeZone = timeZone;
+      return d.toLocaleString(locale.code, options);
     }
   }
   return seenPhrase(user, now, timeZone);
@@ -70,7 +92,7 @@ export function seenPhrase(user, now = Date.now(), timeZone) {
   if (!at) return user.seen === 'exact' ? t('offline') : t('last seen a long time ago');
   const d = new Date(at);
   if (Number.isNaN(d.getTime())) return t('offline');
-  const time = d.toLocaleTimeString(locale.code, { hour: 'numeric', minute: '2-digit', timeZone });
+  const time = d.toLocaleTimeString(locale.code, clockOptions(timeZone));
   const today = new Date(now);
   if (d.toDateString() === today.toDateString()) return t('last seen today at') + ' ' + time;
   const yesterday = new Date(now);
