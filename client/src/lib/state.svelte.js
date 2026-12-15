@@ -2994,10 +2994,16 @@ async function syncRoomKey(kind, id) {
   if (!vault) throw new Error('Sign in with your recovery code or passphrase');
   if (!id) return '';
   const path = (kind === 'group' ? '/api/groups/' : '/api/servers/') + encodeURIComponent(id) + '/key';
-  const data = await api(path);
   const bucket = bucketName(kind);
   const epochs = epochName(kind);
   const current = vault[bucket][id] || '';
+  let data;
+  try {
+    data = await api(path);
+  } catch (err) {
+    if (err && err.status === 404) return current;
+    throw err;
+  }
   const localEpoch = Number(vault[epochs]?.[id]) || 0;
   const epoch = Number(data.epoch) || 1;
   await absorbPrev(kind, id, data.prevWrap);

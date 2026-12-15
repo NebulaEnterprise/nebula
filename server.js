@@ -2465,6 +2465,73 @@ function readWraps(body) {
   return Object.keys(out).length ? out : null;
 }
 
+function roomKeyBag(bag) {
+  if (!bag.roomKeys || typeof bag.roomKeys !== 'object') bag.roomKeys = { epoch: 1, pending: 0, wraps: {}, prev: {} };
+  const state = bag.roomKeys;
+  state.wraps = state.wraps && typeof state.wraps === 'object' ? state.wraps : {};
+  state.prev = state.prev && typeof state.prev === 'object' ? state.prev : {};
+  state.epoch = Number(state.epoch) || 1;
+  state.pending = Number(state.pending) || 0;
+  return state;
+}
+
+function roomKeyMembers(kind, bag) {
+  if (kind === 'group') return (bag.memberIds || []).map(String);
+  return Object.keys(bag.members || {});
+}
+
+function roomKeyStatus(kind, bag, user, query) {
+  const state = roomKeyBag(bag);
+  const ids = roomKeyMembers(kind, bag);
+  const mine = state.wraps[user.id] || null;
+  const prev = state.prev[user.id] || null;
+  if (String(query.roster || '') === '1') {
+    const start = Math.max(0, Number(query.cursor) || 0);
+    const roster = [];
+    for (const id of ids.slice(start, start + 200)) {
+      const member = users[id];
+      if (!member || !member.vaultPub) continue;
+      roster.push({ id, vaultPub: member.vaultPub });
+    }
+    return {
+      epoch: state.epoch,
+      pending: state.pending || 0,
+      wrap: mine,
+      prevWrap: prev,
+      roster,
+      next: start + 200 < ids.length ? String(start + 200) : '',
+    };
+  }
+  const missing = [];
+  for (const id of ids) {
+    if (state.wraps[id]) continue;
+    const member = users[id];
+    if (!member || !member.vaultPub) continue;
+    missing.push({ id, vaultPub: member.vaultPub });
+    if (missing.length >= 40) break;
+  }
+  return { epoch: state.epoch, pending: state.pending || 0, wrap: mine, prevWrap: prev, missing };
+}
+
+function storeRoomKeys(bag, user, body) {
+  const state = roomKeyBag(bag);
+  const incoming = readWraps(body);
+  if (!incoming) return { status: 400, body: { error: 'No keys to save' } };
+  if (body && body.replace) {
+    const epoch = Number(body.epoch) || 0;
+    if (!state.pending || epoch !== state.pending) {
+      return { status: 409, body: { error: 'Key already updated', wrap: state.wraps[user.id] || null, epoch: state.epoch } };
+    }
+    state.prev = state.wraps;
+    state.wraps = incoming;
+    state.epoch = state.pending;
+    state.pending = 0;
+  } else {
+    Object.assign(state.wraps, incoming);
+  }
+  return { status: 200, body: { ok: true, epoch: state.epoch } };
+}
+
 function presentMessage(msg, viewerId, knownGuild) {
   if (msg && msg.webhook) {
     const name = String((msg.author && (msg.author.displayName || msg.author.username)) || 'Webhook').slice(0, 80);
@@ -6106,6 +6173,20 @@ app.post('/api/servers/:id/members/:userId/roles', auth, (req, res) => {
   res.json({ ok: true, roles: mem.roles });
 });
 
+app.get('/api/servers/:id/key', auth, (req, res) => {
+  const g = requireGuild(req, res);
+  if (!g) return;
+  res.json({ ok: true, ...roomKeyStatus('server', g, req.user, req.query || {}) });
+});
+
+app.put('/api/servers/:id/key-wraps', auth, (req, res) => {
+  const g = requireGuild(req, res);
+  if (!g) return;
+  const saved = storeRoomKeys(g, req.user, req.body || {});
+  if (saved.status === 200) saveGuilds();
+  res.status(saved.status).json(saved.body);
+});
+
 app.get('/api/servers/:id/invites', auth, (req, res) => {
   const g = requireGuild(req, res, PERM.INVITE);
   if (!g) return;
@@ -7296,6 +7377,24 @@ app.post('/api/groups/:id/messages', auth, (req, res) => {
   group.updatedAt = Date.now();
   save(GROUPS_FILE, groups);
   res.json({ ok: true, message: presentMessage(made.message, req.user.id) });
+});
+
+app.get('/api/groups/:id/key', auth, (req, res) => {
+  const group = groups[req.params.id];
+  if (!group || !(group.memberIds || []).map(String).includes(String(req.user.id))) {
+    return res.status(404).json({ error: 'Group not found' });
+  }
+  res.json({ ok: true, ...roomKeyStatus('group', group, req.user, req.query || {}) });
+});
+
+app.put('/api/groups/:id/key-wraps', auth, (req, res) => {
+  const group = groups[req.params.id];
+  if (!group || !(group.memberIds || []).map(String).includes(String(req.user.id))) {
+    return res.status(404).json({ error: 'Group not found' });
+  }
+  const saved = storeRoomKeys(group, req.user, req.body || {});
+  if (saved.status === 200) save(GROUPS_FILE, groups);
+  res.status(saved.status).json(saved.body);
 });
 
 app.get('/api/groups/:id/messages', auth, (req, res) => {
