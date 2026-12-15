@@ -5153,6 +5153,7 @@ export async function openPopout(user, x, y) {
   if (ui.me && String(ui.me.id) === String(user.id)) {
     seed.gallery = mediaList(ui.me.gallery, seed.gallery);
     seed.stories = mediaList(ui.me.stories, seed.stories);
+    if (!seed.timezone && ui.me.timezone) seed.timezone = ui.me.timezone;
   }
   ui.popout = { user: seed, x, y };
   const opened = profileRevision;
@@ -5167,7 +5168,7 @@ export async function openPopout(user, x, y) {
     const stories = mediaList(fresh.stories, ui.popout.user.stories);
     const kept = ui.popout.roleStamp && ui.popout.roleStamp !== stampAtOpen;
     const local = ui.popout.user;
-    ui.popout = { ...ui.popout, user: withBotLook({ ...local, ...fresh, gallery, stories, roles: local.roles || [], ...(kept ? { staff: local.staff, developer: local.developer } : {}) }) };
+    ui.popout = { ...ui.popout, user: withBotLook({ ...local, ...fresh, timezone: fresh.timezone || local.timezone || '', gallery, stories, roles: local.roles || [], ...(kept ? { staff: local.staff, developer: local.developer } : {}) }) };
     if (ui.me && String(ui.me.id) === String(fresh.id)) ui.me = { ...ui.me, gallery, stories, ...(kept ? { staff: local.staff, developer: local.developer } : {}) };
     warmMedia([fresh.bannerUrl, fresh.avatarUrl]);
     if (ui.dmUser && String(ui.dmUser.id) === String(fresh.id)) ui.dmUser = { ...ui.dmUser, ...fresh, ...(kept ? { staff: local.staff, developer: local.developer } : {}) };
@@ -5184,7 +5185,7 @@ export async function openPopout(user, x, y) {
     const stories = mediaList(fresh.stories, ui.popout?.user?.stories);
     const kept = ui.popout.roleStamp && ui.popout.roleStamp !== stampAtOpen;
     const local = ui.popout.user;
-    ui.popout = { ...ui.popout, user: withBotLook({ ...seed, ...fresh, gallery, stories, roles: kept ? (local.roles || []) : (fresh.roles || []), ...(kept ? { staff: local.staff, developer: local.developer } : {}) }) };
+    ui.popout = { ...ui.popout, user: withBotLook({ ...seed, ...fresh, timezone: fresh.timezone || local.timezone || seed.timezone || '', gallery, stories, roles: kept ? (local.roles || []) : (fresh.roles || []), ...(kept ? { staff: local.staff, developer: local.developer } : {}) }) };
     if (ui.me && String(ui.me.id) === String(fresh.id)) ui.me = { ...ui.me, gallery, stories, ...(kept ? { staff: local.staff, developer: local.developer } : {}) };
     warmMedia([fresh.bannerUrl, fresh.avatarUrl]);
     primeMedia([fresh.bannerUrl, fresh.avatarUrl]);

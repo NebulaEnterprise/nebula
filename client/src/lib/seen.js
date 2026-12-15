@@ -62,11 +62,8 @@ export function zoneTag(timeZone, now = Date.now()) {
 }
 
 function clockOptions(timeZone) {
-  const options = { hour: 'numeric', minute: '2-digit' };
-  if (timeZone) {
-    options.timeZone = timeZone;
-    options.timeZoneName = 'short';
-  }
+  const options = { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' };
+  if (timeZone) options.timeZone = timeZone;
   return options;
 }
 
@@ -78,11 +75,8 @@ export function profileSeen(user, now = Date.now()) {
   if (!hidden && at) {
     const d = new Date(at);
     if (!Number.isNaN(d.getTime())) {
-      const options = { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' };
-      if (timeZone) {
-        options.timeZone = timeZone;
-        options.timeZoneName = 'short';
-      }
+      const options = { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' };
+      if (timeZone) options.timeZone = timeZone;
       return d.toLocaleString(locale.code, options);
     }
   }
