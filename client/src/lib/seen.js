@@ -70,19 +70,6 @@ function clockOptions(timeZone) {
   return options;
 }
 
-export function localClock(user, now = Date.now()) {
-  const timeZone = zoneOf(user);
-  if (!timeZone) return '';
-  try {
-    const parts = new Intl.DateTimeFormat(locale.code, clockOptions(timeZone)).formatToParts(now);
-    const tag = (parts.find((part) => part.type === 'timeZoneName')?.value || '').replace(/\s+/g, ' ').trim();
-    const time = parts.filter((part) => part.type !== 'timeZoneName').map((part) => part.value).join('').replace(/\s+/g, ' ').trim();
-    return tag ? tag + ' ' + time : time;
-  } catch {
-    return '';
-  }
-}
-
 export function profileSeen(user, now = Date.now()) {
   if (!user) return '—';
   const hidden = user.seen === 'recent' || user.seen === 'week' || user.seen === 'month' || user.seen === 'long';

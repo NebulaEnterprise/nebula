@@ -15,7 +15,7 @@
   import { t } from '../i18n.svelte.js';
   import { ui, nowClock, openThread, pinMessage, friendAct, toast, showFriends, loadProfile, revealList } from '../state.svelte.js';
   import { isSealedText } from '../vault.js';
-  import { profileSeen, localClock } from '../seen.js';
+  import { profileSeen } from '../seen.js';
   import { api, uploadFile, fileUrl } from '../api.js';
 
   let pins = $state([]);
@@ -421,9 +421,6 @@
           </section>
           <section class="profile-panel">
             <div class="profile-row"><span><Clock size={14} /> Last seen</span><strong>{profileSeen(person, nowClock.t)}</strong></div>
-            {#if localClock(person, nowClock.t)}
-              <div class="profile-row"><span><Clock size={14} /> Local time</span><strong>{localClock(person, nowClock.t)}</strong></div>
-            {/if}
             <div class="profile-row"><span><Circle size={14} /> Online status</span><strong><i style="background:{statusColor[person.status] || statusColor.offline}"></i>{statusName[person.status] || 'Offline'}</strong></div>
           </section>
           <div class="pop-meta">

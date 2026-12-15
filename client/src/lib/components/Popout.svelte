@@ -12,7 +12,7 @@
   import { shortBio, visibleBadges, playingName, bannerFocus, PERM } from '../format.js';
   import { api, fileUrl, uploadFile } from '../api.js';
   import { ui, nowClock, relation, friendAct, openDm, toast, copyText, touchProfileMedia, hasPerm } from '../state.svelte.js';
-  import { profileSeen, localClock } from '../seen.js';
+  import { profileSeen } from '../seen.js';
   import { hasSong, playSongAfterPaint, releaseSong } from '../song.svelte.js';
 
   const u = $derived.by(() => {
@@ -342,9 +342,6 @@
       <ProfileFacts birthday={u.birthday} showZodiac={u.showZodiac !== false} location={u.location} languages={u.languages} website={u.website} occupation={u.occupation} relationship={u.relationship} />
       <section class="profile-panel">
         <div class="profile-row"><span><Clock size={14} /> Last seen</span><strong>{profileSeen(u, nowClock.t)}</strong></div>
-        {#if localClock(u, nowClock.t)}
-          <div class="profile-row"><span><Clock size={14} /> Local time</span><strong>{localClock(u, nowClock.t)}</strong></div>
-        {/if}
         <div class="profile-row"><span><Circle size={14} /> Online status</span><strong><i style="background:{statusColor[u.status] || statusColor.offline}"></i>{statusName[u.status] || 'Offline'}</strong></div>
       </section>
       {#if rel === 'outgoing'}
