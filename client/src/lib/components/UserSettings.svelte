@@ -15,7 +15,7 @@
   import TagPill from './TagPill.svelte';
   import SongButton from './SongButton.svelte';
   import { parseSong, parseStamp, formatStamp } from '../song.svelte.js';
-  import { ownedBadges, bannerFocus, parseBirthday, birthdayAge, birthdayParts, RELATIONSHIP_OPTIONS } from '../format.js';
+  import { ownedBadges, bannerFocus, bannerLayout, parseBirthday, birthdayAge, birthdayParts, RELATIONSHIP_OPTIONS } from '../format.js';
   import ProfileFacts from './ProfileFacts.svelte';
   import ProfileEffect from './ProfileEffect.svelte';
   import { openLegalLink } from '../site.js';
@@ -472,10 +472,10 @@
     const img = frame.querySelector('img');
     if (!img || !img.naturalWidth || !img.naturalHeight) return;
     const box = frame.getBoundingClientRect();
-    const scale = Math.max(box.width / img.naturalWidth, box.height / img.naturalHeight);
-    const extraX = Math.max(0, img.naturalWidth * scale - box.width);
-    const extraY = Math.max(0, img.naturalHeight * scale - box.height);
-    if (extraX < 8 && extraY < 8) return;
+    const layout = bannerLayout(box.width, box.height, img.naturalWidth, img.naturalHeight);
+    const extraX = layout.extraX;
+    const extraY = layout.extraY;
+    if (extraX < 2 && extraY < 2) return;
     event.preventDefault();
     const origin = { x: clampAxis(form.bannerPos?.x), y: clampAxis(form.bannerPos?.y) };
     const startX = event.clientX;
@@ -483,8 +483,8 @@
     frame.setPointerCapture?.(event.pointerId);
     const move = (e) => {
       paintBannerPos({
-        x: extraX > 8 ? clampAxis(origin.x - ((e.clientX - startX) / extraX) * 100) : origin.x,
-        y: extraY > 8 ? clampAxis(origin.y - ((e.clientY - startY) / extraY) * 100) : origin.y,
+        x: extraX > 2 ? clampAxis(origin.x - ((e.clientX - startX) / extraX) * 100) : origin.x,
+        y: extraY > 2 ? clampAxis(origin.y - ((e.clientY - startY) / extraY) * 100) : origin.y,
       });
     };
     const up = () => {
@@ -1047,7 +1047,7 @@
             </div>
             <button type="button" class="acct-hero-banner" onclick={() => openPicture('banner')} aria-label={t('Change banner')}>
               {#if form.bannerUrl}
-                <Photo url={form.bannerUrl} fill focus={bannerFocus(form)} />
+                <Photo url={form.bannerUrl} fill pan focus={bannerFocus(form)} />
               {:else}
                 <span class="acct-hero-wash"></span>
               {/if}
@@ -1665,7 +1665,7 @@
             {#if form.profileEffect}<ProfileEffect kind={form.profileEffect} />{/if}
             {#if form.bannerUrl}
               <div class="pop-banner can-move" style="background:{form.accentColor || 'var(--brand)'}" role="button" tabindex="0" aria-label={t('Drag to reposition banner')} onpointerdown={startBannerDrag} onkeydown={nudgeBanner}>
-                <Photo url={form.bannerUrl} fill focus={bannerFocus(form)} />
+                <Photo url={form.bannerUrl} fill pan focus={bannerFocus(form)} />
                 <span class="banner-move">{t('Drag to reposition')}</span>
               </div>
             {:else}

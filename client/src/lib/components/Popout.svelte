@@ -260,7 +260,7 @@
     <div class="pop-frame">
     <div class="pop-banner" style="background:{u.bannerColor || u.accentColor || 'var(--brand)'}">
       {#if u.bannerUrl}
-        <Photo url={u.bannerUrl} fill focus={bannerFocus(u)} />
+        <Photo url={u.bannerUrl} fill pan focus={bannerFocus(u)} />
         <button type="button" class="banner-hit" aria-label="View banner" onclick={(event) => openFull('banner', event)}></button>
       {/if}
     </div>

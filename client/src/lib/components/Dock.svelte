@@ -372,7 +372,7 @@
         {#if person.profileEffect}<ProfileEffect kind={person.profileEffect} />{/if}
         <div class="pop-banner" style="background:{person.bannerColor || person.accentColor || shades[0]}">
           {#if person.bannerUrl}
-            <Photo url={person.bannerUrl} fill focus={bannerFocus(person)} />
+            <Photo url={person.bannerUrl} fill pan focus={bannerFocus(person)} />
             <button type="button" class="banner-hit" aria-label="View banner" onclick={() => (full = 'banner')}></button>
           {/if}
           <button class="dock-close" title="Close" onclick={() => (ui.dock = '')}><X size={16} /></button>

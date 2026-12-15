@@ -144,6 +144,23 @@ export function bannerFocus(user) {
   return axis(pos && pos.x) + '% ' + axis(pos && pos.y) + '%';
 }
 
+export function bannerLayout(boxW, boxH, natW, natH) {
+  const frameW = Math.max(1, Number(boxW) || 1);
+  const frameH = Math.max(1, Number(boxH) || 1);
+  const imageW = Math.max(1, Number(natW) || 1);
+  const imageH = Math.max(1, Number(natH) || 1);
+  const cover = Math.max(frameW / imageW, frameH / imageH);
+  const scale = Math.max(cover, (frameW * 1.28) / imageW, (frameH * 1.28) / imageH);
+  const width = imageW * scale;
+  const height = imageH * scale;
+  return {
+    width,
+    height,
+    extraX: Math.max(0, width - frameW),
+    extraY: Math.max(0, height - frameH),
+  };
+}
+
 export function playingName(user) {
   const value = user && user.activity;
   if (!value) return '';
