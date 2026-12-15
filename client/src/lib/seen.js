@@ -32,6 +32,24 @@ function zoneOf(user) {
   }
 }
 
+export function deviceZone() {
+  try {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    if (!zone) return '';
+    new Intl.DateTimeFormat('en-US', { timeZone: zone });
+    return zone;
+  } catch {
+    return '';
+  }
+}
+
+export function followsDevice(user) {
+  if (!user) return true;
+  if (user.timezoneAuto === true) return true;
+  if (user.timezoneAuto === false) return false;
+  return !String(user.timezone || '').trim();
+}
+
 export function zoneTag(timeZone, now = Date.now()) {
   const options = { hour: 'numeric', timeZoneName: 'short' };
   if (timeZone) options.timeZone = timeZone;
@@ -44,8 +62,11 @@ export function zoneTag(timeZone, now = Date.now()) {
 }
 
 function clockOptions(timeZone) {
-  const options = { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' };
-  if (timeZone) options.timeZone = timeZone;
+  const options = { hour: 'numeric', minute: '2-digit' };
+  if (timeZone) {
+    options.timeZone = timeZone;
+    options.timeZoneName = 'short';
+  }
   return options;
 }
 
@@ -70,8 +91,11 @@ export function profileSeen(user, now = Date.now()) {
   if (!hidden && at) {
     const d = new Date(at);
     if (!Number.isNaN(d.getTime())) {
-      const options = { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' };
-      if (timeZone) options.timeZone = timeZone;
+      const options = { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' };
+      if (timeZone) {
+        options.timeZone = timeZone;
+        options.timeZoneName = 'short';
+      }
       return d.toLocaleString(locale.code, options);
     }
   }

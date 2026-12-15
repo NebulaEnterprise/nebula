@@ -3337,6 +3337,7 @@ function publicUser(u, viewer) {
     occupation: cleanDetail(u.occupation, 40),
     relationship: RELATIONSHIP_CHOICES.has(u.relationship) ? u.relationship : '',
     timezone: cleanTimezone(u.timezone),
+    timezoneAuto: self ? u.timezoneAuto === true : undefined,
     aliases: Array.isArray(u.aliases) ? u.aliases.slice(0, 10) : [],
     status: seen.status,
     statusChoice: self ? (u.status || 'online') : undefined,
@@ -5145,9 +5146,17 @@ app.patch('/api/me', auth, (req, res) => {
   if (detailBody.languages !== undefined) req.user.languages = cleanLanguages(detailBody.languages);
   if (nextWebsite !== undefined) req.user.website = nextWebsite;
   if (detailBody.occupation !== undefined) req.user.occupation = cleanDetail(detailBody.occupation, 40);
-  if (detailBody.timezone !== undefined) {
+  if (detailBody.timezone !== undefined || detailBody.timezoneAuto !== undefined) {
     const zone = cleanTimezone(detailBody.timezone);
-    if (!String(detailBody.timezone || '').trim() || zone) req.user.timezone = zone;
+    const auto = detailBody.timezoneAuto === true || (detailBody.timezone !== undefined && !String(detailBody.timezone || '').trim() && detailBody.timezoneAuto !== false);
+    if (auto) {
+      req.user.timezoneAuto = true;
+      if (zone) req.user.timezone = zone;
+      else if (!String(detailBody.timezone || '').trim()) req.user.timezone = '';
+    } else if (zone) {
+      req.user.timezoneAuto = false;
+      req.user.timezone = zone;
+    }
   }
   if (nextRelationship !== undefined) req.user.relationship = nextRelationship;
   if (customStatus !== undefined) req.user.customStatus = String(customStatus).slice(0, 128);

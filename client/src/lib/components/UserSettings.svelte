@@ -4,7 +4,7 @@
   import { t, locale } from '../i18n.svelte.js';
   import { ui, nowClock, saveMe, logout, toast, saveRecovery, revealRecovery, savedAccounts, switchAccount, addAccount, saveStatus } from '../state.svelte.js';
   import { loadSecret } from '../vault.js';
-  import { profileSeen, zoneTag } from '../seen.js';
+  import { deviceZone, followsDevice, profileSeen, zoneTag } from '../seen.js';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
   import ColorWheel from './ColorWheel.svelte';
@@ -341,7 +341,7 @@
     songUrl: ui.me?.songUrl || '',
     songStart: ui.me?.songStart ? formatStamp(ui.me.songStart) : '',
     songAutoplay: !!ui.me?.songAutoplay,
-    timezone: ui.me?.timezone || '',
+    timezone: followsDevice(ui.me) ? '' : (ui.me?.timezone || ''),
   });
 
   const fonts = [
@@ -897,7 +897,8 @@
         toast('Pick a birthday that has already happened.');
         return;
       }
-      const body = { ...form, aboutMe: aboutDraft, songUrl, songStart: parseStamp(form.songStart) };
+      const autoZone = !form.timezone;
+      const body = { ...form, aboutMe: aboutDraft, songUrl, songStart: parseStamp(form.songStart), timezone: autoZone ? deviceZone() : form.timezone, timezoneAuto: autoZone };
       for (const field of ['avatarUrl', 'bannerUrl']) {
         if (String(body[field] || '').startsWith('blob:')) body[field] = savedUrl[field] || '';
       }
@@ -1534,7 +1535,7 @@
                     <option value={zone.value}>{zone.label}</option>
                   {/each}
                 </select>
-                <p class="hint">{t('Shown on your profile. Last seen uses this timezone.')}</p>
+                <p class="hint">{t('Nebula detects the timezone on this device. Pick one here if you want a different zone. Last seen uses it.')}</p>
               </div>
               <div class="field"><label class="with-icon"><Languages size={14} /> {t('Languages')}</label><input bind:value={form.languages} maxlength="80" placeholder="EN, NL, AR" /><p class="hint">{t('Separate languages with commas.')}</p></div>
               <div class="field"><label class="with-icon"><Link size={14} /> {t('Website')}</label><input bind:value={form.website} maxlength="200" placeholder="https://example.com" /></div>
@@ -1714,7 +1715,7 @@
               </section>
               <ProfileFacts birthday={form.birthday} showZodiac={form.showZodiac} location={form.location} languages={form.languages} website={form.website} occupation={form.occupation} relationship={form.relationship} />
               <section class="profile-panel">
-                <div class="profile-row"><span><Clock size={14} /> {t('Last seen')}</span><strong>{profileSeen({ ...ui.me, timezone: form.timezone }, nowClock.t)}</strong></div>
+                <div class="profile-row"><span><Clock size={14} /> {t('Last seen')}</span><strong>{profileSeen({ ...ui.me, timezone: form.timezone || deviceZone() }, nowClock.t)}</strong></div>
               </section>
               <div class="pop-meta">
                 <div>

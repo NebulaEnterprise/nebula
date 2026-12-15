@@ -4,6 +4,7 @@ import { connectGateway, disconnectGateway, gatewayReady, gatewayStale, onGatewa
 import { getPasskey } from './webauthn.js';
 import { fileKind } from './media.js';
 import { PERM, hasBit, inviteCodeFromUrl, inviteLink, shortBio, stripInviteText } from './format.js';
+import { deviceZone, followsDevice } from './seen.js';
 import { rememberServer } from './serverface.js';
 import { playEvent, unlockAudio, notifySounds } from './sounds.js';
 import { prefs, inQuietHours, ignoredUser, noteSessionCount } from './prefs.svelte.js';
@@ -253,6 +254,7 @@ export async function boot() {
           return;
         }
         ui.me = takeMe(data.user);
+        syncDeviceZone().catch(() => {});
         if (noteSessionCount(data.user && data.user.sessionCount)) toast('A new sign-in was added to this account');
         try { rememberAccount(data.user, token); } catch (_) {}
         publishBox().catch(() => {});
@@ -322,6 +324,7 @@ async function finishLogin(data) {
   rememberAccount(data.user, data.token);
   localStorage.setItem('dc_token', data.token);
   ui.me = takeMe(data.user);
+  syncDeviceZone().catch(() => {});
   ui.addingAccount = false;
   ui.mfa = null;
   ui.auth = 'login';
@@ -549,6 +552,7 @@ export async function verify(code) {
   rememberAccount(data.user, data.token);
   localStorage.setItem('dc_token', data.token);
   ui.me = takeMe(data.user);
+  syncDeviceZone().catch(() => {});
   ui.addingAccount = false;
   ui.pending = null;
   await reconnectGateway();
@@ -626,6 +630,7 @@ async function activateSaved(row) {
   try {
     const data = await api('/api/me');
     ui.me = takeMe(data.user);
+    syncDeviceZone().catch(() => {});
     rememberAccount(data.user, row.token);
     warmMedia([data.user?.avatarUrl, data.user?.bannerUrl]);
     primeMedia([data.user?.avatarUrl, data.user?.bannerUrl]);
@@ -4945,10 +4950,29 @@ export async function saveBio(text) {
   return next;
 }
 
+export async function syncDeviceZone() {
+  if (!ui.me || !followsDevice(ui.me)) return;
+  const detected = deviceZone();
+  if (!detected) return;
+  if (ui.me.timezone === detected && ui.me.timezoneAuto === true) return;
+  const id = ui.me.id;
+  ui.me = { ...ui.me, timezone: detected, timezoneAuto: true };
+  ui.members = ui.members.map((member) => member.id === id ? { ...member, timezone: detected } : member);
+  if (ui.popout?.user?.id === id) ui.popout = { ...ui.popout, user: { ...ui.popout.user, timezone: detected } };
+  try {
+    const data = await api('/api/me', { method: 'PATCH', body: { timezone: detected, timezoneAuto: true } });
+    if (!ui.me || ui.me.id !== id || ui.me.timezoneAuto === false) return;
+    const zone = data.user?.timezone || detected;
+    ui.me = takeMe({ ...ui.me, ...(data.user || {}), timezone: zone, timezoneAuto: data.user?.timezoneAuto !== false });
+    ui.members = ui.members.map((member) => member.id === id ? { ...member, timezone: zone } : member);
+    if (ui.popout?.user?.id === id) ui.popout = { ...ui.popout, user: { ...ui.popout.user, timezone: zone } };
+  } catch (_) {}
+}
+
 export async function saveMe(body) {
   const previous = ui.me;
   const pending = { ...ui.me };
-  for (const key of ['displayName', 'username', 'aliases', 'pronouns', 'bio', 'aboutMe', 'birthday', 'showZodiac', 'location', 'languages', 'website', 'occupation', 'relationship', 'customStatus', 'status', 'nameEffect', 'nameFont', 'profileEffect', 'profileStyle', 'avatarColor', 'accentColor', 'showcaseServerId', 'showcaseBadge', 'songUrl', 'songStart', 'songAutoplay', 'timezone']) {
+  for (const key of ['displayName', 'username', 'aliases', 'pronouns', 'bio', 'aboutMe', 'birthday', 'showZodiac', 'location', 'languages', 'website', 'occupation', 'relationship', 'customStatus', 'status', 'nameEffect', 'nameFont', 'profileEffect', 'profileStyle', 'avatarColor', 'accentColor', 'showcaseServerId', 'showcaseBadge', 'songUrl', 'songStart', 'songAutoplay', 'timezone', 'timezoneAuto']) {
     if (body[key] !== undefined) pending[key] = body[key];
   }
   if (Array.isArray(body.shownBadges)) pending.shownBadges = body.shownBadges;
@@ -4973,6 +4997,8 @@ export async function saveMe(body) {
     nameFont: data.user?.nameFont ?? body.nameFont ?? previous?.nameFont ?? '',
     profileStyle: data.user?.profileStyle || body.profileStyle || previous?.profileStyle || 'gradient',
     nameColors: data.user?.nameColors?.length ? data.user.nameColors : (body.nameColors || previous?.nameColors || []),
+    timezone: data.user?.timezone || body.timezone || previous?.timezone || '',
+    timezoneAuto: typeof data.user?.timezoneAuto === 'boolean' ? data.user.timezoneAuto : body.timezoneAuto === true,
   });
   ui.members = ui.members.map((member) => member.id === ui.me.id ? { ...member, ...ui.me } : member);
   if (ui.popout?.user?.id === ui.me.id) {
