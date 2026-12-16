@@ -95,8 +95,24 @@ function snapMediaSize(value) {
 const STILL_STORE = 'nebula-stills';
 
 function assetId(ref) {
-  const match = String(ref || '').split('?')[0].match(/\/uploads\/([^/]+?)(?:\.(gif|png|jpe?g|webp))?$/i);
-  return match ? match[1] : '';
+  const clean = String(ref || '').split('?')[0];
+  const upload = clean.match(/\/uploads\/([^/]+?)(?:\.(gif|png|jpe?g|webp))?$/i);
+  if (upload) return upload[1];
+  const banner = clean.match(/\/banners\/([^/]+)\/([^/]+)$/i);
+  if (!banner) return '';
+  const stem = banner[2].replace(/\.(?:still\.png|(?:s)?(?:32|128|512)\.gif|gif|png|jpe?g|webp)$/i, '');
+  return stem ? 'banner:' + banner[1] + '/' + stem : '';
+}
+
+export function bannerFile(url, suffix) {
+  const raw = String(url || '');
+  if (!raw || raw.startsWith('blob:') || raw.startsWith('data:')) return raw;
+  const clean = raw.split(/[?#]/)[0];
+  if (!/\/banners\/.+\.gif$/i.test(clean) && !/\/banners\/.+\.(?:still\.png|(?:s)?(?:32|128|512)\.gif)$/i.test(clean)) return '';
+  const bare = clean.replace(/\.(?:still\.png|(?:s)?(?:32|128|512)\.gif)$/i, '.gif');
+  if (!/\.gif$/i.test(bare)) return '';
+  if (!suffix) return bare;
+  return bare.replace(/\.gif$/i, suffix);
 }
 
 export function readStill(ref) {
@@ -236,10 +252,14 @@ export function bannerGif(url) {
   return clean.replace(/\.(?:s)?(?:32|128|512)\.gif$/i, '.gif');
 }
 
+function bannerMotion(url) {
+  return /\/banners\/.+\.gif(\?|#|$)/i.test(String(url || ''));
+}
+
 export function warmMedia(urls) {
   const set = new Set([...(urls || []), ...savedMedia()]);
   for (const url of set) {
-    if (url && !isSongFile(url)) resolveMedia(url);
+    if (url && !isSongFile(url) && !bannerMotion(url)) resolveMedia(url);
   }
 }
 
@@ -270,9 +290,10 @@ function decodeSrc(src) {
 
 export function primeMedia(urls) {
   const list = Array.isArray(urls) ? urls : [urls];
-  return Promise.all(list.filter((url) => url && !isSongFile(url)).map(async (url) => {
+  return Promise.all(list.filter((url) => url && !isSongFile(url) && !bannerMotion(url)).map(async (url) => {
     const src = await resolveMedia(bannerGif(url));
     if (!src) return '';
+    if (/\.gif(\?|#|$)/i.test(bannerGif(url))) return src;
     return decodeSrc(src);
   }));
 }

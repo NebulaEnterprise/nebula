@@ -1,11 +1,16 @@
 <script>
-  import { bannerGif, fileUrl, pinnedSrc, resolveMedia, primeMedia, mediaReady } from '../api.js';
+  import { bannerFile, bannerGif, fileUrl, pinnedSrc, resolveMedia, mediaReady } from '../api.js';
   import { bannerLayout } from '../format.js';
 
   let { url = '', fill = false, focus = '', pan = false } = $props();
   let src = $state('');
+  let poster = $state('');
   let ready = $state(false);
   let node = $state(null);
+  let cardTry = 0;
+  let usedFull = false;
+  let view = 0;
+  let retryTimer = 0;
 
   function place() {
     const img = node;
@@ -56,26 +61,60 @@
     }
   }
 
+  function calm() {
+    return pan && typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  function load(target) {
+    if (!target) return Promise.resolve('');
+    const straight = direct(target);
+    if (straight) return Promise.resolve(straight);
+    return resolveMedia(target);
+  }
+
   $effect(() => {
-    const current = bannerGif(url);
+    const source = String(url || '');
+    const mine = ++view;
     let stop = false;
+    cardTry = 0;
+    usedFull = false;
+    poster = '';
+    src = '';
+    ready = false;
+    const banner = pan && /\/banners\/.+\.gif(\?|#|$)/i.test(source);
+    const current = banner ? bannerFile(source, '.512.gif') : bannerGif(source);
     const paint = () => {
       if (stop) return;
       show(direct(current));
     };
-    if (motion(current) && !current.startsWith('blob:') && !current.startsWith('data:')) {
-      primeMedia(current).then((next) => { if (!stop) show(next); });
+    if (banner) {
+      load(bannerFile(source, '.still.png')).then((next) => { if (!stop && next) poster = next; });
+      if (!calm()) {
+        load(current).then((next) => {
+          if (stop || mine !== view) return;
+          if (next) show(next);
+          else failed();
+        });
+      }
+    } else if (motion(current) && !current.startsWith('blob:') && !current.startsWith('data:')) {
+      load(current).then((next) => { if (!stop && next) show(next); });
     } else {
       paint();
       if (current && !direct(current)) resolveMedia(current).then((next) => { if (!stop) show(next); });
     }
     const onReady = () => {
-      if (motion(current)) primeMedia(current).then((next) => { if (!stop) show(next); });
+      if (stop) return;
+      if (banner) {
+        if (!calm()) load(bannerFile(source, '.512.gif')).then((next) => { if (!stop && next) show(next); });
+        return;
+      }
+      if (motion(current)) load(current).then((next) => { if (!stop && next) show(next); });
       else paint();
     };
     navigator.serviceWorker?.addEventListener('controllerchange', onReady);
     return () => {
       stop = true;
+      clearTimeout(retryTimer);
       navigator.serviceWorker?.removeEventListener('controllerchange', onReady);
     };
   });
@@ -95,13 +134,39 @@
   });
 
   function failed() {
-    const current = bannerGif(url);
+    const source = String(url || '');
+    const mine = view;
+    const banner = pan && /\/banners\/.+\.gif(\?|#|$)/i.test(source);
+    if (banner && !calm()) {
+      if (cardTry < 1) {
+        cardTry += 1;
+        src = '';
+        ready = false;
+        clearTimeout(retryTimer);
+        retryTimer = setTimeout(() => {
+          if (mine !== view) return;
+          load(bannerFile(source, '.512.gif')).then((next) => {
+            if (mine !== view) return;
+            if (next) show(next);
+            else failed();
+          });
+        }, 900);
+        return;
+      }
+      if (!usedFull) {
+        usedFull = true;
+        load(bannerGif(source)).then((next) => { if (mine === view && next) show(next); });
+      }
+      return;
+    }
+    const current = bannerGif(source);
     if (!current || current.startsWith('blob:') || current.startsWith('data:')) return;
     resolveMedia(current).then((next) => show(next));
   }
 </script>
 
-{#if src}<img bind:this={node} class:fill class:pan class:ready src={src} alt="" style:object-position={pan ? undefined : (focus || 'center')} decoding={ready ? 'sync' : 'async'} onload={() => { ready = true; place(); }} onerror={failed} />{/if}
+{#if poster}<img class="fill poster ready" src={poster} alt="" style:object-position={focus || 'center'} onerror={() => (poster = '')} />{/if}
+{#if src}<img bind:this={node} class:fill class:pan class:ready class:motion={pan} src={src} alt="" style:object-position={pan ? undefined : (focus || 'center')} decoding="async" onload={() => { ready = true; place(); }} onerror={failed} />{/if}
 
 <style>
   img.fill {

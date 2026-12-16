@@ -2907,6 +2907,10 @@ html.paint-mention .mention {
 .look-av img { width: 100%; height: 100%; max-width: none; object-fit: cover; display: block; transform: scale(1.28); }
 .look-banner, .preview-banner, .pop-banner {
   position: relative; overflow: hidden; background: var(--brand); flex-shrink: 0;
+  contain: paint;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pop-banner img.motion, .look-banner img.motion, .preview-banner img.motion { display: none; }
 }
 .pop-banner img, .look-banner img, .account-banner img {
   opacity: 0;

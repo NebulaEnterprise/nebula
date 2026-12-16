@@ -2855,6 +2855,7 @@ async function saveProfileFile(user, slot, buf, ext) {
   const name = 'r2-' + Date.now().toString(36) + '-' + crypto.randomBytes(4).toString('hex') + ext;
   const rel = bucket + '/' + user.id + '/' + name;
   const cfg = r2Config();
+  const folder = path.join(FILES_DIR, bucket, user.id);
   let url = '/files/' + rel;
   if (cfg) {
     try {
@@ -2866,7 +2867,6 @@ async function saveProfileFile(user, slot, buf, ext) {
       throw error;
     }
   } else {
-    const folder = path.join(FILES_DIR, bucket, user.id);
     fs.mkdirSync(folder, { recursive: true });
     fs.writeFileSync(path.join(folder, name), buf);
   }
@@ -2874,6 +2874,7 @@ async function saveProfileFile(user, slot, buf, ext) {
   const pathKey = slot === 'avatar' ? 'avatarPath' : 'bannerPath';
   user[pathKey] = cfg ? '' : rel;
   user[urlKey] = url;
+  if (slot === 'banner' && ext === '.gif') scheduleBannerDerivatives(cfg ? '' : path.join(folder, name), buf, cfg ? rel : '');
   return { path: user[pathKey], url };
 }
 
@@ -4748,17 +4749,98 @@ function stillPng(gif, max) {
   return encodePNG(box.w, box.h, rgba);
 }
 
-function sizedGif(gif, max) {
+function blitGifFrame(canvas, width, height, frame) {
+  for (let y = 0; y < frame.height; y++) {
+    const dy = frame.top + y;
+    if (dy < 0 || dy >= height) continue;
+    for (let x = 0; x < frame.width; x++) {
+      const dx = frame.left + x;
+      if (dx < 0 || dx >= width) continue;
+      const idx = frame.indexes[y * frame.width + x];
+      if (idx === frame.transparent) continue;
+      const p = idx * 3;
+      const o = (dy * width + dx) * 4;
+      canvas[o] = frame.palette ? frame.palette[p] : 0;
+      canvas[o + 1] = frame.palette ? frame.palette[p + 1] : 0;
+      canvas[o + 2] = frame.palette ? frame.palette[p + 2] : 0;
+      canvas[o + 3] = 255;
+    }
+  }
+}
+
+function settleGifFrame(canvas, width, height, frame, previous) {
+  if (frame.dispose === 2) {
+    for (let y = 0; y < frame.height; y++) {
+      const dy = frame.top + y;
+      if (dy < 0 || dy >= height) continue;
+      canvas.fill(0, (dy * width + frame.left) * 4, (dy * width + frame.left + frame.width) * 4);
+    }
+  } else if (frame.dispose === 3 && previous) {
+    previous.copy(canvas);
+  }
+}
+
+function posterPng(gif, max) {
+  if (!gif || !gif.frames.length) return null;
+  const canvas = Buffer.alloc(gif.width * gif.height * 4);
+  blitGifFrame(canvas, gif.width, gif.height, gif.frames[0]);
   const box = fitBox(gif.width, gif.height, max);
-  if (box.w === gif.width && box.h === gif.height) return null;
-  const frames = composite(gif).map((frame) => ({
-    rgba: scaleRGBA(frame.rgba, gif.width, gif.height, box.w, box.h),
-    delay: frame.delay,
-  }));
+  return encodePNG(box.w, box.h, scaleRGBA(canvas, gif.width, gif.height, box.w, box.h));
+}
+
+function cardGif(gif, max) {
+  const box = fitBox(gif.width, gif.height, max);
+  if (!gif || box.w === gif.width && box.h === gif.height) return null;
+  const canvas = Buffer.alloc(gif.width * gif.height * 4);
+  let previous = null;
+  const frames = [];
+  for (const frame of gif.frames) {
+    if (frame.dispose === 3) previous = Buffer.from(canvas);
+    blitGifFrame(canvas, gif.width, gif.height, frame);
+    frames.push({ rgba: scaleRGBA(canvas, gif.width, gif.height, box.w, box.h), delay: frame.delay });
+    settleGifFrame(canvas, gif.width, gif.height, frame, previous);
+    if (frame.dispose === 3) previous = null;
+  }
   return encodeGif(box.w, box.h, frames);
 }
 
+function sizedGif(gif, max) {
+  return cardGif(gif, max);
+}
+
 const BANNER_GIF_SIZES = [32, 128, 512];
+const bannerJobs = new Set();
+
+function scheduleBannerDerivatives(file, source, cloudKey) {
+  const token = file || cloudKey;
+  if (!token || bannerJobs.has(token)) return;
+  const stillName = file ? file.replace(/\.gif$/i, '.still.png') : '';
+  const cardName = file ? file.replace(/\.gif$/i, '.512.gif') : '';
+  if (file && fs.existsSync(stillName) && fs.existsSync(cardName)) return;
+  bannerJobs.add(token);
+  setImmediate(async () => {
+    try {
+      const buf = source || (file ? fs.readFileSync(file) : null);
+      const gif = buf && decodeGif(buf);
+      if (!gif) return;
+      const png = posterPng(gif, 512);
+      let card = cardGif(gif, 512);
+      if (!card) card = buf;
+      if (file) {
+        if (png && !fs.existsSync(stillName)) fs.writeFileSync(stillName, png);
+        if (card && card.length && !fs.existsSync(cardName)) fs.writeFileSync(cardName, card);
+      }
+      const cfg = cloudKey ? r2Config() : null;
+      if (cfg && cloudKey) {
+        if (png) await r2Put(cfg, cloudKey.replace(/\.gif$/i, '.still.png'), png, 'image/png');
+        if (card && card.length) await r2Put(cfg, cloudKey.replace(/\.gif$/i, '.512.gif'), card, 'image/gif');
+      }
+    } catch (err) {
+      console.log('Banner preview stayed on the original. ' + (err.message || err));
+    }
+    bannerJobs.delete(token);
+  });
+}
 
 function writeBannerSizes(file) {
   const gif = decodeGif(fs.readFileSync(file));
@@ -5057,15 +5139,21 @@ app.use('/files', allowMedia, (req, res, next) => {
   const pathname = decodeURIComponent(String(req.path || '').split('?')[0]);
   const parts = pathname.split('/');
   const base = parts[parts.length - 1] || '';
-  const sized = base.match(/^(.+?)\.(?:s)?(?:32|128|512)\.gif$/i);
-  if (parts[1] !== 'banners' || !sized || !/^[A-Za-z0-9_-]+$/.test(parts[2] || '')) return next();
+  if (parts[1] !== 'banners' || !/^[A-Za-z0-9_-]+$/.test(parts[2] || '')) return next();
   const dir = path.join(FILES_DIR, 'banners', parts[2]);
-  const original = path.join(dir, sized[1] + '.gif');
+  const still = base.match(/^(.+?)\.still\.png$/i);
+  const sized = base.match(/^(.+?)\.(?:s)?(?:32|128|512)\.gif$/i);
+  if (!still && !sized) return next();
+  const stem = (still || sized)[1];
+  const original = path.join(dir, stem + '.gif');
   const requested = path.join(dir, base);
-  const file = fs.existsSync(original) ? original : (fs.existsSync(requested) ? requested : '');
-  if (!file) return next();
-  res.type('image/gif');
-  res.sendFile(file);
+  if (fs.existsSync(original) && !fs.existsSync(requested)) scheduleBannerDerivatives(original);
+  if (!fs.existsSync(requested)) {
+    res.set('Cache-Control', 'no-store');
+    return res.status(404).end();
+  }
+  res.type(still ? 'image/png' : 'image/gif');
+  res.sendFile(requested);
 }, express.static(FILES_DIR, { maxAge: '365d', immutable: true, acceptRanges: true }));
 
 function safeUploadPath(req) {
