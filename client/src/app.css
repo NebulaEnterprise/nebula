@@ -2909,9 +2909,6 @@ html.paint-mention .mention {
   position: relative; overflow: hidden; background: var(--brand); flex-shrink: 0;
   contain: paint;
 }
-@media (prefers-reduced-motion: reduce) {
-  .pop-banner img.motion, .look-banner img.motion, .preview-banner img.motion { display: none; }
-}
 .pop-banner img, .look-banner img, .account-banner img {
   opacity: 0;
   transition: opacity 140ms linear;

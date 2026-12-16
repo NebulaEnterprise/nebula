@@ -447,6 +447,7 @@
   }
   let savedUrl = { avatarUrl: '', bannerUrl: '' };
   const inflight = { avatarUrl: null, bannerUrl: null };
+  const pictureTicket = { avatarUrl: 0, bannerUrl: 0 };
 
   function paintPicture(field, url) {
     if (ui.me) ui.me = { ...ui.me, [field]: url };
@@ -553,6 +554,7 @@
     const label = kind === 'banner' ? 'Banner' : 'Profile picture';
     if (!file) return;
     const previous = String(form[field] || '');
+    const ticket = ++pictureTicket[field];
     const preview = URL.createObjectURL(file);
     form[field] = preview;
     paintPicture(field, preview);
@@ -575,17 +577,20 @@
         headers: { 'Content-Type': body.type || file.type || 'application/octet-stream' },
       });
       if (!data.url) throw new Error('The picture did not save');
-      pinMedia(data.url, body);
+      if (ticket !== pictureTicket[field]) return;
+      pinMedia(data.url, isGif ? file : body);
       const placed = kind === 'banner' ? { x: 50, y: 50 } : null;
       if (placed) paintBannerPos(placed);
       if (!data.user || data.user[field] !== data.url || placed) {
         await api('/api/me', { method: 'PATCH', body: placed ? { [field]: data.url, bannerPos: placed } : { [field]: data.url } });
       }
+      if (ticket !== pictureTicket[field]) return;
       savedUrl[field] = data.url;
       form[field] = data.url;
       paintPicture(field, data.url);
       toast(label + ' added');
     })().catch((err) => {
+      if (ticket !== pictureTicket[field]) return;
       savedUrl[field] = '';
       const back = previous.startsWith('blob:') ? '' : previous;
       form[field] = back;

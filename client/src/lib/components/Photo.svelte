@@ -1,16 +1,13 @@
 <script>
-  import { bannerFile, bannerGif, fileUrl, pinnedSrc, resolveMedia, mediaReady } from '../api.js';
+  import { bannerGif, fileUrl, pinnedSrc, resolveMedia, mediaReady } from '../api.js';
   import { bannerLayout } from '../format.js';
 
   let { url = '', fill = false, focus = '', pan = false } = $props();
   let src = $state('');
-  let poster = $state('');
   let ready = $state(false);
+  let placed = $state(false);
   let node = $state(null);
-  let cardTry = 0;
-  let usedFull = false;
   let view = 0;
-  let retryTimer = 0;
 
   function place() {
     const img = node;
@@ -34,11 +31,7 @@
     img.style.top = (-layout.extraY * y / 100) + 'px';
     img.style.right = 'auto';
     img.style.bottom = 'auto';
-  }
-
-  function motion(value) {
-    const raw = String(value || '');
-    return /\.gif(\?|#|$)/i.test(raw) || /\/uploads\/a_/i.test(raw);
+    placed = true;
   }
 
   function direct(value) {
@@ -52,69 +45,38 @@
 
   function show(next) {
     if (!next) return;
-    const known = mediaReady(next);
-    if (next !== src) {
-      ready = known;
-      src = next;
-    } else if (known) {
-      ready = true;
+    if (next === src) {
+      ready = ready || mediaReady(next);
+      return;
     }
-  }
-
-  function calm() {
-    return pan && typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
-
-  function load(target) {
-    if (!target) return Promise.resolve('');
-    const straight = direct(target);
-    if (straight) return Promise.resolve(straight);
-    return resolveMedia(target);
+    placed = false;
+    src = next;
+    ready = next.startsWith('blob:') || next.startsWith('data:') || mediaReady(next);
   }
 
   $effect(() => {
     const source = String(url || '');
     const mine = ++view;
     let stop = false;
-    cardTry = 0;
-    usedFull = false;
-    poster = '';
-    src = '';
-    ready = false;
-    const banner = pan && /\/banners\/.+\.gif(\?|#|$)/i.test(source);
-    const current = banner ? bannerFile(source, '.512.gif') : bannerGif(source);
-    const paint = () => {
-      if (stop) return;
-      show(direct(current));
-    };
-    if (banner) {
-      load(bannerFile(source, '.still.png')).then((next) => { if (!stop && next) poster = next; });
-      if (!calm()) {
-        load(current).then((next) => {
-          if (stop || mine !== view) return;
-          if (next) show(next);
-          else failed();
-        });
-      }
-    } else if (motion(current) && !current.startsWith('blob:') && !current.startsWith('data:')) {
-      load(current).then((next) => { if (!stop && next) show(next); });
-    } else {
-      paint();
-      if (current && !direct(current)) resolveMedia(current).then((next) => { if (!stop) show(next); });
+    const target = bannerGif(source);
+    if (!target) {
+      src = '';
+      ready = false;
+      placed = false;
+      return;
     }
+    const straight = direct(target);
+    if (straight) show(straight);
+    else resolveMedia(target).then((next) => { if (!stop && mine === view) show(next); });
     const onReady = () => {
-      if (stop) return;
-      if (banner) {
-        if (!calm()) load(bannerFile(source, '.512.gif')).then((next) => { if (!stop && next) show(next); });
-        return;
-      }
-      if (motion(current)) load(current).then((next) => { if (!stop && next) show(next); });
-      else paint();
+      if (stop || mine !== view) return;
+      const again = direct(bannerGif(source));
+      if (again) show(again);
+      else resolveMedia(bannerGif(source)).then((next) => { if (!stop && mine === view) show(next); });
     };
     navigator.serviceWorker?.addEventListener('controllerchange', onReady);
     return () => {
       stop = true;
-      clearTimeout(retryTimer);
       navigator.serviceWorker?.removeEventListener('controllerchange', onReady);
     };
   });
@@ -134,39 +96,14 @@
   });
 
   function failed() {
-    const source = String(url || '');
-    const mine = view;
-    const banner = pan && /\/banners\/.+\.gif(\?|#|$)/i.test(source);
-    if (banner && !calm()) {
-      if (cardTry < 1) {
-        cardTry += 1;
-        src = '';
-        ready = false;
-        clearTimeout(retryTimer);
-        retryTimer = setTimeout(() => {
-          if (mine !== view) return;
-          load(bannerFile(source, '.512.gif')).then((next) => {
-            if (mine !== view) return;
-            if (next) show(next);
-            else failed();
-          });
-        }, 900);
-        return;
-      }
-      if (!usedFull) {
-        usedFull = true;
-        load(bannerGif(source)).then((next) => { if (mine === view && next) show(next); });
-      }
-      return;
-    }
-    const current = bannerGif(source);
-    if (!current || current.startsWith('blob:') || current.startsWith('data:')) return;
-    resolveMedia(current).then((next) => show(next));
+    const target = bannerGif(url);
+    if (!target || target.startsWith('blob:') || target.startsWith('data:')) return;
+    if (src && src.startsWith('blob:')) return;
+    resolveMedia(target).then((next) => show(next));
   }
 </script>
 
-{#if poster}<img class="fill poster ready" src={poster} alt="" style:object-position={focus || 'center'} onerror={() => (poster = '')} />{/if}
-{#if src}<img bind:this={node} class:fill class:pan class:ready class:motion={pan} src={src} alt="" style:object-position={pan ? undefined : (focus || 'center')} decoding="async" onload={() => { ready = true; place(); }} onerror={failed} />{/if}
+{#if src}<img bind:this={node} class:fill class:pan class:placed class:ready src={src} alt="" style:object-position={pan && !placed ? (focus || 'center') : undefined} decoding="async" onload={() => { ready = true; place(); }} onerror={failed} />{/if}
 
 <style>
   img.fill {
@@ -179,9 +116,15 @@
     display: block;
   }
   img.fill.pan {
-    object-fit: fill;
-    inset: auto;
+    object-fit: cover;
+    inset: 0;
+    width: 100%;
+    height: 100%;
     max-width: none;
     max-height: none;
+  }
+  img.fill.pan.placed {
+    object-fit: fill;
+    inset: auto;
   }
 </style>
