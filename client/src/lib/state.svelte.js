@@ -131,13 +131,9 @@ export function hasPerm(flag) {
   return hasBit(ui.serverPerms, flag);
 }
 
-let toastTimer = 0;
-export function toast(msg, stay) {
+export function toast(msg) {
   ui.toast = msg;
-  clearTimeout(toastTimer);
-  toastTimer = 0;
-  if (stay) return;
-  toastTimer = setTimeout(() => {
+  setTimeout(() => {
     if (ui.toast === msg) ui.toast = '';
   }, 2800);
 }

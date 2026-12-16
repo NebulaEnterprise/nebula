@@ -564,7 +564,6 @@
     const preview = URL.createObjectURL(file);
     if (heavy) {
       pictureNote = t('Adding banner, please wait');
-      toast(pictureNote, true);
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       if (ticket !== pictureTicket[field]) {
         URL.revokeObjectURL(preview);
@@ -1435,7 +1434,6 @@
                       {#if form.bannerUrl}<button type="button" onclick={() => clearPicture('banner')}>{t('Remove banner')}</button>{/if}
                       {#if form.avatarUrl}<button type="button" onclick={() => clearPicture('avatar')}>{t('Remove picture')}</button>{/if}
                     </div>
-                    {#if pictureNote}<p class="hint">{pictureNote}</p>{/if}
                   </div>
                 </div>
               {/if}
