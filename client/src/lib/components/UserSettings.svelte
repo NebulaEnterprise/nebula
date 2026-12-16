@@ -448,6 +448,7 @@
   let savedUrl = { avatarUrl: '', bannerUrl: '' };
   const inflight = { avatarUrl: null, bannerUrl: null };
   const pictureTicket = { avatarUrl: 0, bannerUrl: 0 };
+  let pictureNote = $state('');
 
   function paintPicture(field, url) {
     if (ui.me) ui.me = { ...ui.me, [field]: url };
@@ -557,12 +558,24 @@
     if (!file) return;
     const previous = String(form[field] || '');
     const ticket = ++pictureTicket[field];
+    const isGif = /image\/gif/i.test(file.type) || /\.gif$/i.test(file.name || '');
+    const isVideo = /video\/mp4/i.test(file.type) || /\.mp4$/i.test(file.name || '');
+    const heavy = kind === 'banner' && (isGif || isVideo || file.size > 1024 * 1024);
     const preview = URL.createObjectURL(file);
+    if (heavy) {
+      pictureNote = t('Adding banner, please wait');
+      toast(pictureNote, true);
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      if (ticket !== pictureTicket[field]) {
+        URL.revokeObjectURL(preview);
+        return;
+      }
+    } else if (kind === 'banner') {
+      pictureNote = '';
+    }
     form[field] = preview;
     paintPicture(field, preview);
     const job = (async () => {
-      const isGif = /image\/gif/i.test(file.type) || /\.gif$/i.test(file.name || '');
-      const isVideo = /video\/mp4/i.test(file.type) || /\.mp4$/i.test(file.name || '');
       let body = file;
       if (isVideo && file.size > 25 * 1024 * 1024) throw new Error('Videos can be up to 25 MB');
       if (isVideo) {
@@ -594,6 +607,7 @@
       savedUrl[field] = data.url;
       form[field] = data.url;
       paintPicture(field, data.url);
+      if (ticket === pictureTicket[field]) pictureNote = '';
       toast(label + ' added');
     })().catch((err) => {
       if (ticket !== pictureTicket[field]) return;
@@ -601,6 +615,7 @@
       const back = previous.startsWith('blob:') ? '' : previous;
       form[field] = back;
       paintPicture(field, back);
+      pictureNote = '';
       toast(err.message || 'Could not upload that picture');
     });
     inflight[field] = job;
@@ -1069,6 +1084,7 @@
               {:else}
                 <span class="acct-hero-wash"></span>
               {/if}
+              {#if pictureNote}<span class="banner-wait">{pictureNote}</span>{/if}
             </button>
           </div>
           <div class="acct-card">
@@ -1419,6 +1435,7 @@
                       {#if form.bannerUrl}<button type="button" onclick={() => clearPicture('banner')}>{t('Remove banner')}</button>{/if}
                       {#if form.avatarUrl}<button type="button" onclick={() => clearPicture('avatar')}>{t('Remove picture')}</button>{/if}
                     </div>
+                    {#if pictureNote}<p class="hint">{pictureNote}</p>{/if}
                   </div>
                 </div>
               {/if}
@@ -1684,7 +1701,7 @@
             {#if form.bannerUrl}
               <div class="pop-banner can-move" style="background:{form.accentColor || 'var(--brand)'}" role="button" tabindex="0" aria-label={t('Drag to reposition banner')} onpointerdown={startBannerDrag} onkeydown={nudgeBanner}>
                 <Photo url={form.bannerUrl} fill pan focus={bannerFocus(form)} />
-                <span class="banner-move">{t('Drag to reposition')}</span>
+                <span class="banner-move" class:wait={!!pictureNote}>{pictureNote || t('Drag to reposition')}</span>
               </div>
             {:else}
               <div class="pop-banner" style="background:{form.accentColor || 'var(--brand)'}"></div>

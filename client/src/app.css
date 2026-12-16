@@ -3014,6 +3014,14 @@ html.paint-mention .mention {
   background: rgba(0, 0, 0, 0.62); color: #fff;
   font-size: 12px; font-weight: 700; pointer-events: none;
 }
+.banner-move.wait, .banner-wait {
+  left: 50%; right: auto; top: 50%; transform: translate(-50%, -50%);
+  font-size: 13px; padding: 8px 12px; white-space: nowrap;
+}
+.banner-wait {
+  position: absolute; z-index: 2; border-radius: 8px;
+  background: rgba(0, 0, 0, 0.62); color: #fff; font-weight: 700; pointer-events: none;
+}
 .pop-add {
   position: absolute; top: 10px; right: 10px; z-index: 2;
   width: 36px; height: 36px; display: grid; place-items: center;
