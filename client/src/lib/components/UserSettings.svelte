@@ -476,10 +476,12 @@
   function startBannerDrag(event) {
     if (!form.bannerUrl || event.button > 0) return;
     const frame = event.currentTarget;
-    const img = frame.querySelector('img');
-    if (!img || !img.naturalWidth || !img.naturalHeight) return;
+    const img = frame.querySelector('img, video');
+    const natW = img && (img.naturalWidth || img.videoWidth);
+    const natH = img && (img.naturalHeight || img.videoHeight);
+    if (!img || !natW || !natH) return;
     const box = frame.getBoundingClientRect();
-    const layout = bannerLayout(box.width, box.height, img.naturalWidth, img.naturalHeight);
+    const layout = bannerLayout(box.width, box.height, natW, natH);
     const extraX = layout.extraX;
     const extraY = layout.extraY;
     if (extraX < 2 && extraY < 2) return;
@@ -531,7 +533,7 @@
   function openPicture(kind) {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = kind === 'banner' ? 'image/gif,image/png,image/jpeg,image/webp,.gif' : 'image/*';
+    input.accept = 'image/gif,image/png,image/jpeg,image/webp,video/mp4,.gif,.mp4';
     input.style.cssText = 'position:fixed;left:-1000px;top:0;width:1px;height:1px;opacity:0';
     let settled = false;
     const close = () => {
@@ -560,8 +562,12 @@
     paintPicture(field, preview);
     const job = (async () => {
       const isGif = /image\/gif/i.test(file.type) || /\.gif$/i.test(file.name || '');
+      const isVideo = /video\/mp4/i.test(file.type) || /\.mp4$/i.test(file.name || '');
       let body = file;
-      if (isGif && kind !== 'banner') {
+      if (isVideo && file.size > 25 * 1024 * 1024) throw new Error('Videos can be up to 25 MB');
+      if (isVideo) {
+        body = file;
+      } else if (isGif && kind !== 'banner') {
         body = await shrinkGif(file, { max: 160, frames: 12, colors: 32 });
       } else if (!isGif && file.size > 600 * 1024) {
         const small = await fileToDataUrl(file, {
@@ -578,7 +584,7 @@
       });
       if (!data.url) throw new Error('The picture did not save');
       if (ticket !== pictureTicket[field]) return;
-      pinMedia(data.url, isGif ? file : body);
+      pinMedia(data.url, isVideo || isGif ? file : body);
       const placed = kind === 'banner' ? { x: 50, y: 50 } : null;
       if (placed) paintBannerPos(placed);
       if (!data.user || data.user[field] !== data.url || placed) {

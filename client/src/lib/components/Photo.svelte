@@ -1,22 +1,25 @@
 <script>
-  import { bannerGif, fileUrl, pinnedSrc, resolveMedia, mediaReady } from '../api.js';
+  import { bannerGif, fileUrl, isProfileVideo, pinnedSrc, resolveMedia, mediaReady } from '../api.js';
   import { bannerLayout } from '../format.js';
 
   let { url = '', fill = false, focus = '', pan = false } = $props();
   let src = $state('');
   let ready = $state(false);
   let placed = $state(false);
+  let asVideo = $state(false);
   let node = $state(null);
   let view = 0;
 
   function place() {
     const img = node;
-    if (!pan || !img || !img.naturalWidth || !img.naturalHeight) return;
+    const natW = img && (img.naturalWidth || img.videoWidth);
+    const natH = img && (img.naturalHeight || img.videoHeight);
+    if (!pan || !img || !natW || !natH) return;
     const frame = img.parentElement;
     if (!frame) return;
     const box = frame.getBoundingClientRect();
     if (box.width < 2 || box.height < 2) return;
-    const layout = bannerLayout(box.width, box.height, img.naturalWidth, img.naturalHeight);
+    const layout = bannerLayout(box.width, box.height, natW, natH);
     const bits = String(focus || '50% 50%').trim().split(/\s+/);
     const axis = (value) => {
       const num = parseFloat(value);
@@ -39,6 +42,7 @@
     if (value.startsWith('blob:') || value.startsWith('data:') || value.startsWith('http://') || value.startsWith('https://')) return value;
     const pinned = pinnedSrc(value) || pinnedSrc(url);
     if (pinned) return pinned;
+    if (isProfileVideo(value) || isProfileVideo(url)) return fileUrl(value);
     if (navigator.serviceWorker?.controller) return fileUrl(value);
     return '';
   }
@@ -59,10 +63,12 @@
     const mine = ++view;
     let stop = false;
     const target = bannerGif(source);
+    asVideo = isProfileVideo(source);
     if (!target) {
       src = '';
       ready = false;
       placed = false;
+      asVideo = false;
       return;
     }
     const straight = direct(target);
@@ -96,17 +102,32 @@
   });
 
   function failed() {
+    if (src && src.startsWith('blob:') && !asVideo) {
+      asVideo = true;
+      ready = true;
+      return;
+    }
     const target = bannerGif(url);
     if (!target || target.startsWith('blob:') || target.startsWith('data:')) return;
     if (src && src.startsWith('blob:')) return;
     resolveMedia(target).then((next) => show(next));
   }
+
+  function loaded() {
+    ready = true;
+    place();
+    if (asVideo && node && node.play) node.play().catch(() => {});
+  }
 </script>
 
-{#if src}<img bind:this={node} class:fill class:pan class:placed class:ready src={src} alt="" style:object-position={pan && !placed ? (focus || 'center') : undefined} decoding="async" onload={() => { ready = true; place(); }} onerror={failed} />{/if}
+{#if src && asVideo}
+  <video bind:this={node} class:fill class:pan class:placed class:ready src={src} muted loop autoplay playsinline preload="auto" style:object-position={pan && !placed ? (focus || 'center') : undefined} onloadeddata={loaded} onerror={failed}></video>
+{:else if src}
+  <img bind:this={node} class:fill class:pan class:placed class:ready src={src} alt="" style:object-position={pan && !placed ? (focus || 'center') : undefined} decoding="async" onload={loaded} onerror={failed} />
+{/if}
 
 <style>
-  img.fill {
+  img.fill, video.fill {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -115,7 +136,7 @@
     object-fit: cover;
     display: block;
   }
-  img.fill.pan {
+  img.fill.pan, video.fill.pan {
     object-fit: cover;
     inset: 0;
     width: 100%;
@@ -123,7 +144,7 @@
     max-width: none;
     max-height: none;
   }
-  img.fill.pan.placed {
+  img.fill.pan.placed, video.fill.pan.placed {
     object-fit: fill;
     inset: auto;
   }

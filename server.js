@@ -5018,7 +5018,9 @@ app.post('/api/upload', auth, express.raw({ type: () => true, limit: '512mb' }),
   const ext = imageExt || videoExt;
   if (!ext) return res.status(400).json({ error: 'Use a photo or video' });
   if (videoExt && req.body.length > 25 * 1024 * 1024) return res.status(413).json({ error: 'Videos can be up to 25 MB' });
-  if (videoExt && (slot === 'avatar' || slot === 'banner')) return res.status(400).json({ error: 'Use a PNG, JPG, WEBP, or GIF' });
+  if (videoExt && (slot === 'avatar' || slot === 'banner') && videoExt !== '.mp4') {
+    return res.status(400).json({ error: 'Use an MP4, PNG, JPG, WEBP, or GIF' });
+  }
   if (slot === 'avatar' || slot === 'banner') {
     try {
       const saved = await saveProfileFile(req.user, slot, req.body, ext);
@@ -5154,7 +5156,14 @@ app.use('/files', allowMedia, (req, res, next) => {
   }
   res.type(still ? 'image/png' : 'image/gif');
   res.sendFile(requested);
-}, express.static(FILES_DIR, { maxAge: '365d', immutable: true, acceptRanges: true }));
+}, express.static(FILES_DIR, {
+  maxAge: '365d',
+  immutable: true,
+  acceptRanges: true,
+  setHeaders(res, filePath) {
+    if (filePath.endsWith('.mp4')) res.setHeader('Content-Type', 'video/mp4');
+  },
+}));
 
 function safeUploadPath(req) {
   const rel = decodeURIComponent(String(req.path || '').split('?')[0]).replace(/^\/+/, '');

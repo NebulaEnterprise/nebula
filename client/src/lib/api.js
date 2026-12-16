@@ -256,10 +256,14 @@ function bannerMotion(url) {
   return /\/banners\/.+\.gif(\?|#|$)/i.test(String(url || ''));
 }
 
+export function isProfileVideo(url) {
+  return /\.mp4(\?|#|$)/i.test(String(url || ''));
+}
+
 export function warmMedia(urls) {
   const set = new Set([...(urls || []), ...savedMedia()]);
   for (const url of set) {
-    if (url && !isSongFile(url) && !bannerMotion(url)) resolveMedia(url);
+    if (url && !isSongFile(url) && !bannerMotion(url) && !isProfileVideo(url)) resolveMedia(url);
   }
 }
 
@@ -290,7 +294,7 @@ function decodeSrc(src) {
 
 export function primeMedia(urls) {
   const list = Array.isArray(urls) ? urls : [urls];
-  return Promise.all(list.filter((url) => url && !isSongFile(url) && !bannerMotion(url)).map(async (url) => {
+  return Promise.all(list.filter((url) => url && !isSongFile(url) && !bannerMotion(url) && !isProfileVideo(url)).map(async (url) => {
     const src = await resolveMedia(bannerGif(url));
     if (!src) return '';
     if (/\.gif(\?|#|$)/i.test(bannerGif(url))) return src;
