@@ -1656,6 +1656,7 @@ function hydrateGuild(g) {
   if (g.id === OFFICIAL_ID) g.vanity = 'nebula';
   if (g.iconUrl == null) g.iconUrl = '';
   if (g.bannerUrl == null) g.bannerUrl = '';
+  if (g.tagline == null) g.tagline = '';
   if (!g.lockedUntil) g.lockedUntil = 0;
   if (!Array.isArray(g.webhooks)) g.webhooks = [];
   if (!Array.isArray(g.links)) g.links = [];
@@ -1888,6 +1889,7 @@ function publicServer(g, user) {
     icon: g.icon || (g.name || 'S').charAt(0).toUpperCase(),
     color: g.color || '#7c5cff',
     iconUrl: g.iconUrl || '',
+    tagline: g.tagline || '',
     about: g.about || '',
     owner: user ? isOwner(g, user) : false,
     permissions: user ? basePerms(g, user) : 0,
@@ -5700,6 +5702,7 @@ app.get('/api/channels', auth, (req, res) => {
     theme: g.theme || null,
     bannerUrl: g.bannerUrl || '',
     iconUrl: g.iconUrl || '',
+    tagline: g.tagline || '',
     tag: g.tag || '',
     onboarding: (g.onboarding && g.onboarding.enabled && g.members[req.user.id] && g.members[req.user.id].onboarded === false) ? g.onboarding : null,
     showLobby: !!g.showLobby,
@@ -7953,6 +7956,7 @@ function settingsView(g, user) {
     icon: g.icon,
     iconUrl: g.iconUrl || '',
     bannerUrl: g.bannerUrl || '',
+    tagline: g.tagline || '',
     tag: g.tag || '',
     tagIcon: g.tagIcon || '',
     vanity: g.id === OFFICIAL_ID ? 'nebula' : (g.vanity || ''),
@@ -8077,6 +8081,7 @@ app.post('/api/servers/:id/action', auth, (req, res) => {
     if (b.icon != null) g.icon = clip(b.icon, 2) || g.icon;
     if (b.iconUrl != null) g.iconUrl = clip(b.iconUrl, 2000000);
     if (b.bannerUrl != null) g.bannerUrl = clip(b.bannerUrl, 2000000);
+    if (b.tagline != null) g.tagline = clip(b.tagline, 64).trim();
     if (b.tag != null || b.tagIcon != null || b.vanity != null) {
       const nextTag = b.tag != null ? cleanTag(b.tag) : (g.tag || '');
       const nextIcon = b.tagIcon != null ? String(b.tagIcon || '') : (g.tagIcon || '');
@@ -8098,7 +8103,7 @@ app.post('/api/servers/:id/action', auth, (req, res) => {
         } else g.vanity = slug;
       }
     }
-    if (b.about != null) g.about = clip(b.about, 2000);
+    if (b.about != null) g.about = clip(b.about, 1024);
     if (b.showLobby != null) g.showLobby = !!b.showLobby;
     if (Array.isArray(b.links)) {
       g.links = b.links.slice(0, 8).map((item) => ({

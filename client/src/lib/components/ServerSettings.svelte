@@ -2,17 +2,16 @@
   import {
     X, Search, Image, Palette, Hash, Calendar, Smile, Sticker, UserRound, Bell, Shield,
     Flag, ScrollText, Trash2, Users, Crown, Ban, Bot, Webhook, DoorOpen, Plus, ChevronLeft,
-    Copy, Pencil, Clock, MoreHorizontal, GripVertical, ChevronUp, ChevronDown,
+    Copy, Pencil, Clock, MoreHorizontal, GripVertical, ChevronUp, ChevronDown, Upload, Info,
   } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Select from './Select.svelte';
-  import { ui, nowClock, guildAction, reloadSettings, toast, loadMembers, keepServerKey, serverInvite, openServer, hasPerm, placeChannel, orderedSections } from '../state.svelte.js';
+  import { ui, guildAction, reloadSettings, toast, loadMembers, keepServerKey, serverInvite, openServer, hasPerm, placeChannel, orderedSections } from '../state.svelte.js';
   import Events from './Events.svelte';
   import { newRoomKey, loadVault } from '../vault.js';
   import { PERM, PERM_GROUPS, TAG_ICONS, hasBit, setBit, initial } from '../format.js';
   import { readSmallImage } from '../image.js';
   import { api, webhookUrl } from '../api.js';
-  import { countsAsOnline } from '../seen.js';
 
   const SWATCHES = ['#f23f43', '#f97316', '#23a559', '#1abc9c', '#3b82f6', '#8b5cf6', '#ec4899', '#eab308'];
   const TAG_COLORS = ['#5865f2', '#57f287', '#fee75c', '#eb459e', '#ed4245', '#f47b67', '#9b59b6', '#3498db', '#e67e22', '#1abc9c'];
@@ -55,9 +54,12 @@
   let accent = $state(ui.settings?.theme?.accent || ui.settings?.color || '#7c6af7');
   let tint = $state(ui.settings?.theme?.tint || '');
   let about = $state(ui.settings?.about || '');
+  let tagline = $state(ui.settings?.tagline || '');
   let discover = $state(ui.settings?.discover === true);
   let iconUrl = $state('');
   let bannerUrl = $state('');
+  let iconTouched = $state(false);
+  let bannerTouched = $state(false);
   let assetName = $state('');
   let q = $state('');
   let navQuery = $state('');
@@ -247,12 +249,6 @@
     return Math.round(hours / 24) + 'd ago';
   }
 
-  function established() {
-    const then = Date.parse(s.createdAt || '');
-    if (!then) return '';
-    return new Date(then).toLocaleDateString([], { month: 'short', year: 'numeric' });
-  }
-
   async function loadServerHooks() {
     hookNote = '';
     try {
@@ -311,10 +307,19 @@
     }
   }
 
+  const liveIcon = $derived(iconTouched ? iconUrl : (s.iconUrl || ''));
+  const liveBanner = $derived(bannerTouched ? bannerUrl : (s.bannerUrl || ''));
+
   async function saveProfile() {
-    const body = { name, color: accent, theme: { accent, tint: '' } };
-    if (iconUrl) body.iconUrl = iconUrl;
-    if (bannerUrl) body.bannerUrl = bannerUrl;
+    const body = {
+      name,
+      about: String(about || '').slice(0, 1024),
+      tagline: String(tagline || '').slice(0, 64),
+      color: accent,
+      theme: { accent, tint: '' },
+    };
+    if (iconTouched) body.iconUrl = iconUrl;
+    if (bannerTouched) body.bannerUrl = bannerUrl;
     await run(() => guildAction({ type: 'settings', ...body }));
   }
 
@@ -333,8 +338,14 @@
   async function pickFile(event, kind) {
     try {
       const url = await readSmallImage(event.target.files[0]);
-      if (kind === 'icon') iconUrl = url;
-      else bannerUrl = url;
+      if (kind === 'icon') {
+        iconUrl = url;
+        iconTouched = true;
+      } else {
+        bannerUrl = url;
+        bannerTouched = true;
+      }
+      event.target.value = '';
     } catch (err) {
       toast(err.message);
     }
@@ -633,38 +644,57 @@
       </div>
       <div class="gset-body">
         {#if ui.settingsPage === 'overview'}
-          <section class="gset-card">
-            <h3>Server profile</h3>
-            <p class="hint">How your server looks in invites and Discovery.</p>
-            <div class="gset-profile">
-              <div>
+          <div class="srv-profile">
+            <div class="srv-media">
+              <section class="srv-media-card">
                 <p class="label">Server icon</p>
-                <div class="gset-icon">
-                  {#if iconUrl || s.iconUrl}<img src={iconUrl || s.iconUrl} alt="" />{:else}<span>{initial(name || s.name)}</span>{/if}
+                <div class="srv-icon-box">
+                  {#if liveIcon}<img src={liveIcon} alt="" />{:else}<span>{initial(name || s.name)}</span>{/if}
                 </div>
-                <p class="hint">A square image works best. GIFs move here too.</p>
-                <label class="btn brand gset-upload">Upload image<input type="file" accept="image/*" onchange={(e) => pickFile(e, 'icon')} /></label>
+                <label class="srv-upload">
+                  <Upload size={15} /> Upload icon
+                  <input type="file" accept="image/gif,image/png,image/jpeg,image/webp,.gif" onchange={(e) => pickFile(e, 'icon')} />
+                </label>
+              </section>
+              <section class="srv-media-card">
                 <p class="label">Server banner</p>
-                <p class="hint">A wide image at the top of the channel list.</p>
-                <label class="btn brand gset-upload">Upload banner<input type="file" accept="image/*" onchange={(e) => pickFile(e, 'banner')} /></label>
-                <div class="field"><label>Server name</label>
-                  <div class="gset-inline">
-                    <input bind:value={name} maxlength="40" />
-                    <button type="button" class="btn brand" onclick={saveProfile}>Save</button>
-                  </div>
+                <div class="srv-banner-box">
+                  {#if liveBanner}<img src={liveBanner} alt="" />{/if}
                 </div>
-              </div>
-              <div class="gset-preview">
-                <div class="gset-preview-banner" style:background-image={bannerUrl || s.bannerUrl ? 'url(' + (bannerUrl || s.bannerUrl) + ')' : ''}></div>
-                <div class="gset-preview-icon">
-                  {#if iconUrl || s.iconUrl}<img src={iconUrl || s.iconUrl} alt="" />{:else}<span>{initial(name || s.name)}</span>{/if}
+                <div class="srv-banner-actions">
+                  <label class="srv-upload">
+                    <Upload size={15} /> Upload banner
+                    <input type="file" accept="image/gif,image/png,image/jpeg,image/webp,.gif" onchange={(e) => pickFile(e, 'banner')} />
+                  </label>
+                  {#if liveBanner}<button type="button" class="srv-remove" onclick={() => { bannerUrl = ''; bannerTouched = true; }}>Remove</button>{/if}
                 </div>
-                <strong>{name || s.name || 'Server'}</strong>
-                <p><i></i> {people.filter((member) => countsAsOnline(member, nowClock.t)).length} online · {s.memberCount || people.length} Members</p>
-                {#if established()}<p>Est. {established()}</p>{/if}
-              </div>
+              </section>
             </div>
-          </section>
+            <div class="srv-fields">
+              <label>
+                <span>Server name</span>
+                <input bind:value={name} maxlength="40" />
+              </label>
+              <label>
+                <span>Server tagline <i class="srv-opt">(optional)</i> <Info size={14} title="A short line people see with the server" /> <em>{tagline.length}/64</em></span>
+                <input bind:value={tagline} maxlength="64" placeholder="A place to chat, share and vibe..." />
+              </label>
+            </div>
+            <label class="srv-desc">
+              <span>Description <em>{about.length}/1024</em></span>
+              <small>Tell members what your server is about.</small>
+              <textarea bind:value={about} maxlength="1024" rows="4" placeholder="A community on Nebula."></textarea>
+            </label>
+            <section class="srv-hide">
+              <i class="shield"><Shield size={18} /></i>
+              <div>
+                <strong>Hide server</strong>
+                <p>Only members with a direct link can find and join this server.</p>
+              </div>
+              <button type="button" class="switch" class:on={!discover} role="switch" aria-checked={!discover} aria-label="Hide server" onclick={() => saveDiscovery(!discover)}><i></i></button>
+            </section>
+            <button type="button" class="btn brand srv-save" onclick={saveProfile}>Save</button>
+          </div>
 
           <section class="gset-card">
             <div class="gset-split">
@@ -710,18 +740,12 @@
           </section>
 
           <section class="gset-card">
-            <div class="gset-split">
-              <div>
-                <h3>Discovery</h3>
-                <p class="hint">Public by default: anyone can find and join from the compass. Listed once you have 5 members (you have {s.memberCount || 0}).</p>
-              </div>
-              <button type="button" class="switch green" class:on={discover} role="switch" aria-checked={discover} onclick={() => saveDiscovery(!discover)}><i></i></button>
-            </div>
-            <div class="field"><label>Description</label><input bind:value={about} maxlength="120" placeholder="One line about the server (shown on the card)" /></div>
+            <h3>Discovery</h3>
+            <p class="hint">Tags help people find this server when Hide server is off. It is listed once you have 5 members (you have {s.memberCount || 0}).</p>
             <div class="field"><label>Tags</label>
               <div class="gset-inline">
                 <input bind:value={tags} maxlength="80" placeholder="Up to 5, comma-separated: gaming, music, art" />
-                <button type="button" class="btn brand" onclick={() => run(() => guildAction({ type: 'settings', about, tags: tags.split(',').map((item) => item.trim()).filter(Boolean).slice(0, 5) }))}>Save</button>
+                <button type="button" class="btn brand" onclick={() => run(() => guildAction({ type: 'settings', tags: tags.split(',').map((item) => item.trim()).filter(Boolean).slice(0, 5) }))}>Save</button>
               </div>
             </div>
           </section>

@@ -43,7 +43,7 @@
   const words = ['gaming', 'anime', 'music', 'tech', 'social', 'education'];
 
   function blob(server) {
-    return ((server.name || '') + ' ' + (server.about || '') + ' ' + (server.topic || '')).toLowerCase();
+    return ((server.name || '') + ' ' + (server.tagline || '') + ' ' + (server.about || '') + ' ' + (server.topic || '')).toLowerCase();
   }
 
   const list = $derived.by(() => {

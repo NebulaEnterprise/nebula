@@ -248,6 +248,11 @@
       {#if serverMuted()}<em class="muted-pill">Muted</em>{/if}
       <ChevronDown size={18} />
     </button>
+    {#if ui.bannerUrl}
+      <div class="side-banner">
+        <Photo url={ui.bannerUrl} fill />
+      </div>
+    {/if}
     {#if ui.menuOpen}
       <div class="menu">
         {#each items as item, i}
