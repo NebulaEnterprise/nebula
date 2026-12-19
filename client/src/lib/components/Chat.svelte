@@ -2185,7 +2185,7 @@
     {#if callDock}
       <div class="voice-dock" class:compact={showBoard}>
         <div class="voice-dock-copy">
-          <Volume2 size={16} />
+          <span class="voice-status-dot" aria-hidden="true"></span>
           <strong>{ui.voice?.name || 'Call'}</strong>
         </div>
         <div class="call-controls">
