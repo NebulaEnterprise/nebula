@@ -1243,9 +1243,9 @@
     const room = ui.voiceRooms[ui.voice?.channelId || callRoomId] || [];
     return room.find((person) => person.sharing && String(person.id) !== String(ui.me?.id)) || null;
   });
-  const streamOpen = $derived(!!(mineStream || remoteSharer || (ui.streamUi?.watching && streamLive)));
   const stageBoard = $derived(previewing || !!(inStagedCall && ui.voice?.stage));
-  const wideOpen = $derived(stageBoard || (!!ui.voice && streamOpen && ui.streamUi?.view !== 'mini' && ui.streamUi?.view !== 'off'));
+  const callOpen = $derived(!!ui.voice && ui.streamUi?.view === 'wide');
+  const wideOpen = $derived(stageBoard || callOpen || ((ui.mode === 'dm' || ui.mode === 'group') && rejoinPeople.length > 0 && ui.streamUi?.view !== 'off'));
   const showBoard = $derived(wideOpen);
   const callDock = $derived(!!ui.voice || rejoinPeople.length > 0);
   const miniOpen = $derived(!!ui.voice && ui.streamUi?.view === 'mini' && !showBoard && (streamLive || !!remoteSharer || !!mineStream));
@@ -1332,8 +1332,14 @@
   }
 
   function toggleChat() {
-    if (!showBoard) return;
-    setStream({ hideChat: !ui.streamUi?.hideChat, view: 'wide' });
+    const hidden = !!ui.streamUi?.hideChat;
+    if (hidden) setStream({ hideChat: false });
+    else setStream({ hideChat: true, view: 'wide' });
+  }
+
+  function toggleCall() {
+    if (showBoard) setStream({ view: 'off', hideChat: false });
+    else setStream({ view: 'wide', hideChat: false });
   }
 
   $effect(() => {
@@ -1345,10 +1351,9 @@
     if (!ui.voice) return;
     const sharing = !!(ui.voice.sharing || remoteSharer || streamLive);
     if (sharing && ui.streamUi?.view !== 'off' && ui.streamUi?.view !== 'mini' && ui.streamUi?.view !== 'wide') {
-      setStream({ view: 'wide', watching: true, hideChat: false });
+      setStream({ view: 'wide', watching: true });
     }
-    if (!sharing && ui.streamUi?.view === 'mini') setStream({ view: 'auto', watching: false, hideChat: false });
-    if (!sharing && ui.streamUi?.view === 'wide' && !stageBoard) setStream({ view: 'auto', watching: false, hideChat: false });
+    if (!sharing && ui.streamUi?.view === 'mini') setStream({ view: 'wide', watching: false });
   });
 
   function streamTitle() {
@@ -1766,6 +1771,7 @@
         <button type="button" class="join-back" title="Join call" onclick={joinOpenCall}><Phone size={18} /></button>
       {/if}
       {#if !previewing}
+        <button type="button" class="hide-chat" onclick={toggleCall}>Hide call</button>
         <button type="button" class="hide-chat" onclick={toggleChat}>{ui.streamUi?.hideChat ? 'Show chat' : 'Hide chat'}</button>
       {/if}
     </div>
@@ -2059,64 +2065,6 @@
   </div>
 {/if}
 <div class="composer-wrap">
-  {#if callDock}
-    <div class="voice-dock">
-      <div class="voice-dock-copy">
-        <strong>{ui.voice ? (ui.voice.deafened ? 'Deafened' : 'Voice connected') : 'Call in progress'}</strong>
-        <span>{ui.voice?.name || 'Join to talk'}</span>
-      </div>
-      <div class="call-controls">
-        {#if stagePop === 'device' && callGear}
-          <div class="stage-pop">
-            <label>Microphone
-              <select value={callGear.micId} onchange={(e) => setCallMic(e.target.value).then(refreshGear).catch((err) => toast(err.message))}>
-                <option value="">Default</option>
-                {#each callGear.mics as mic (mic.deviceId)}<option value={mic.deviceId}>{mic.label || 'Microphone'}</option>{/each}
-              </select>
-            </label>
-            <label>Speakers
-              <select value={callGear.speakerId} onchange={(e) => setCallSpeaker(e.target.value).then(refreshGear).catch((err) => toast(err.message))}>
-                <option value="">Default</option>
-                {#each callGear.speakers as speaker (speaker.deviceId)}<option value={speaker.deviceId}>{speaker.label || 'Speakers'}</option>{/each}
-              </select>
-            </label>
-            <label class="check"><input type="checkbox" checked={callGear.noise} onchange={(e) => { setCallProcessing({ noise: e.target.checked }); refreshGear(); }} /> Noise suppression</label>
-            <label class="check"><input type="checkbox" checked={callGear.echo} onchange={(e) => { setCallProcessing({ echo: e.target.checked }); refreshGear(); }} /> Echo cancellation</label>
-          </div>
-        {:else if stagePop === 'sound'}
-          <div class="stage-pop">
-            <strong>Soundboard</strong>
-            <p>No sounds yet. This server has no sounds.</p>
-          </div>
-        {:else if stagePop === 'clip'}
-          <div class="stage-pop">
-            <strong>Clip</strong>
-            <p>The last 30 seconds of your microphone stay on this device until you save them.</p>
-            {#if clipUrl}<audio src={clipUrl} controls></audio>{/if}
-            <button type="button" class="btn sm" onclick={saveClip}>Save last 30 seconds</button>
-          </div>
-        {/if}
-        {#if ui.voice}
-          <button type="button" class:on={ui.voice.muted} title={ui.voice.muted ? 'Unmute' : 'Mute'} onclick={toggleMute}>
-            {#if ui.voice.muted}<MicOff size={18} />{:else}<Mic size={18} />{/if}
-          </button>
-          <button type="button" class:on={ui.voice.deafened} title={ui.voice.deafened ? 'Undeafen' : 'Deafen'} onclick={toggleDeafen}>
-            {#if ui.voice.deafened}<HeadphoneOff size={18} />{:else}<Headphones size={18} />{/if}
-          </button>
-          <button type="button" class:on={stagePop === 'device'} title="Call device" onclick={() => openStagePop('device')}><Settings size={18} /></button>
-          <button type="button" class:on={ui.voice.sharing} title={ui.voice.sharing ? 'Stop sharing' : 'Share screen'} onclick={toggleShare}>
-            <Monitor size={18} />
-          </button>
-          <button type="button" class="hang" title="Disconnect" onclick={() => leaveVoice(!!ui.voice?.stage)}><PhoneOff size={18} /></button>
-        {:else}
-          <button type="button" class="join-back" title="Join call" onclick={joinOpenCall}><Phone size={18} /></button>
-        {/if}
-        {#if showBoard}
-          <button type="button" class="hide-chat" onclick={toggleChat}>{ui.streamUi?.hideChat ? 'Show chat' : 'Hide chat'}</button>
-        {/if}
-      </div>
-    </div>
-  {/if}
   {#if ui.picker}
     <Picker />
   {/if}
@@ -2234,6 +2182,67 @@
     <button type="button" class="btn icon mic-btn" title="Voice message" disabled={locked} onclick={startVoice}><Mic size={18} /></button>
     {/if}
     <input id="nebula-file" class="file-input" type="file" accept="image/*,video/*,audio/*,.gif,.png,.jpg,.jpeg,.webp,.mp4,.webm,.mov,.mp3,.m4a,.wav,.ogg" multiple onchange={onFiles} />
+    {#if callDock}
+      <div class="voice-dock">
+        <div class="voice-dock-copy">
+          <strong>{ui.voice ? (ui.voice.deafened ? 'Deafened' : 'Voice connected') : 'Call in progress'}</strong>
+          <span>{ui.voice?.name || 'Join to talk'}</span>
+        </div>
+        <div class="call-controls">
+          {#if stagePop === 'device' && callGear}
+            <div class="stage-pop">
+              <label>Microphone
+                <select value={callGear.micId} onchange={(e) => setCallMic(e.target.value).then(refreshGear).catch((err) => toast(err.message))}>
+                  <option value="">Default</option>
+                  {#each callGear.mics as mic (mic.deviceId)}<option value={mic.deviceId}>{mic.label || 'Microphone'}</option>{/each}
+                </select>
+              </label>
+              <label>Speakers
+                <select value={callGear.speakerId} onchange={(e) => setCallSpeaker(e.target.value).then(refreshGear).catch((err) => toast(err.message))}>
+                  <option value="">Default</option>
+                  {#each callGear.speakers as speaker (speaker.deviceId)}<option value={speaker.deviceId}>{speaker.label || 'Speakers'}</option>{/each}
+                </select>
+              </label>
+              <label class="check"><input type="checkbox" checked={callGear.noise} onchange={(e) => { setCallProcessing({ noise: e.target.checked }); refreshGear(); }} /> Noise suppression</label>
+              <label class="check"><input type="checkbox" checked={callGear.echo} onchange={(e) => { setCallProcessing({ echo: e.target.checked }); refreshGear(); }} /> Echo cancellation</label>
+            </div>
+          {:else if stagePop === 'sound'}
+            <div class="stage-pop">
+              <strong>Soundboard</strong>
+              <p>No sounds yet. This server has no sounds.</p>
+            </div>
+          {:else if stagePop === 'clip'}
+            <div class="stage-pop">
+              <strong>Clip</strong>
+              <p>The last 30 seconds of your microphone stay on this device until you save them.</p>
+              {#if clipUrl}<audio src={clipUrl} controls></audio>{/if}
+              <button type="button" class="btn sm" onclick={saveClip}>Save last 30 seconds</button>
+            </div>
+          {/if}
+          {#if ui.voice}
+            <button type="button" class:on={ui.voice.muted} title={ui.voice.muted ? 'Unmute' : 'Mute'} onclick={toggleMute}>
+              {#if ui.voice.muted}<MicOff size={18} />{:else}<Mic size={18} />{/if}
+            </button>
+            <button type="button" class:on={ui.voice.deafened} title={ui.voice.deafened ? 'Undeafen' : 'Deafen'} onclick={toggleDeafen}>
+              {#if ui.voice.deafened}<HeadphoneOff size={18} />{:else}<Headphones size={18} />{/if}
+            </button>
+            <button type="button" class:on={stagePop === 'device'} title="Call device" onclick={() => openStagePop('device')}><Settings size={18} /></button>
+            <button type="button" class:on={ui.voice.sharing} title={ui.voice.sharing ? 'Stop sharing' : 'Share screen'} onclick={toggleShare}>
+              <Monitor size={18} />
+            </button>
+            <button type="button" class="hang" title="Disconnect" onclick={() => leaveVoice(!!ui.voice?.stage)}><PhoneOff size={18} /></button>
+          {:else}
+            <button type="button" class="join-back" title="Join call" onclick={joinOpenCall}><Phone size={18} /></button>
+          {/if}
+          {#if ui.voice || showBoard}
+            <button type="button" class="hide-chat" onclick={toggleCall}>{showBoard ? 'Hide call' : 'Show call'}</button>
+          {/if}
+          {#if showBoard}
+            <button type="button" class="hide-chat" onclick={toggleChat}>{ui.streamUi?.hideChat ? 'Show chat' : 'Hide chat'}</button>
+          {/if}
+        </div>
+      </div>
+    {/if}
   </form>
   {/if}
   {#if editAt >= 0 && drafts[editAt]}

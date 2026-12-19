@@ -430,7 +430,7 @@ const pages = {
     'Chat in a voice channel',
     'A voice channel has its own text chat under the call.',
     [
-      p('Open the voice channel and keep chatting. The call controls sit in the chat box. A screen share opens the video view, and Hide chat only folds the messages. It does not leave the call.'),
+      p('Open the voice channel and the call screen shows above the chat. Hide call and Show call fold that screen. Hide chat and Show chat fold the messages. Neither one leaves the call. The call controls sit inside the chat box.'),
     ],
   ),
   'voice/calls': doc(

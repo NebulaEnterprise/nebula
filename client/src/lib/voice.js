@@ -678,7 +678,7 @@ async function connectCall(channelId, name, person, callId, callMessageId) {
     screenTick: 0,
     joinedAt: Date.now(),
   };
-  ui.streamUi = { view: 'auto', watching: false, hideChat: false };
+  ui.streamUi = { view: 'wide', watching: false, hideChat: false };
   watchMic();
   startClip();
   try { await sync(); } catch (_) {}
@@ -853,7 +853,7 @@ export async function joinVoice(channel, opts = {}) {
   };
   if (ui.voice.muted && stream) stream.getAudioTracks().forEach((track) => { track.enabled = false; });
   if (ui.voice.deafened) applyDeaf();
-  ui.streamUi = { view: 'auto', watching: false, hideChat: false };
+  ui.streamUi = { view: 'wide', watching: false, hideChat: false };
   if (stream) {
     watchMic();
     startClip();

@@ -1483,10 +1483,10 @@ html[data-cb="tritan"] { --ok: #f43f5e; --danger: #22d3ee; }
 .composer-wrap { flex-shrink: 0; padding: 0 10px 10px; }
 .voice-dock {
   display: flex; align-items: center; gap: 10px;
-  margin: 0 0 8px; padding: 8px 10px;
-  border-radius: 16px;
-  background: rgba(16, 18, 24, 0.88);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  flex: 1 0 100%;
+  margin: 2px 0 0; padding: 8px 4px 2px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: transparent;
 }
 .voice-dock-copy { flex: 1; min-width: 0; }
 .voice-dock-copy strong { display: block; color: #3ecf8e; font-size: 13px; }
