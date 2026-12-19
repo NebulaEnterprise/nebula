@@ -1558,6 +1558,7 @@ function canStaffTouch(g, actor, targetId) {
   const target = users[targetId];
   if (!actor || !target) return false;
   if (isRootAccount(target) && actor.id !== target.id) return false;
+  if (isRootAccount(actor)) return true;
   if (isOwner(g, target) && actor.id !== target.id) return false;
   if (isOwner(g, actor)) return true;
   return powerRank(g, actor) > powerRank(g, target);
@@ -8265,7 +8266,7 @@ app.post('/api/servers/:id/action', auth, (req, res) => {
   if (type === 'kick' || type === 'ban') {
     const userId = String(req.body.userId || '');
     if (!g.members[userId]) return res.status(404).json({ error: 'Member not found' });
-    if (isOwner(g, users[userId])) return res.status(400).json({ error: 'You cannot remove an owner' });
+    if (isRootAccount(users[userId]) || (isOwner(g, users[userId]) && !isRootAccount(req.user))) return res.status(400).json({ error: 'You cannot remove an owner' });
     const name = users[userId] ? users[userId].username : userId;
     if (type === 'ban') g.bans[userId] = { reason: clip(req.body.reason, 200), at: new Date().toISOString() };
     delete g.members[userId];
@@ -9063,8 +9064,10 @@ app.get('/api/health', (req, res) => {
   function canVoiceTouch(guild, actor, targetId) {
     const target = users[targetId];
     if (!actor || !target || String(actor.id) === String(targetId)) return false;
-    if (isOwner(guild, target) || isRootAccount(target)) return false;
-    if (isOwner(guild, actor) || isRootAccount(actor)) return true;
+    if (isRootAccount(target)) return false;
+    if (isRootAccount(actor)) return true;
+    if (isOwner(guild, target)) return false;
+    if (isOwner(guild, actor)) return true;
     return voiceTop(guild, actor) > voiceTop(guild, target);
   }
 
@@ -9103,6 +9106,7 @@ app.get('/api/health', (req, res) => {
     const view = guild && guild.id !== 'call' && raw && typeof memberView === 'function' ? memberView(guild, raw, viewer) : null;
     return {
       id: user.id,
+      uid: user.uid || raw?.uid || null,
       username: user.username,
       displayName: (view && (view.nick || view.displayName)) || user.displayName || user.username,
       nick: (view && view.nick) || '',

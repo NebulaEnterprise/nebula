@@ -559,7 +559,7 @@ html.mac-frame .rail-menu { left: 76px; }
 .voice-person {
   display: flex; align-items: center; gap: 8px;
   margin: 1px 4px 1px 26px; padding: 3px 6px; border-radius: 4px;
-  color: var(--muted); font-size: 13px; font-weight: 500;
+  color: var(--muted); font-size: 13px; font-weight: 500; cursor: pointer;
 }
 .voice-person span, .voice-person .name-fx { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .voice-person.speaking { color: #fff; }
@@ -1087,7 +1087,7 @@ html[data-theme="amoled"] .menu { background: rgb(0 0 0 / 0.88); backdrop-filter
 .msg-id { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; }
 .msg-name, .friend-name {
   display: inline-flex; align-items: center; min-width: 0; max-width: 100%;
-  padding: 0; background: none; color: inherit; font: inherit; text-align: left;
+  padding: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
 .msg-name:hover, .meta .friend-name:hover { text-decoration: underline; }
 .friend > .friend-name { flex-shrink: 0; }
@@ -1227,7 +1227,7 @@ html[data-theme="amoled"] .menu { background: rgb(0 0 0 / 0.88); backdrop-filter
   color: #fff; font-style: normal; font-weight: 700; font-size: 13px;
 }
 .stream-tile .watch-count { position: absolute; right: 10px; bottom: 8px; margin: 0; }
-.person-tile { flex-direction: column; gap: 8px; }
+.person-tile { flex-direction: column; gap: 8px; cursor: pointer; }
 .person-tile .avatar, .incoming-call .avatar { overflow: hidden; }
 .person-tile > span, .person-tile .name-fx, .tile-name, .tile-name .name-fx { max-width: 90%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .person-tile.speaking .avatar,
@@ -1980,7 +1980,7 @@ html[data-theme="amoled"],
 html[data-theme="amoled"] body,
 html[data-theme="amoled"] #app { background-color: #000; }
 .member, .friend {
-  display: flex; align-items: flex-start; gap: 10px; padding: 7px 8px; border-radius: 10px; width: 100%; text-align: left;
+  display: flex; align-items: flex-start; gap: 10px; padding: 7px 8px; border-radius: 10px; width: 100%; text-align: left; cursor: pointer;
 }
 .member:hover, .friend:hover { background: var(--bg-hover); }
 .name-row { display: flex; align-items: center; gap: 4px; min-width: 0; flex-wrap: nowrap; }

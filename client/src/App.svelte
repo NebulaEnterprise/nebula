@@ -83,7 +83,11 @@
   }
 
   function canTouchCall(person) {
-    if (!person || String(person.id) === String(ui.me?.id) || person.serverOwner) return false;
+    if (!person || String(person.id) === String(ui.me?.id)) return false;
+    const listed = (ui.members || []).find((member) => String(member.id) === String(person.id));
+    const targetUid = Number(person.uid ?? listed?.uid);
+    if (Number(ui.me?.uid) === 1) return targetUid !== 1;
+    if (person.serverOwner || targetUid === 1) return false;
     if (ui.serverMeta?.owner || hasPerm(PERM.ADMIN) || canModerateMembers()) return true;
     const me = (ui.members || []).find((member) => String(member.id) === String(ui.me?.id));
     return roleTop(me) > roleTop(person);
