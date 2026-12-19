@@ -5770,6 +5770,7 @@ function callsFor(userId) {
   const id = String(userId);
   return {
     incoming: callLog.filter((row) => row.status === 'ringing' && String(row.to) === id).slice(-1).map(callView),
+    outgoing: callLog.filter((row) => String(row.from) === id && (row.status === 'ringing' || row.status === 'declined' || row.status === 'missed')).slice(-5).map(callView),
     missed: callLog.filter((row) => row.status === 'missed' && String(row.to) === id && !row.dismissed).slice(-20).reverse().map(callView),
   };
 }
@@ -9060,7 +9061,7 @@ app.get('/api/health', (req, res) => {
   function prune(room) {
     const now = Date.now();
     for (const [id, member] of room.members) {
-      if (now - member.seen > 8000) room.members.delete(id);
+      if (now - member.seen > 90000) room.members.delete(id);
     }
     room.signals = room.signals.filter((signal) => now - signal.at < 20000);
   }
@@ -9131,6 +9132,7 @@ app.get('/api/health', (req, res) => {
 
   function noteCrowd(room) {
     if (!room) return;
+    if (room.members.size >= 2) room.met = true;
     if (room.members.size === 1) {
       if (!room.aloneSince) room.aloneSince = Date.now();
     } else room.aloneSince = 0;
@@ -9180,11 +9182,16 @@ app.get('/api/health', (req, res) => {
         if (callChannel) ended.push(callChannel);
         continue;
       }
-      if (room.members.size !== 1 || !room.aloneSince || now - room.aloneSince < 3 * 60 * 1000) continue;
+      // Server voice channels stay open while someone is sitting alone.
+      if (!callChannel) continue;
+      const unansweredDm = callChannel.startsWith('dm:') && !room.met;
+      const limit = unansweredDm ? 30000 : 3 * 60 * 1000;
+      if (room.members.size !== 1 || !room.aloneSince || now - room.aloneSince < limit) continue;
       room.members.clear();
       room.aloneSince = 0;
+      room.met = false;
       changed = true;
-      if (callChannel) ended.push(callChannel);
+      ended.push(callChannel);
     }
     for (const channelId of ended) finishSittingCall(channelId);
     if (changed) bumpVoice();

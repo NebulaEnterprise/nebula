@@ -430,7 +430,7 @@ const pages = {
     'Chat in a voice channel',
     'A voice channel has its own text chat under the call.',
     [
-      p('Open the voice channel and type in the box below the tiles. Hide chat and Show chat fold that text while you watch a screen share. The text stays with that voice channel.'),
+      p('Open the voice channel and keep chatting. The call controls sit in the chat box. A screen share opens the video view, and Hide chat only folds the messages. It does not leave the call.'),
     ],
   ),
   'voice/calls': doc(
@@ -443,7 +443,7 @@ const pages = {
   ),
   'voice/controls': doc(
     'Call controls',
-    'The bar on the call has mute, deafen, devices, screen share, soundboard, clip, and disconnect.',
+    'The bar in the chat has mute, deafen, devices, screen share, and disconnect.',
     [
       list([
         { lead: 'Mute.', text: 'Stops your microphone from sending. The green speaking ring goes away.' },

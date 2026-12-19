@@ -802,7 +802,7 @@ export async function joinVoice(channel, opts = {}) {
   if (!stage && !opts.muted && (localStorage.getItem('nebula-join-muted') === '1' || localStorage.getItem('nebula-input') === 'ptt')) opts = { ...opts, muted: true };
   const same = ui.voice && ui.voice.channelId === channel.id && ui.voice.serverId === ui.serverId;
   if (same && stream) {
-    ui.streamUi = { view: 'wide', watching: !!ui.streamUi?.watching, hideChat: ui.streamUi?.hideChat !== false };
+    ui.streamUi = { ...(ui.streamUi || {}), hideChat: false };
     if (opts.muted || opts.deafened) {
       ui.voice.deafened = !!opts.deafened;
       ui.voice.muted = true;
@@ -853,7 +853,7 @@ export async function joinVoice(channel, opts = {}) {
   };
   if (ui.voice.muted && stream) stream.getAudioTracks().forEach((track) => { track.enabled = false; });
   if (ui.voice.deafened) applyDeaf();
-  ui.streamUi = { view: 'wide', watching: false, hideChat: true };
+  ui.streamUi = { view: 'auto', watching: false, hideChat: false };
   if (stream) {
     watchMic();
     startClip();
@@ -1144,9 +1144,11 @@ if (typeof window !== 'undefined') {
       return;
     }
     if (!aloneSince) aloneSince = Date.now();
-    if (Date.now() - aloneSince < 3 * 60 * 1000) return;
+    const waiting = !ui.voice.answered;
+    const limit = waiting ? 30000 : 3 * 60 * 1000;
+    if (Date.now() - aloneSince < limit) return;
     aloneSince = 0;
-    toast('The call ended after 3 minutes alone');
+    toast(waiting ? 'No answer' : 'The call ended after 3 minutes alone');
     leaveVoice();
   }, 5000);
   window.addEventListener('pagehide', () => {

@@ -1481,6 +1481,24 @@ html[data-cb="tritan"] { --ok: #f43f5e; --danger: #22d3ee; }
   30% { transform: translateY(-4px); opacity: 1; }
 }
 .composer-wrap { flex-shrink: 0; padding: 0 10px 10px; }
+.voice-dock {
+  display: flex; align-items: center; gap: 10px;
+  margin: 0 0 8px; padding: 8px 10px;
+  border-radius: 16px;
+  background: rgba(16, 18, 24, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.voice-dock-copy { flex: 1; min-width: 0; }
+.voice-dock-copy strong { display: block; color: #3ecf8e; font-size: 13px; }
+.voice-dock-copy span {
+  display: block; color: var(--faint); font-size: 12px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.voice-dock .call-controls { background: transparent; padding: 0; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 700px) {
+  .voice-dock { flex-wrap: wrap; }
+  .voice-dock .call-controls { width: 100%; justify-content: center; }
+}
 .name-font-serif { font-family: Fraunces, Georgia, serif; }
 .name-font-mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
 .name-font-round { font-family: Nunito, sans-serif; }

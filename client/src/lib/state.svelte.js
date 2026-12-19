@@ -1848,7 +1848,7 @@ export async function openVoiceRoom(voiceChannel) {
   }
   if (!room) throw new Error('Could not open that voice chat');
   ui.voiceStage = { id: voiceChannel.id, name: voiceChannel.name };
-  ui.streamUi = { ...(ui.streamUi || {}), view: 'wide', hideChat: false };
+  ui.streamUi = { ...(ui.streamUi || {}), view: 'auto', hideChat: false };
   if (room.id === ui.channelId && ui.mode === 'chat') return;
   stopTyping();
   const prev = currentRoom();
@@ -4535,6 +4535,10 @@ export async function pollActivity() {
       if (row.status !== 'declined' || !row.messageId) continue;
       const where = callWhere(row.channelId);
       if (where) writeCallNote(where, '[[call:declined]]', row.messageId).catch(() => {});
+      if (ui.voice && ui.voice.callId && String(ui.voice.callId) === String(row.id) && !ui.voice.answered) {
+        toast('Call declined');
+        import('./voice.js').then((mod) => mod.leaveVoice()).catch(() => {});
+      }
     }
     const firstChannels = localStorage.getItem(accountKey('nebula-channel-baseline')) !== '1';
     if (firstChannels && data.heads) {

@@ -1238,16 +1238,18 @@
   const previewing = $derived(!!(ui.voiceStage && !inStagedCall && ui.mode === 'chat'));
   const streamLive = $derived(!!(ui.screen?.local || ui.screen?.remote));
   const mineStream = $derived(!!(ui.voice?.sharing || ui.screen?.local));
-  const wideOpen = $derived((serverVoice && ui.streamUi?.view === 'wide' && (!ui.voiceStage || inStagedCall)) || previewing);
-  const dmBoard = $derived((ui.mode === 'dm' || ui.mode === 'group') && ui.streamUi?.view !== 'mini' && ((ui.voice?.serverId === 'call') || rejoinPeople.length > 0));
-  const showBoard = $derived(dmBoard || wideOpen);
   const remoteSharer = $derived.by(() => {
     if (mineStream) return null;
     const room = ui.voiceRooms[ui.voice?.channelId || callRoomId] || [];
     return room.find((person) => person.sharing && String(person.id) !== String(ui.me?.id)) || null;
   });
+  const streamOpen = $derived(!!(mineStream || remoteSharer || (ui.streamUi?.watching && streamLive)));
+  const stageBoard = $derived(previewing || !!(inStagedCall && ui.voice?.stage));
+  const wideOpen = $derived(stageBoard || (!!ui.voice && streamOpen && ui.streamUi?.view !== 'mini' && ui.streamUi?.view !== 'off'));
+  const showBoard = $derived(wideOpen);
+  const callDock = $derived(!!ui.voice || rejoinPeople.length > 0);
   const miniOpen = $derived(!!ui.voice && ui.streamUi?.view === 'mini' && !showBoard && (streamLive || !!remoteSharer || !!mineStream));
-  const boardPeople = $derived(ui.voice?.serverId === 'call' ? callPeople : (dmBoard ? rejoinPeople : (ui.voiceRooms[ui.voice?.channelId] || [])));
+  const boardPeople = $derived(ui.voice?.serverId === 'call' ? callPeople : (ui.voiceRooms[ui.voice?.channelId] || []));
   const sharer = $derived.by(() => {
     if (ui.voice?.sharing || ui.screen?.local) return ui.me;
     const room = ui.voiceRooms[ui.voice?.channelId || callRoomId] || [];
@@ -1309,12 +1311,11 @@
   }
 
   function watchStream() {
-    const wide = !!(ui.voice && ui.voice.serverId !== 'call');
     if (!ui.voice) {
       joinOpenCall().then(() => setStream({ watching: true, view: 'auto', hideChat: false }));
       return;
     }
-    setStream({ watching: true, view: wide ? 'wide' : 'auto', hideChat: wide ? true : !!ui.streamUi?.hideChat });
+    setStream({ watching: true, view: 'wide', hideChat: false });
   }
 
   function dockStream() {
@@ -1327,18 +1328,12 @@
   }
 
   function openWide() {
-    setStream({ view: 'wide', watching: true, hideChat: true });
+    setStream({ view: 'wide', watching: true, hideChat: false });
   }
 
   function toggleChat() {
-    const hidden = !!ui.streamUi?.hideChat;
-    const live = !!(remoteSharer || mineStream || streamLive);
-    if (serverVoice) {
-      setStream({ hideChat: !hidden, view: 'wide', watching: live || !!ui.streamUi?.watching });
-      return;
-    }
-    if (hidden) setStream({ hideChat: false, view: live && ui.streamUi?.watching ? 'mini' : 'auto' });
-    else setStream({ hideChat: true, view: 'auto' });
+    if (!showBoard) return;
+    setStream({ hideChat: !ui.streamUi?.hideChat, view: 'wide' });
   }
 
   $effect(() => {
@@ -1349,7 +1344,11 @@
   $effect(() => {
     if (!ui.voice) return;
     const sharing = !!(ui.voice.sharing || remoteSharer || streamLive);
-    if (!sharing && ui.streamUi?.view === 'mini') setStream({ view: 'auto', watching: false });
+    if (sharing && ui.streamUi?.view !== 'off' && ui.streamUi?.view !== 'mini' && ui.streamUi?.view !== 'wide') {
+      setStream({ view: 'wide', watching: true, hideChat: false });
+    }
+    if (!sharing && ui.streamUi?.view === 'mini') setStream({ view: 'auto', watching: false, hideChat: false });
+    if (!sharing && ui.streamUi?.view === 'wide' && !stageBoard) setStream({ view: 'auto', watching: false, hideChat: false });
   });
 
   function streamTitle() {
@@ -1707,6 +1706,7 @@
       </div>
     </div>
     {/if}
+    {#if ui.streamUi?.hideChat || previewing}
     <div class="call-controls">
       {#if stagePop === 'device' && callGear}
         <div class="stage-pop">
@@ -1765,8 +1765,11 @@
         <button type="button" class="join-cam" title="Join call" onclick={joinOpenCall}><Video size={18} /></button>
         <button type="button" class="join-back" title="Join call" onclick={joinOpenCall}><Phone size={18} /></button>
       {/if}
-      <button type="button" class="hide-chat" onclick={toggleChat}>{ui.streamUi?.hideChat ? 'Show chat' : 'Hide chat'}</button>
+      {#if !previewing}
+        <button type="button" class="hide-chat" onclick={toggleChat}>{ui.streamUi?.hideChat ? 'Show chat' : 'Hide chat'}</button>
+      {/if}
     </div>
+    {/if}
   </div>
 {/if}
 <div class="messages" bind:this={box} onscroll={trackScroll} onwheel={onWheel} ontouchstart={onTouchStart} ontouchmove={onTouchMove}>
@@ -2056,6 +2059,64 @@
   </div>
 {/if}
 <div class="composer-wrap">
+  {#if callDock}
+    <div class="voice-dock">
+      <div class="voice-dock-copy">
+        <strong>{ui.voice ? (ui.voice.deafened ? 'Deafened' : 'Voice connected') : 'Call in progress'}</strong>
+        <span>{ui.voice?.name || 'Join to talk'}</span>
+      </div>
+      <div class="call-controls">
+        {#if stagePop === 'device' && callGear}
+          <div class="stage-pop">
+            <label>Microphone
+              <select value={callGear.micId} onchange={(e) => setCallMic(e.target.value).then(refreshGear).catch((err) => toast(err.message))}>
+                <option value="">Default</option>
+                {#each callGear.mics as mic (mic.deviceId)}<option value={mic.deviceId}>{mic.label || 'Microphone'}</option>{/each}
+              </select>
+            </label>
+            <label>Speakers
+              <select value={callGear.speakerId} onchange={(e) => setCallSpeaker(e.target.value).then(refreshGear).catch((err) => toast(err.message))}>
+                <option value="">Default</option>
+                {#each callGear.speakers as speaker (speaker.deviceId)}<option value={speaker.deviceId}>{speaker.label || 'Speakers'}</option>{/each}
+              </select>
+            </label>
+            <label class="check"><input type="checkbox" checked={callGear.noise} onchange={(e) => { setCallProcessing({ noise: e.target.checked }); refreshGear(); }} /> Noise suppression</label>
+            <label class="check"><input type="checkbox" checked={callGear.echo} onchange={(e) => { setCallProcessing({ echo: e.target.checked }); refreshGear(); }} /> Echo cancellation</label>
+          </div>
+        {:else if stagePop === 'sound'}
+          <div class="stage-pop">
+            <strong>Soundboard</strong>
+            <p>No sounds yet. This server has no sounds.</p>
+          </div>
+        {:else if stagePop === 'clip'}
+          <div class="stage-pop">
+            <strong>Clip</strong>
+            <p>The last 30 seconds of your microphone stay on this device until you save them.</p>
+            {#if clipUrl}<audio src={clipUrl} controls></audio>{/if}
+            <button type="button" class="btn sm" onclick={saveClip}>Save last 30 seconds</button>
+          </div>
+        {/if}
+        {#if ui.voice}
+          <button type="button" class:on={ui.voice.muted} title={ui.voice.muted ? 'Unmute' : 'Mute'} onclick={toggleMute}>
+            {#if ui.voice.muted}<MicOff size={18} />{:else}<Mic size={18} />{/if}
+          </button>
+          <button type="button" class:on={ui.voice.deafened} title={ui.voice.deafened ? 'Undeafen' : 'Deafen'} onclick={toggleDeafen}>
+            {#if ui.voice.deafened}<HeadphoneOff size={18} />{:else}<Headphones size={18} />{/if}
+          </button>
+          <button type="button" class:on={stagePop === 'device'} title="Call device" onclick={() => openStagePop('device')}><Settings size={18} /></button>
+          <button type="button" class:on={ui.voice.sharing} title={ui.voice.sharing ? 'Stop sharing' : 'Share screen'} onclick={toggleShare}>
+            <Monitor size={18} />
+          </button>
+          <button type="button" class="hang" title="Disconnect" onclick={() => leaveVoice(!!ui.voice?.stage)}><PhoneOff size={18} /></button>
+        {:else}
+          <button type="button" class="join-back" title="Join call" onclick={joinOpenCall}><Phone size={18} /></button>
+        {/if}
+        {#if showBoard}
+          <button type="button" class="hide-chat" onclick={toggleChat}>{ui.streamUi?.hideChat ? 'Show chat' : 'Hide chat'}</button>
+        {/if}
+      </div>
+    </div>
+  {/if}
   {#if ui.picker}
     <Picker />
   {/if}

@@ -2,11 +2,11 @@
   import {
     ChevronDown, Hash, Volume2, Plus, UserPlus, Settings, LogOut, Search, X, MessageSquare,
     Link, Megaphone, FolderPlus, Lock, Bell, AtSign, Pencil, BellOff, Flag, Trash2,
-    MicOff, PhoneOff,
+    MicOff,
   } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Photo from './Photo.svelte';
-  import { joinVoice, leaveVoice, partnerInCall } from '../voice.js';
+  import { joinVoice, partnerInCall } from '../voice.js';
   import { ui, hasPerm, serverMuted, showFriends, openDm, openGroup, warmDm, warmChannel, pickChannel, openServerSettings, openServer, toast, chatClosed, closeConversation, openIdMenu, pinnedChats, phoneChat, placeChannel, openVoiceRoom, isVoiceRoom, guildAction, reloadSettings, orderedSections } from '../state.svelte.js';
   import { recentServerIds, serverFace } from '../serverface.js';
   import { PERM } from '../format.js';
@@ -92,7 +92,7 @@
   function onVoice(ch) {
     ui.voiceStage = { id: ch.id, name: ch.name };
     if (ch.stage) {
-      ui.streamUi = { ...(ui.streamUi || {}), view: 'wide', hideChat: ui.streamUi?.hideChat !== false };
+      ui.streamUi = { ...(ui.streamUi || {}), view: 'auto', hideChat: false };
       const room = (ui.channels || []).find((row) => row.type === 'text' && row.topic === 'voice-chat:' + ch.id);
       if (room) openVoiceRoom(ch).catch((err) => toast(err.message));
       return;
@@ -151,7 +151,7 @@
     const room = (ui.channels || []).find((row) => row.type === 'text' && row.topic === 'voice-chat:' + ch.id);
     const showing = ui.voiceStage?.id === ch.id && ui.streamUi?.hideChat === false && room && ui.channelId === room.id;
     if (toggle && showing) {
-      ui.streamUi = { ...ui.streamUi, view: 'wide', hideChat: true };
+      ui.streamUi = { ...ui.streamUi, hideChat: true };
       return;
     }
     try { await openVoiceRoom(ch); } catch (err) { toast(err.message); }
@@ -446,15 +446,4 @@
     </div>
   {/if}
 
-  {#if ui.voice}
-    <div class="voice-live">
-      <div class="voice-live-top">
-        <div class="voice-live-copy">
-          <strong>{ui.voice.deafened ? 'Deafened' : 'Voice connected'}</strong>
-          <span>{ui.voice.name}</span>
-        </div>
-        <button class="hangup" title="Leave call" onclick={leaveVoice}><PhoneOff size={18} /></button>
-      </div>
-    </div>
-  {/if}
 </aside>
