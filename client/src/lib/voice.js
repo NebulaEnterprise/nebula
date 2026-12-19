@@ -267,13 +267,90 @@ async function applySender(sender, encoding, degradationPreference) {
   }
 }
 
+export const streamResolutions = [
+  { id: '480', label: '480p', width: 854, height: 480, rates: ['15', '30', '60'] },
+  { id: '720', label: '720p', width: 1280, height: 720, rates: ['15', '30', '60'] },
+  { id: '1080', label: '1080p', width: 1920, height: 1080, rates: ['15', '30', '60'] },
+  { id: '1440', label: '1440p', width: 2560, height: 1440, rates: ['30', '60'] },
+  { id: '2160', label: '4K', width: 3840, height: 2160, rates: ['30', '60'] },
+  { id: 'source', label: 'Source', width: 0, height: 0, rates: ['auto'] },
+];
+
+let streamResId = '720';
+let streamFpsId = '30';
+try {
+  const savedRes = localStorage.getItem('nebula-stream-res');
+  const savedFps = localStorage.getItem('nebula-stream-fps');
+  if (streamResolutions.some((row) => row.id === savedRes)) streamResId = savedRes;
+  if (savedFps) streamFpsId = savedFps;
+} catch (_) {}
+
+function currentResolution() {
+  return streamResolutions.find((row) => row.id === streamResId) || streamResolutions[1];
+}
+
+function allowedRates(resolution = currentResolution()) {
+  return resolution.rates;
+}
+
+function normalizeFps() {
+  const rates = allowedRates();
+  if (!rates.includes(streamFpsId)) streamFpsId = rates.includes('30') ? '30' : rates[0];
+}
+
+normalizeFps();
+
+export function streamResolution() {
+  return currentResolution().id;
+}
+
+export function streamFrameRate() {
+  normalizeFps();
+  return streamFpsId;
+}
+
+export function frameRatesFor(resolutionId) {
+  const resolution = streamResolutions.find((row) => row.id === resolutionId) || currentResolution();
+  return resolution.rates;
+}
+
+function streamBitrate() {
+  const rates = { '480': 700000, '720': 1500000, '1080': 2500000, '1440': 4500000, '2160': 8000000, source: 6000000 };
+  const base = rates[streamResId] || rates['720'];
+  if (streamFpsId === '15') return Math.round(base * 0.65);
+  if (streamFpsId === '60') return Math.round(base * 1.6);
+  return base;
+}
+
+function streamHint() {
+  return streamFpsId === '60' || streamResId === '480' ? 'motion' : 'detail';
+}
+
+async function applyLiveQuality() {
+  const resolution = currentResolution();
+  const track = screenStream && screenStream.getVideoTracks()[0];
+  if (track) {
+    try { track.contentHint = streamHint(); } catch (_) {}
+    const constraints = {};
+    if (resolution.width) {
+      constraints.width = { ideal: resolution.width };
+      constraints.height = { ideal: resolution.height };
+    }
+    if (streamFpsId !== 'auto') constraints.frameRate = { ideal: Number(streamFpsId), max: Number(streamFpsId) };
+    try { await track.applyConstraints(constraints); } catch (_) {}
+  }
+  for (const peer of peers.values()) await tuneSenders(peer.pc);
+}
+
 async function tuneSenders(pc) {
+  const encoding = { maxBitrate: streamBitrate() };
+  if (streamFpsId !== 'auto') encoding.maxFramerate = Number(streamFpsId);
   for (const sender of pc.getSenders()) {
     if (!sender.track) continue;
     if (sender.track.kind === 'video') {
-      try { sender.track.contentHint = 'detail'; } catch (_) {}
+      try { sender.track.contentHint = streamHint(); } catch (_) {}
       try { sender.degradationPreference = 'maintain-framerate'; } catch (_) {}
-      await applySender(sender, { maxBitrate: 4000000, maxFramerate: 60 }, 'maintain-framerate');
+      await applySender(sender, encoding, 'maintain-framerate');
     } else if (sender.track.kind === 'audio') {
       await applySender(sender, { maxBitrate: 64000 });
     }
@@ -283,26 +360,48 @@ async function tuneSenders(pc) {
 function tuneReceivers(pc) {
   for (const receiver of pc.getReceivers()) {
     try {
-      if ('jitterBufferTarget' in receiver) receiver.jitterBufferTarget = 40;
-      else if ('playoutDelayHint' in receiver) receiver.playoutDelayHint = 0.04;
+      if ('jitterBufferTarget' in receiver) receiver.jitterBufferTarget = 120;
+      else if ('playoutDelayHint' in receiver) receiver.playoutDelayHint = 0.12;
     } catch (_) {}
   }
 }
 
 async function captureScreen() {
-  const next = await navigator.mediaDevices.getDisplayMedia({
-    audio: false,
-    video: {
-      frameRate: { ideal: 60, max: 60 },
-      width: { ideal: 1920 },
-      height: { ideal: 1080 },
-    },
-  });
+  const resolution = currentResolution();
+  const video = {};
+  if (resolution.width) {
+    video.width = { ideal: resolution.width };
+    video.height = { ideal: resolution.height };
+  }
+  if (streamFpsId === 'auto') video.frameRate = { ideal: 30 };
+  else video.frameRate = { ideal: Number(streamFpsId), max: Number(streamFpsId) };
+  const next = await navigator.mediaDevices.getDisplayMedia({ audio: false, video });
   const track = next.getVideoTracks()[0];
   if (track) {
-    try { track.contentHint = 'detail'; } catch (_) {}
+    try { track.contentHint = streamHint(); } catch (_) {}
   }
   return next;
+}
+
+export async function setStreamResolution(id) {
+  if (!streamResolutions.some((row) => row.id === id)) return streamResolution();
+  streamResId = id;
+  normalizeFps();
+  try {
+    localStorage.setItem('nebula-stream-res', streamResId);
+    localStorage.setItem('nebula-stream-fps', streamFpsId);
+  } catch (_) {}
+  await applyLiveQuality();
+  return streamResId;
+}
+
+export async function setStreamFrameRate(fps) {
+  const next = String(fps);
+  if (!allowedRates().includes(next)) return streamFrameRate();
+  streamFpsId = next;
+  try { localStorage.setItem('nebula-stream-fps', streamFpsId); } catch (_) {}
+  await applyLiveQuality();
+  return streamFpsId;
 }
 
 async function publishMic(track) {

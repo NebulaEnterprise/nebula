@@ -1,6 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import { callDevices, setCallMic, setCallSpeaker, setCallProcessing } from '../voice.js';
+  import StreamQuality from './StreamQuality.svelte';
   import { toast } from '../state.svelte.js';
   import { t } from '../i18n.svelte.js';
   import { pttChord, setPttChord, chordFromEvent, chordFromPointer, chordLabel, setRecordingBind } from '../keybinds.js';
@@ -224,6 +225,10 @@
       <kbd>{arming ? t('Press a key or mouse button') : ptt}</kbd>
     </button>
   </div>
+
+  <p class="sound-kicker">{t('Stream quality')}</p>
+  <StreamQuality />
+  <p class="hint">{t('480p and 720p use less upload. 1440p, 4K, and Source need a stronger connection. A change applies to the stream you are sharing now.')}</p>
 
   <p class="sound-kicker">{t('Voice processing')}</p>
   <div class="sound-row">

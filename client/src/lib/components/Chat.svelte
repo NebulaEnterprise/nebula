@@ -11,6 +11,7 @@
   import { seenPhrase } from '../seen.js';
   import { startCall, joinOpenCall, joinVoice, leaveVoice, toggleMute, toggleDeafen, toggleShare, changeShare, setWatching, localScreen, remoteScreen, partnerInCall, callDevices, setCallMic, setCallSpeaker, setCallProcessing, takeClip, stageAct, canRunStage } from '../voice.js';
   import Dock from './Dock.svelte';
+  import StreamQuality from './StreamQuality.svelte';
   import { formatContent, emojiScale, inviteSlugs, PERM } from '../format.js';
   import { prefs } from '../prefs.svelte.js';
   import { t } from '../i18n.svelte.js';
@@ -1263,6 +1264,7 @@
   });
   let streamPop = null;
   let gearOpen = $state(false);
+  let tileGear = $state(false);
   let stagePop = $state('');
   let stageTopic = $state('');
   let callGear = $state(null);
@@ -1810,7 +1812,13 @@
             <button type="button" title="Pop out" onclick={popOutStream}><PictureInPicture2 size={16} /></button>
             {#if !mineStream}<button type="button" title="Stop watching" onclick={stopWatching}><EyeOff size={16} /></button>{/if}
             {#if wideOpen}<button type="button" title="Pop down" onclick={dockStream}><ChevronLeft size={16} /></button>{/if}
+            {#if mineStream}<button type="button" title="Stream quality" onclick={() => (tileGear = !tileGear)}><Settings size={16} /></button>{/if}
           </div>
+          {#if tileGear && mineStream}
+            <div class="stream-gear tile-quality" onclick={(event) => event.stopPropagation()}>
+              <StreamQuality compact />
+            </div>
+          {/if}
           <span class="tile-name">{#if sharer}<Name user={callLook(sharer)} color={callInk(sharer)} />{:else}Stream{/if}</span>
           {#if mineStream}<em class="watch-count"><Eye size={14} /> {watcherCount}</em>{/if}
         </div>
@@ -2443,6 +2451,7 @@
     </div>
     {#if gearOpen && mineStream}
       <div class="stream-gear">
+        <StreamQuality compact />
         <button type="button" onclick={() => { gearOpen = false; toggleShare(); }}>Stop streaming</button>
         <button type="button" onclick={() => { gearOpen = false; changeShare(); }}>Change stream</button>
       </div>
