@@ -2110,7 +2110,9 @@ html.paint-outline .sheet,
 html.paint-outline .composer,
 html.paint-outline .attach-menu,
 html.paint-outline .bell-menu,
-html.paint-outline .thread-menu { border-color: var(--outline) !important; }
+html.paint-outline .thread-menu,
+html.paint-outline .chat-frame > .chat-col,
+html.paint-outline .dock.profile-dock { border-color: var(--outline) !important; }
 html.paint-voice .voice-play { background: var(--voice) !important; }
 html.paint-voice .voice-note {
   background: color-mix(in srgb, var(--voice) 28%, rgba(12, 6, 24, 0.88));
