@@ -1185,12 +1185,7 @@ html[data-theme="amoled"] .menu { background: rgb(0 0 0 / 0.88); backdrop-filter
 .call-stage, .call-board {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 14px; min-height: 0; padding: 16px 16px 12px; flex-shrink: 0;
-  background:
-    radial-gradient(circle at 20% 0%, rgba(168, 85, 247, 0.16), transparent 42%),
-    radial-gradient(circle at 90% 20%, rgba(59, 130, 246, 0.12), transparent 38%),
-    rgba(28, 12, 48, 0.28);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: transparent;
 }
 .call-board.wide { flex: 1; min-height: 0; align-items: stretch; }
 .chat-col.chat-hidden .call-board.wide { flex: 1; }
@@ -1255,13 +1250,8 @@ html[data-theme="amoled"] .menu { background: rgb(0 0 0 / 0.88); backdrop-filter
 .chat-col.chat-hidden .call-board { flex: 1; }
 .call-board.dm-strip {
   flex: 0 0 auto; width: 100%; min-height: 0; padding: 18px 16px 14px;
-  background:
-    radial-gradient(circle at 20% 0%, rgba(168, 85, 247, 0.16), transparent 42%),
-    radial-gradient(circle at 90% 20%, rgba(59, 130, 246, 0.12), transparent 38%),
-    rgba(28, 12, 48, 0.22);
-  border-bottom: 1px solid rgba(196, 181, 253, 0.16);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: transparent;
+  border-bottom: 0;
 }
 .call-board.dm-strip .call-tiles { align-items: center; }
 .call-board.dm-strip .person-tile {
