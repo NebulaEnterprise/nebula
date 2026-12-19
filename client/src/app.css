@@ -1185,7 +1185,12 @@ html[data-theme="amoled"] .menu { background: rgb(0 0 0 / 0.88); backdrop-filter
 .call-stage, .call-board {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 14px; min-height: 0; padding: 16px 16px 12px; flex-shrink: 0;
-  background: #0c0d11;
+  background:
+    radial-gradient(circle at 20% 0%, rgba(168, 85, 247, 0.16), transparent 42%),
+    radial-gradient(circle at 90% 20%, rgba(59, 130, 246, 0.12), transparent 38%),
+    rgba(28, 12, 48, 0.28);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
 }
 .call-board.wide { flex: 1; min-height: 0; align-items: stretch; }
 .chat-col.chat-hidden .call-board.wide { flex: 1; }
@@ -1208,6 +1213,14 @@ html[data-theme="amoled"] .menu { background: rgb(0 0 0 / 0.88); backdrop-filter
 .watch-tile, .stream-tile, .person-tile {
   position: relative; width: min(280px, 100%); height: 168px; border-radius: 12px; overflow: hidden;
   background: #1a1b20; color: #fff; display: flex; align-items: center; justify-content: center;
+}
+.call-board .person-tile {
+  background: transparent;
+  overflow: visible;
+}
+.call-board .person-tile .name-fx,
+.call-board .person-tile > span {
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.75);
 }
 .stream-tile.main { width: min(720px, 100%); height: 320px; }
 .watch-tile { font-weight: 700; background: #2b2d31; }
@@ -1242,7 +1255,13 @@ html[data-theme="amoled"] .menu { background: rgb(0 0 0 / 0.88); backdrop-filter
 .chat-col.chat-hidden .call-board { flex: 1; }
 .call-board.dm-strip {
   flex: 0 0 auto; width: 100%; min-height: 0; padding: 18px 16px 14px;
-  background: #111214; border-bottom: 1px solid var(--line);
+  background:
+    radial-gradient(circle at 20% 0%, rgba(168, 85, 247, 0.16), transparent 42%),
+    radial-gradient(circle at 90% 20%, rgba(59, 130, 246, 0.12), transparent 38%),
+    rgba(28, 12, 48, 0.22);
+  border-bottom: 1px solid rgba(196, 181, 253, 0.16);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
 }
 .call-board.dm-strip .call-tiles { align-items: center; }
 .call-board.dm-strip .person-tile {
@@ -1328,7 +1347,12 @@ html[data-theme="amoled"] .menu { background: rgb(0 0 0 / 0.88); backdrop-filter
 }
 .call-controls {
   position: relative; display: flex; align-items: center; gap: 8px;
-  background: #1a1b20; padding: 8px; border-radius: 16px;
+  background: rgba(46, 22, 74, 0.55);
+  padding: 8px; border-radius: 16px;
+  border: 1px solid rgba(196, 181, 253, 0.28);
+  box-shadow: 0 0 18px rgba(124, 58, 237, 0.18);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
 .stage-pop {
   position: absolute; left: 50%; bottom: calc(100% + 10px); transform: translateX(-50%);
@@ -1394,8 +1418,10 @@ html[data-theme="amoled"] .menu { background: rgb(0 0 0 / 0.88); backdrop-filter
   .chat-col.voice-full:not(.chat-hidden) > .call-board { min-height: 280px; }
 }
 .call-controls button {
-  width: 42px; height: 42px; border-radius: 12px; background: #2b2d31; color: #fff;
+  width: 42px; height: 42px; border-radius: 12px;
+  background: rgba(88, 48, 140, 0.42); color: #fff;
   display: grid; place-items: center;
+  border: 1px solid rgba(216, 180, 254, 0.16);
 }
 .call-controls button.on, .call-controls .hang { background: #da373c; }
 .call-controls .hang, .call-controls .join-back { width: 52px; }
