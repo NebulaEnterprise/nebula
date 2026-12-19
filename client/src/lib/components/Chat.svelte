@@ -1280,11 +1280,19 @@
     return room.find((person) => person.sharing && String(person.id) !== String(ui.me?.id)) || null;
   });
   const stageBoard = $derived(previewing || !!(inStagedCall && ui.voice?.stage));
-  const callOpen = $derived(!!ui.voice && ui.streamUi?.view === 'wide');
+  const viewingVoiceChannel = $derived(!!(
+    ui.voice &&
+    ui.voice.serverId !== 'call' &&
+    ui.voiceStage &&
+    String(ui.voiceStage.id) === String(ui.voice.channelId) &&
+    ui.mode === 'chat'
+  ));
+  const viewingDmCall = $derived(!!(ui.voice && ui.voice.serverId === 'call' && ui.voice.channelId === callRoomId));
+  const callOpen = $derived((viewingVoiceChannel || viewingDmCall) && ui.streamUi?.view === 'wide');
   const wideOpen = $derived(stageBoard || callOpen || ((ui.mode === 'dm' || ui.mode === 'group') && rejoinPeople.length > 0 && ui.streamUi?.view !== 'off'));
   const showBoard = $derived(wideOpen);
   const callDock = $derived(!!ui.voice || rejoinPeople.length > 0);
-  const dmCallStrip = $derived(!!ui.voice && ui.voice.serverId === 'call' && !ui.streamUi?.hideChat && showBoard);
+  const dmCallStrip = $derived(viewingDmCall && !ui.streamUi?.hideChat && showBoard);
   const miniOpen = $derived(!!ui.voice && ui.streamUi?.view === 'mini' && !showBoard && (streamLive || !!remoteSharer || !!mineStream));
   const boardPeople = $derived(ui.voice?.serverId === 'call' ? callPeople : (ui.voiceRooms[ui.voice?.channelId] || []));
   const sharer = $derived.by(() => {
