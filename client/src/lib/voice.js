@@ -332,7 +332,9 @@ function volumeKey(id) {
 }
 
 export function userVolume(id) {
-  const saved = Number(localStorage.getItem(volumeKey(id)));
+  const raw = localStorage.getItem(volumeKey(id));
+  if (raw == null || raw === '') return 100;
+  const saved = Number(raw);
   if (!Number.isFinite(saved)) return 100;
   return Math.max(0, Math.min(100, saved));
 }
@@ -714,6 +716,7 @@ async function connectCall(channelId, name, person, callId, callMessageId) {
     toast(err.message || 'Could not start the call');
     return;
   }
+  const joinMuted = localStorage.getItem('nebula-join-muted') === '1' || localStorage.getItem('nebula-input') === 'ptt';
   ui.voice = {
     serverId: 'call',
     channelId,
@@ -722,16 +725,23 @@ async function connectCall(channelId, name, person, callId, callMessageId) {
     callId: callId || null,
     callMessageId: callMessageId || '',
     answered: false,
-    muted: false,
+    muted: joinMuted,
     deafened: false,
     speakingSent: false,
     sharing: false,
     screenTick: 0,
     joinedAt: Date.now(),
   };
+  if (ui.voice.muted && stream) stream.getAudioTracks().forEach((track) => { track.enabled = false; });
   ui.streamUi = { view: 'wide', watching: false, hideChat: false };
   watchMic();
   startClip();
+  if (ui.voice.muted) {
+    api('/api/voice/' + encodeURIComponent(channelId) + '/state', {
+      method: 'POST',
+      body: { serverId: 'call', muted: true, deafened: false },
+    }).catch(() => {});
+  }
   try { await sync(); } catch (_) {}
   poll = setInterval(() => { sync().catch(() => {}); }, 500);
 }
@@ -849,9 +859,10 @@ export async function stageAct(channelId, body) {
 export async function joinVoice(channel, opts = {}) {
   if (!channel || channel.type !== 'voice') return;
   const stage = !!channel.stage;
-  if (stage && !opts.speaker) opts = { ...opts, muted: true };
-  if (!stage && !opts.muted && (localStorage.getItem('nebula-join-muted') === '1' || localStorage.getItem('nebula-input') === 'ptt')) opts = { ...opts, muted: true };
   const same = ui.voice && ui.voice.channelId === channel.id && ui.voice.serverId === ui.serverId;
+  if (stage && !opts.speaker) opts = { ...opts, muted: true };
+  if (!same && !stage && !opts.muted && localStorage.getItem('nebula-join-muted') === '1') opts = { ...opts, muted: true };
+  if (!same && !stage && !opts.muted && localStorage.getItem('nebula-input') === 'ptt') opts = { ...opts, muted: true };
   if (same && stream) {
     ui.streamUi = { ...(ui.streamUi || {}), hideChat: false };
     if (opts.muted || opts.deafened) {

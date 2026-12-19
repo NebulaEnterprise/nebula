@@ -512,11 +512,17 @@
       if (mine) beginEdit(mine);
     };
     const onClip = () => saveClip();
+    const onFull = () => {
+      if (!document.fullscreenElement) clearStreamFull();
+    };
     window.addEventListener('nebula-edit-last', onEdit);
     window.addEventListener('nebula-clip', onClip);
+    document.addEventListener('fullscreenchange', onFull);
     return () => {
       window.removeEventListener('nebula-edit-last', onEdit);
       window.removeEventListener('nebula-clip', onClip);
+      document.removeEventListener('fullscreenchange', onFull);
+      clearStreamFull();
     };
   });
 
@@ -1466,10 +1472,24 @@
     paintPopout(win, stream);
   }
 
+  function clearStreamFull() {
+    document.querySelectorAll('.stream-tile.stream-full').forEach((node) => node.classList.remove('stream-full'));
+    document.documentElement.classList.remove('stream-full-page');
+  }
+
   function fillScreen(node) {
     if (!node) return;
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    else node.requestFullscreen?.().catch(() => {});
+    const open = node.classList.contains('stream-full') || document.fullscreenElement === node;
+    if (open) {
+      clearStreamFull();
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      return;
+    }
+    clearStreamFull();
+    node.classList.add('stream-full');
+    document.documentElement.classList.add('stream-full-page');
+    const request = node.requestFullscreen || node.webkitRequestFullscreen;
+    if (request) Promise.resolve(request.call(node)).catch(() => {});
   }
 
   $effect(() => {

@@ -1278,8 +1278,16 @@ html[data-theme="amoled"] .menu { background: rgb(0 0 0 / 0.88); backdrop-filter
   width: min(520px, 100%); height: 200px; max-height: 200px; border-radius: 12px; background: #000; object-fit: contain;
 }
 .stream-tile .call-video { width: 100%; height: 100%; max-height: none; border-radius: 0; }
-.stream-tile:fullscreen, .stream-tile:-webkit-full-screen { width: 100%; height: 100%; background: #000; border-radius: 0; }
-.stream-tile:fullscreen .call-video, .stream-tile:-webkit-full-screen .call-video { width: 100%; height: 100%; max-height: none; }
+.stream-tile:fullscreen, .stream-tile:-webkit-full-screen,
+.stream-tile.stream-full {
+  position: fixed !important; inset: 0 !important; z-index: 90 !important;
+  width: 100vw !important; height: 100vh !important; max-width: none !important; max-height: none !important;
+  margin: 0 !important; border-radius: 0 !important; background: #000 !important;
+}
+.stream-tile:fullscreen .call-video, .stream-tile:-webkit-full-screen .call-video,
+.stream-tile.stream-full .call-video {
+  width: 100% !important; height: 100% !important; max-height: none !important; object-fit: contain;
+}
 .call-view:fullscreen .call-video, .call-view:-webkit-full-screen .call-video,
 .call-view:fullscreen .call-pip, .call-view:-webkit-full-screen .call-pip {
   width: 100%; height: 100%; max-height: none;
