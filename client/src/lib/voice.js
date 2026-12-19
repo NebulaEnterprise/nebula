@@ -327,11 +327,40 @@ function closeAll() {
   for (const id of [...peers.keys()]) closePeer(id);
 }
 
+function volumeKey(id) {
+  return 'nebula-user-vol-' + String(id || '');
+}
+
+export function userVolume(id) {
+  const saved = Number(localStorage.getItem(volumeKey(id)));
+  if (!Number.isFinite(saved)) return 100;
+  return Math.max(0, Math.min(100, saved));
+}
+
+function peerSilenced(id) {
+  if (ui.voice && ui.voice.deafened) return true;
+  const room = ui.voiceRooms[ui.voice?.channelId] || [];
+  const person = room.find((row) => String(row.id) === String(id));
+  return !!(person && (person.serverMuted || person.serverDeafened));
+}
+
+function applyPeerAudio(id, peer) {
+  if (!peer || !peer.audio) return;
+  const level = userVolume(id) / 100;
+  peer.audio.muted = peerSilenced(id);
+  peer.audio.volume = Math.max(0, Math.min(1, level));
+  if (peer.gain) peer.gain.gain.value = level > 1 ? level : 1;
+}
+
+export function setUserVolume(id, value) {
+  const next = Math.max(0, Math.min(100, Number(value) || 0));
+  localStorage.setItem(volumeKey(id), String(next));
+  applyPeerAudio(id, peers.get(String(id)) || peers.get(id));
+  return next;
+}
+
 function applyDeaf() {
-  const deaf = !!(ui.voice && ui.voice.deafened);
-  for (const peer of peers.values()) {
-    if (peer.audio) peer.audio.muted = deaf;
-  }
+  for (const [id, peer] of peers.entries()) applyPeerAudio(id, peer);
 }
 
 function ensurePeer(id) {
@@ -380,11 +409,13 @@ function ensurePeer(id) {
     const audio = new Audio();
     audio.autoplay = true;
     audio.srcObject = event.streams[0];
-    audio.muted = !!(ui.voice && ui.voice.deafened);
     if (speakerDeviceId && audio.setSinkId) audio.setSinkId(speakerDeviceId).catch(() => {});
     audio.play().catch(() => {});
     const current = peers.get(id);
-    if (current) current.audio = audio;
+    if (current) {
+      current.audio = audio;
+      applyPeerAudio(id, current);
+    }
   };
   pc.onconnectionstatechange = () => {
     if (pc.connectionState === 'failed') closePeer(id);
@@ -528,18 +559,27 @@ async function sync() {
   const data = await api('/api/voice/' + encodeURIComponent(voice.channelId) + '/sync?serverId=' + encodeURIComponent(voice.serverId));
   if (ticket !== syncTicket || !ui.voice || ui.voice.channelId !== voice.channelId) return;
   const fresh = newerRev(data.rev);
+  if (fresh && data.joined === false && data.movedTo) {
+    const next = (ui.channels || []).find((row) => row.id === data.movedTo) || { id: data.movedTo, name: data.movedName || 'Voice', type: 'voice' };
+    toast('Moved to ' + (next.name || 'another channel'));
+    await joinVoice(next);
+    return;
+  }
   if (fresh && data.joined === false && Date.now() - (voice.joinedAt || 0) > 1500) {
     const satTooLong = directCall(voice) && aloneSince && Date.now() - aloneSince >= 3 * 60 * 1000 - 8000;
     publishRoom(voice.channelId, (data.members || []).filter((member) => String(member.id) !== String(ui.me?.id)));
     for (const signal of data.signals || []) {
       try { await handleSignal(signal); } catch (_) {}
     }
+    const serverCall = voice.serverId !== 'call';
     leaveVoice();
     if (satTooLong) toast('The call ended after 3 minutes alone');
+    else if (serverCall) toast('You were disconnected');
     return;
   }
   const members = fresh ? paintList(voice.channelId, data.members || []) : (ui.voiceRooms[voice.channelId] || []);
   if (fresh) publishRoom(voice.channelId, members);
+  if (fresh) applyDeaf();
   if (fresh && data.stage) ui.stages = { ...ui.stages, [voice.channelId]: data.stage };
   if (fresh && ui.voice) {
     const mine = (data.members || []).find((member) => String(member.id) === String(ui.me?.id));
@@ -547,6 +587,17 @@ async function sync() {
       ui.voice.role = mine.role || '';
       ui.voice.hand = !!mine.hand;
       ui.voice.invited = !!mine.invited;
+      ui.voice.serverMuted = !!mine.serverMuted;
+      ui.voice.serverDeafened = !!mine.serverDeafened;
+      if (mine.serverDeafened) {
+        ui.voice.deafened = true;
+        ui.voice.muted = true;
+        if (stream) stream.getAudioTracks().forEach((track) => { track.enabled = false; });
+        applyDeaf();
+      } else if (mine.serverMuted) {
+        ui.voice.muted = true;
+        if (stream) stream.getAudioTracks().forEach((track) => { track.enabled = false; });
+      }
       if (ui.voice.stage && mine.role !== 'speaker') {
         ui.voice.muted = true;
         if (stream) stream.getAudioTracks().forEach((track) => { track.enabled = false; });
@@ -1025,6 +1076,10 @@ export async function toggleMute() {
     toast('Raise your hand and wait for a moderator to bring you up');
     return;
   }
+  if ((ui.voice.serverMuted || ui.voice.serverDeafened) && ui.voice.muted) {
+    toast(ui.voice.serverDeafened ? 'You are server deafened' : 'You are server muted');
+    return;
+  }
   ui.voice.muted = !ui.voice.muted;
   playEvent(ui.voice.muted ? 'mute' : 'unmute');
   stream.getAudioTracks().forEach((track) => { track.enabled = !ui.voice.muted && !ui.voice.deafened; });
@@ -1037,8 +1092,22 @@ export async function toggleMute() {
   } catch (_) {}
 }
 
+export async function moderateVoice(userId, action, opts = {}) {
+  const voiceChannel = opts.channelId || ui.voice?.channelId;
+  const voiceServer = opts.serverId || ui.serverId;
+  if (!voiceChannel || !userId) return;
+  await api('/api/voice/' + encodeURIComponent(voiceChannel) + '/moderate', {
+    method: 'POST',
+    body: { serverId: voiceServer, userId, action, channelId: opts.toChannelId || '' },
+  });
+}
+
 export async function toggleDeafen() {
   if (!ui.voice || !stream) return;
+  if (ui.voice.serverDeafened && ui.voice.deafened) {
+    toast('You are server deafened');
+    return;
+  }
   ui.voice.deafened = !ui.voice.deafened;
   playEvent(ui.voice.deafened ? 'deafen' : 'undeafen');
   ui.voice.muted = ui.voice.deafened || (ui.voice.stage && ui.voice.role !== 'speaker');

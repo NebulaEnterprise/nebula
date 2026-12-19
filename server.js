@@ -9040,6 +9040,33 @@ app.get('/api/health', (req, res) => {
 (function (app, ctx) {
   const { auth, guilds, users, findChannel, can, PERM, publicUser } = ctx;
   const rooms = new Map();
+  const pendingMoves = new Map();
+  const MUTE_MEMBERS = 2 ** 31;
+  const MOVE_MEMBERS = 2 ** 32;
+  const DEAFEN_MEMBERS = 2 ** 34;
+
+  function voicePerm(guild, user, flag) {
+    if (!guild || !user) return false;
+    if (isRootAccount(user) || isOwner(guild, user)) return true;
+    const bits = basePerms(guild, user);
+    if (permHas(bits, PERM.ADMIN)) return true;
+    if (guild.id === OFFICIAL_ID && staffRank(guild, user) >= 1) return true;
+    return permHas(bits, flag);
+  }
+
+  function voiceTop(guild, user) {
+    if (!user) return 0;
+    if (isRootAccount(user) || isOwner(guild, user)) return 100000;
+    return memberRoles(guild, user).reduce((max, role) => Math.max(max, Number(role.position) || 0), 0);
+  }
+
+  function canVoiceTouch(guild, actor, targetId) {
+    const target = users[targetId];
+    if (!actor || !target || String(actor.id) === String(targetId)) return false;
+    if (isOwner(guild, target) || isRootAccount(target)) return false;
+    if (isOwner(guild, actor) || isRootAccount(actor)) return true;
+    return voiceTop(guild, actor) > voiceTop(guild, target);
+  }
 
   function key(serverId, channelId) {
     return String(serverId) + '\n' + String(channelId);
@@ -9086,8 +9113,10 @@ app.get('/api/health', (req, res) => {
       nameFont: user.nameFont || '',
       nameColors: Array.isArray(user.nameColors) ? user.nameColors : [],
       roleColor: (view && view.roleColor) || '',
-      muted: !!member.muted,
-      deafened: !!member.deafened,
+      muted: !!member.muted || !!member.serverMuted || !!member.serverDeafened,
+      deafened: !!member.deafened || !!member.serverDeafened,
+      serverMuted: !!member.serverMuted,
+      serverDeafened: !!member.serverDeafened,
       speaking: !!member.speaking && !member.muted && !member.deafened && member.role !== 'audience',
       sharing: !!member.sharing,
       watching: !!member.watching,
@@ -9300,10 +9329,15 @@ app.get('/api/health', (req, res) => {
       if (topic) room.topic = topic;
     }
     const speaker = !stage || asSpeaker || (prev && prev.role === 'speaker');
+    const voiceMem = found.guild.id !== 'call' && found.guild.members ? found.guild.members[req.user.id] : null;
+    const serverMuted = !!(voiceMem && voiceMem.serverMute);
+    const serverDeafened = !!(voiceMem && voiceMem.serverDeaf);
     room.members.set(req.user.id, {
       userId: req.user.id,
-      muted: stage ? !speaker : (prev ? prev.muted : false),
-      deafened: prev ? prev.deafened : false,
+      muted: serverMuted || serverDeafened || (stage ? !speaker : (prev ? prev.muted : false)),
+      deafened: serverDeafened || (prev ? prev.deafened : false),
+      serverMuted,
+      serverDeafened,
       speaking: false,
       sharing: false,
       watching: false,
@@ -9327,8 +9361,8 @@ app.get('/api/health', (req, res) => {
     const room = rooms.get(key(serverId, req.params.channelId));
     const member = room && room.members.get(req.user.id);
     if (!member) return res.status(404).json({ error: 'You are not in this call' });
-    if (req.body.muted != null) member.muted = member.role === 'audience' ? true : !!req.body.muted;
-    if (req.body.deafened != null) member.deafened = !!req.body.deafened;
+    if (req.body.muted != null) member.muted = member.role === 'audience' || member.serverMuted || member.serverDeafened ? true : !!req.body.muted;
+    if (req.body.deafened != null) member.deafened = member.serverDeafened ? true : !!req.body.deafened;
     if (req.body.speaking != null) member.speaking = member.role === 'audience' ? false : !!req.body.speaking;
     if (req.body.sharing != null && !!member.sharing !== !!req.body.sharing) {
       member.sharing = !!req.body.sharing;
@@ -9368,10 +9402,15 @@ app.get('/api/health', (req, res) => {
     if (member) member.seen = Date.now();
     const mine = room.signals.filter((signal) => signal.to === req.user.id);
     room.signals = room.signals.filter((signal) => signal.to !== req.user.id);
+    const moved = !member ? pendingMoves.get(req.user.id) : null;
+    if (moved) pendingMoves.delete(req.user.id);
+    const freshMove = moved && Date.now() - moved.at <= 30000 ? moved : null;
     res.json({
       ok: true,
       rev: voiceRev,
       joined: !!member,
+      movedTo: freshMove ? freshMove.channelId : '',
+      movedName: freshMove ? freshMove.name : '',
       members: [...room.members.values()].map((member) => present(member, req.user, found.guild)),
       stage: found.channel.stage ? stageView(room) : null,
       signals: mine.map((signal) => ({ from: signal.from, kind: signal.kind, payload: signal.payload })),
@@ -9448,6 +9487,53 @@ app.get('/api/health', (req, res) => {
       stage: stageView(room),
       members: [...room.members.values()].map((member) => present(member, req.user, found.guild)),
     });
+  });
+
+  app.post('/api/voice/:channelId/moderate', auth, (req, res) => {
+    const found = locate(req, res);
+    if (!found) return;
+    if (found.guild.id === 'call') return res.status(400).json({ error: 'That call cannot be moderated' });
+    const action = String(req.body?.action || '');
+    const targetId = String(req.body?.userId || '');
+    if (!canVoiceTouch(found.guild, req.user, targetId)) return res.status(403).json({ error: 'You cannot moderate that member' });
+    const room = roomFor(found.guild.id, found.channel.id);
+    const member = room.members.get(targetId);
+    if (!member) return res.status(404).json({ error: 'That person is not in this call' });
+    const mem = found.guild.members[targetId];
+    if (!mem) return res.status(404).json({ error: 'Member not found' });
+
+    if (action === 'mute' || action === 'unmute') {
+      if (!voicePerm(found.guild, req.user, MUTE_MEMBERS)) return res.status(403).json({ error: 'You need Mute Members' });
+      mem.serverMute = action === 'mute';
+      member.serverMuted = mem.serverMute;
+      if (member.serverMuted) member.muted = true;
+      saveGuilds();
+    } else if (action === 'deafen' || action === 'undeafen') {
+      if (!voicePerm(found.guild, req.user, DEAFEN_MEMBERS)) return res.status(403).json({ error: 'You need Deafen Members' });
+      mem.serverDeaf = action === 'deafen';
+      member.serverDeafened = mem.serverDeaf;
+      if (member.serverDeafened) {
+        member.deafened = true;
+        member.muted = true;
+      }
+      saveGuilds();
+    } else if (action === 'disconnect') {
+      if (!voicePerm(found.guild, req.user, MOVE_MEMBERS)) return res.status(403).json({ error: 'You need Move Members' });
+      room.members.delete(targetId);
+      noteCrowd(room);
+    } else if (action === 'move') {
+      if (!voicePerm(found.guild, req.user, MOVE_MEMBERS)) return res.status(403).json({ error: 'You need Move Members' });
+      const destId = String(req.body?.channelId || '');
+      const dest = (found.guild.channels || []).find((channel) => channel.id === destId && channel.type === 'voice');
+      if (!dest || dest.id === found.channel.id) return res.status(400).json({ error: 'Pick another voice channel' });
+      room.members.delete(targetId);
+      noteCrowd(room);
+      pendingMoves.set(targetId, { channelId: dest.id, name: dest.name || 'Voice', at: Date.now() });
+    } else {
+      return res.status(400).json({ error: 'Unknown voice action' });
+    }
+    bumpVoice();
+    res.json({ ok: true });
   });
 })(app, { auth, guilds, users, findChannel, can, PERM, publicUser });
 

@@ -2,13 +2,13 @@
   import {
     ChevronDown, Hash, Volume2, Plus, UserPlus, Settings, LogOut, Search, X, MessageSquare,
     Link, Megaphone, FolderPlus, Lock, Bell, AtSign, Pencil, BellOff, Flag, Trash2,
-    MicOff,
+    MicOff, HeadphoneOff,
   } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
   import Photo from './Photo.svelte';
   import { joinVoice, partnerInCall } from '../voice.js';
-  import { ui, hasPerm, serverMuted, showFriends, openDm, openGroup, warmDm, warmChannel, pickChannel, openServerSettings, openServer, toast, chatClosed, closeConversation, openIdMenu, pinnedChats, phoneChat, placeChannel, openVoiceRoom, isVoiceRoom, guildAction, reloadSettings, orderedSections } from '../state.svelte.js';
+  import { ui, hasPerm, serverMuted, showFriends, openDm, openGroup, warmDm, warmChannel, pickChannel, openServerSettings, openServer, toast, chatClosed, closeConversation, openIdMenu, openMemberMenu, pinnedChats, phoneChat, placeChannel, openVoiceRoom, isVoiceRoom, guildAction, reloadSettings, orderedSections } from '../state.svelte.js';
   import { recentServerIds, serverFace } from '../serverface.js';
   import { PERM } from '../format.js';
   import { t } from '../i18n.svelte.js';
@@ -365,10 +365,10 @@
               </div>
               {#if ch.stage}
                 {#each roomPeople.filter((person) => person.role === 'speaker') as person (person.id)}
-                  <div class="voice-person" class:speaking={person.speaking}>
+                  <div class="voice-person" class:speaking={person.speaking} oncontextmenu={(e) => openMemberMenu(e, person, { channelId: ch.id, serverId: ui.serverId })}>
                     <Avatar user={person} size={22} dot={false} />
                     <Name user={voiceLook(person)} color={voiceInk(person)} />
-                    {#if person.muted}<MicOff size={12} />{/if}
+                    {#if person.serverDeafened}<HeadphoneOff size={12} />{:else if person.muted || person.serverMuted}<MicOff size={12} />{/if}
                   </div>
                 {/each}
                 {#if roomPeople.some((person) => person.role !== 'speaker')}
@@ -376,11 +376,11 @@
                 {/if}
               {:else}
               {#each roomPeople as person (person.id)}
-                <div class="voice-person" class:speaking={person.speaking}>
+                <div class="voice-person" class:speaking={person.speaking} oncontextmenu={(e) => openMemberMenu(e, person, { channelId: ch.id, serverId: ui.serverId })}>
                   <Avatar user={person} size={22} dot={false} />
                   <Name user={voiceLook(person)} color={voiceInk(person)} />
                   {#if String(person.id) === String(ui.me?.id) ? !!ui.voice?.sharing : !!person.sharing}<em class="live-pill">LIVE</em>{/if}
-                  {#if person.muted || person.deafened}<MicOff size={12} />{/if}
+                  {#if person.serverDeafened || person.deafened}<HeadphoneOff size={12} />{:else if person.muted || person.serverMuted}<MicOff size={12} />{/if}
                 </div>
               {/each}
               {/if}

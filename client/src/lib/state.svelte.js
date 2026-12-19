@@ -5050,18 +5050,20 @@ export function canModerateMembers() {
   return ids.some((id) => STAFF_ROLES.has(id));
 }
 
-export function openMemberMenu(event, user) {
+export function openMemberMenu(event, user, voice = null) {
   if (!user) return;
   event.preventDefault();
   event.stopPropagation();
   ui.dmMenu = null;
   ui.idMenu = null;
   const self = ui.me && String(user.id) === String(ui.me.id);
-  const rows = self ? 1 : (canModerateMembers() ? 8 : 3);
+  const rows = self ? 1 : (voice ? 14 : (canModerateMembers() ? 8 : 3));
   ui.memberMenu = {
-    x: Math.max(8, Math.min(event.clientX, window.innerWidth - 248)),
+    x: Math.max(8, Math.min(event.clientX, window.innerWidth - 268)),
     y: Math.max(8, Math.min(event.clientY, window.innerHeight - 16 - rows * 36)),
     user,
+    voice: voice && voice.channelId ? { channelId: voice.channelId, serverId: voice.serverId || ui.serverId } : null,
+    moveOpen: false,
   };
 }
 

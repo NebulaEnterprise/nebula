@@ -7,7 +7,7 @@
   import Picker from './Picker.svelte';
   import PollCard from './PollCard.svelte';
   import Attachment from './Attachment.svelte';
-  import { ui, nowClock, sendMessage, sendFiles, openPopout, peekProfile, noteTyping, noteKeyDown, noteKeyUp, noteTypingBlur, typingLine, mentionsMessage, loadMembers, reactTo, removeMessage, forwardMessage, dismissLocal, toast, pinMessage, muteRoom, roomMuted, channelNotify, setChannelNotify, leaveThread, developerMode, copyText, messageLink, markUnread, relation, friendAct, pollActivity, hasPerm, openServer, openVoiceRoom, openDm, openGroup } from '../state.svelte.js';
+  import { ui, nowClock, sendMessage, sendFiles, openPopout, peekProfile, noteTyping, noteKeyDown, noteKeyUp, noteTypingBlur, typingLine, mentionsMessage, loadMembers, reactTo, removeMessage, forwardMessage, dismissLocal, toast, pinMessage, muteRoom, roomMuted, channelNotify, setChannelNotify, leaveThread, developerMode, copyText, messageLink, markUnread, relation, friendAct, pollActivity, hasPerm, openServer, openVoiceRoom, openDm, openGroup, openMemberMenu } from '../state.svelte.js';
   import { seenPhrase } from '../seen.js';
   import { startCall, joinOpenCall, joinVoice, leaveVoice, toggleMute, toggleDeafen, toggleShare, changeShare, setWatching, localScreen, remoteScreen, partnerInCall, callDevices, setCallMic, setCallSpeaker, setCallProcessing, takeClip, stageAct, canRunStage } from '../voice.js';
   import Dock from './Dock.svelte';
@@ -1661,7 +1661,7 @@
             <h3>Speakers — {stageSpeakers.length}</h3>
             <div class="stage-grid">
               {#each stageSpeakers as person (person.id)}
-                <div class="person-tile" class:speaking={person.speaking}>
+                <div class="person-tile" class:speaking={person.speaking} oncontextmenu={(e) => openMemberMenu(e, person, { channelId: ui.voice?.channelId || ui.voiceStage?.id, serverId: ui.voice?.serverId || ui.serverId })}>
                   <Avatar user={person} size={64} dot={false} />
                   <Name user={callLook(person)} color={callInk(person)} />
                   {#if person.muted}<em>Muted</em>{/if}
@@ -1681,7 +1681,7 @@
             <h3>Audience — {stageAudience.length}</h3>
             <div class="stage-grid">
               {#each stageAudience as person (person.id)}
-                <div class="person-tile">
+                <div class="person-tile" oncontextmenu={(e) => openMemberMenu(e, person, { channelId: ui.voice?.channelId || ui.voiceStage?.id, serverId: ui.voice?.serverId || ui.serverId })}>
                   <Avatar user={person} size={48} dot={false} />
                   <Name user={callLook(person)} color={callInk(person)} />
                   {#if person.hand}<em>Hand raised</em>{/if}
@@ -1725,7 +1725,7 @@
         {#if here.length}
           <div class="lobby-people">
             {#each here as person (person.id)}
-              <div class="person-tile" class:speaking={person.speaking}>
+              <div class="person-tile" class:speaking={person.speaking} oncontextmenu={(e) => openMemberMenu(e, person, { channelId: ui.voiceStage?.id, serverId: ui.serverId })}>
                 <Avatar user={person} size={72} dot={false} />
                 <Name user={callLook(person)} color={callInk(person)} />
               </div>
@@ -1762,7 +1762,7 @@
       {/if}
       <div class="call-people">
         {#each boardPeople as person (person.id)}
-          <div class="person-tile" class:speaking={person.speaking}>
+          <div class="person-tile" class:speaking={person.speaking} oncontextmenu={(e) => openMemberMenu(e, person, ui.voice && ui.voice.serverId !== 'call' ? { channelId: ui.voice.channelId, serverId: ui.voice.serverId } : null)}>
             <Avatar user={person} size={72} dot={false} />
             <Name user={callLook(person)} color={callInk(person)} />
           </div>

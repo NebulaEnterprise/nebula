@@ -427,6 +427,7 @@ export const PERM = {
   MUTE_MEMBERS: bit(31),
   MOVE_MEMBERS: bit(32),
   SEE_MEMBERS: bit(33),
+  DEAFEN_MEMBERS: bit(34),
 };
 
 export function hasBit(perms, flag) {
@@ -498,8 +499,9 @@ export const PERM_GROUPS = [
     items: [
       ['Connect', PERM.CONNECT, 'Join voice channels.'],
       ['Speak', PERM.SPEAK, 'Talk in voice channels.'],
-      ['Mute Members', PERM.MUTE_MEMBERS, 'Mute other people in voice.'],
-      ['Move Members', PERM.MOVE_MEMBERS, 'Disconnect people from voice.'],
+      ['Mute Members', PERM.MUTE_MEMBERS, 'Server-mute other people in voice.'],
+      ['Deafen Members', PERM.DEAFEN_MEMBERS, 'Server-deafen other people in voice.'],
+      ['Move Members', PERM.MOVE_MEMBERS, 'Move or disconnect people in voice.'],
     ],
   },
   {

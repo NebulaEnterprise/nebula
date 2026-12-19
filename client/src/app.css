@@ -998,6 +998,13 @@ html[data-theme="amoled"] .menu { background: rgb(0 0 0 / 0.88); backdrop-filter
 .msg-menu > button.danger { color: #f23f43; }
 .msg-menu > button:disabled { opacity: 0.4; cursor: default; }
 .msg-menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 6px; }
+.member-menu.voice-menu { width: 248px; }
+.voice-vol {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 10px; font-weight: 650; font-size: 13px;
+}
+.voice-vol input { flex: 1; min-width: 0; }
+.msg-menu > button.voice-move { padding-left: 28px; font-weight: 600; }
 .channel-types { display: flex; gap: 8px; margin-bottom: 12px; }
 .channel-types .btn { width: auto; flex: 1; }
 .create-channel { width: min(440px, calc(100% - 24px)); }

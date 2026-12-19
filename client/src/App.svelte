@@ -1,9 +1,10 @@
 <script>
   import { onMount } from 'svelte';
-  import { UserRound, Flag, Hash, FolderPlus, Bell, Pencil, Trash2, MicOff, HeadphoneOff, MessageSquare, Clock, Phone, X, Ban, DoorOpen, ChevronUp, ChevronDown } from '@lucide/svelte';
-  import { ui, boot, unlockSound, copyText, staffReport, applySiteTitle, openPopout, muteRoom, roomMuted, togglePin, closeConversation, pinnedChats, developerMode, markChannelRead, deleteChannel, openVoiceRoom, pollActivity, confirmSwitch, cancelSwitch, canModerateMembers, guildAction, loadMembers, toast, stepTextChannel, markServerRead, reloadSettings } from './lib/state.svelte.js';
+  import { UserRound, Flag, Hash, FolderPlus, Bell, Pencil, Trash2, MicOff, HeadphoneOff, MessageSquare, Clock, Phone, PhoneOff, X, Ban, DoorOpen, ChevronUp, ChevronDown, Volume2 } from '@lucide/svelte';
+  import { ui, boot, unlockSound, copyText, staffReport, applySiteTitle, openPopout, muteRoom, roomMuted, togglePin, closeConversation, pinnedChats, developerMode, markChannelRead, deleteChannel, openVoiceRoom, pollActivity, confirmSwitch, cancelSwitch, canModerateMembers, guildAction, loadMembers, toast, stepTextChannel, markServerRead, reloadSettings, hasPerm } from './lib/state.svelte.js';
   import { pullSharedTheme } from './lib/look.svelte.js';
-  import { answerCall, declineCall, joinVoice, toggleMute, toggleDeafen } from './lib/voice.js';
+  import { answerCall, declineCall, joinVoice, toggleMute, toggleDeafen, moderateVoice, userVolume, setUserVolume } from './lib/voice.js';
+  import { PERM } from './lib/format.js';
   import { matchBind, isRecordingBind, pttKeyDown, pttChord, chordUsesMouse, mouseName } from './lib/keybinds.js';
   import { playEvent } from './lib/sounds.js';
   import Avatar from './lib/components/Avatar.svelte';
@@ -72,6 +73,31 @@
       await reloadSettings();
     } catch (err) {
       toast(err.message);
+    }
+  }
+
+  function roleTop(person) {
+    if (!person) return 0;
+    if (person.serverOwner || (ui.serverMeta?.owner && String(person.id) === String(ui.me?.id))) return 100000;
+    return (person.roles || []).reduce((max, role) => Math.max(max, Number(role?.position) || 0), 0);
+  }
+
+  function canTouchCall(person) {
+    if (!person || String(person.id) === String(ui.me?.id) || person.serverOwner) return false;
+    if (ui.serverMeta?.owner || hasPerm(PERM.ADMIN) || canModerateMembers()) return true;
+    const me = (ui.members || []).find((member) => String(member.id) === String(ui.me?.id));
+    return roleTop(me) > roleTop(person);
+  }
+
+  async function runVoiceMod(person, action, channelId) {
+    const voice = ui.memberMenu?.voice;
+    ui.memberMenu = null;
+    if (!voice || !person?.id) return;
+    try {
+      await moderateVoice(person.id, action, { serverId: voice.serverId, channelId: voice.channelId, toChannelId: channelId || '' });
+      toast(action === 'disconnect' ? 'Disconnected' : action === 'move' ? 'Moved' : 'Updated');
+    } catch (err) {
+      toast(err.message || 'Could not do that');
     }
   }
 
@@ -500,18 +526,53 @@
 {#if ui.memberMenu}
   {@const person = ui.memberMenu.user}
   {@const self = person && String(person.id) === String(ui.me?.id)}
-  {@const mod = !self && canModerateMembers()}
-  <div class="msg-menu member-menu" style="left:{ui.memberMenu.x}px;top:{ui.memberMenu.y}px">
+  {@const mod = !self && (canModerateMembers() || hasPerm(PERM.ADMIN) || ui.serverMeta?.owner)}
+  {@const call = ui.memberMenu.voice}
+  {@const touch = !self && !!call && canTouchCall(person)}
+  {@const live = call ? ((ui.voiceRooms[call.channelId] || []).find((row) => String(row.id) === String(person?.id)) || person) : person}
+  <div class="msg-menu member-menu" class:voice-menu={!!call} style="left:{ui.memberMenu.x}px;top:{ui.memberMenu.y}px">
     <button type="button" onclick={() => { openPopout(person, ui.memberMenu.x, ui.memberMenu.y); ui.memberMenu = null; }}><UserRound size={16} /> Profile</button>
     {#if !self}
       <button type="button" class="danger" onclick={() => { ui.dialog = { kind: 'user-report', user: person }; ui.memberMenu = null; }}><Flag size={16} /> Report</button>
-      {#if mod}
+      {#if call}
         <hr />
-        <button type="button" class="danger" onclick={() => moderateMember(person, 'voice')}><MicOff size={16} /> Ban from voice...</button>
-        <button type="button" class="danger" onclick={() => moderateMember(person, 'nick')}><Pencil size={16} /> Set nickname...</button>
-        <button type="button" class="danger" onclick={() => moderateMember(person, 'timeout')}><Clock size={16} /> Time out...</button>
-        <button type="button" class="danger" onclick={() => moderateMember(person, 'kick')}><DoorOpen size={16} /> Kick from server</button>
-        <button type="button" class="danger" onclick={() => moderateMember(person, 'ban')}><Ban size={16} /> Ban from server</button>
+        <label class="voice-vol"><Volume2 size={16} /> User Volume<input type="range" min="0" max="100" value={userVolume(person.id)} oninput={(e) => setUserVolume(person.id, e.currentTarget.value)} /></label>
+        {#if touch && (hasPerm(PERM.MUTE_MEMBERS) || mod)}
+          <button type="button" onclick={() => runVoiceMod(person, live?.serverMuted ? 'unmute' : 'mute')}><MicOff size={16} /> {live?.serverMuted ? 'Server Unmute' : 'Server Mute'}</button>
+        {/if}
+        {#if touch && (hasPerm(PERM.DEAFEN_MEMBERS) || mod)}
+          <button type="button" onclick={() => runVoiceMod(person, live?.serverDeafened ? 'undeafen' : 'deafen')}><HeadphoneOff size={16} /> {live?.serverDeafened ? 'Server Undeafen' : 'Server Deafen'}</button>
+        {/if}
+        {#if touch && (hasPerm(PERM.MOVE_MEMBERS) || mod)}
+          <button type="button" onclick={() => { ui.memberMenu = { ...ui.memberMenu, moveOpen: !ui.memberMenu.moveOpen }; }}>Move To</button>
+          {#if ui.memberMenu.moveOpen}
+            {#each (ui.channels || []).filter((ch) => ch.type === 'voice' && ch.id !== call.channelId) as ch (ch.id)}
+              <button type="button" class="voice-move" onclick={() => runVoiceMod(person, 'move', ch.id)}>{ch.name}</button>
+            {/each}
+          {/if}
+          <button type="button" class="danger" onclick={() => runVoiceMod(person, 'disconnect')}><PhoneOff size={16} /> Disconnect</button>
+        {/if}
+      {/if}
+      {#if mod || hasPerm(PERM.MANAGE_NICKS) || hasPerm(PERM.MANAGE_ROLES) || hasPerm(PERM.KICK) || hasPerm(PERM.BAN)}
+        <hr />
+        {#if mod || hasPerm(PERM.MANAGE_ROLES)}
+          <button type="button" onclick={() => { openPopout(person, ui.memberMenu.x, ui.memberMenu.y); ui.memberMenu = null; }}>Manage Roles</button>
+        {/if}
+        {#if mod}
+          <button type="button" class="danger" onclick={() => moderateMember(person, 'voice')}><MicOff size={16} /> Ban from voice...</button>
+        {/if}
+        {#if mod || hasPerm(PERM.MANAGE_NICKS)}
+          <button type="button" onclick={() => moderateMember(person, 'nick')}><Pencil size={16} /> Change Nickname</button>
+        {/if}
+        {#if mod}
+          <button type="button" class="danger" onclick={() => moderateMember(person, 'timeout')}><Clock size={16} /> Time out...</button>
+        {/if}
+        {#if mod || hasPerm(PERM.KICK)}
+          <button type="button" class="danger" onclick={() => moderateMember(person, 'kick')}><DoorOpen size={16} /> Kick Member</button>
+        {/if}
+        {#if mod || hasPerm(PERM.BAN)}
+          <button type="button" class="danger" onclick={() => moderateMember(person, 'ban')}><Ban size={16} /> Ban Member</button>
+        {/if}
       {/if}
     {/if}
     {#if developerMode() && !self}
