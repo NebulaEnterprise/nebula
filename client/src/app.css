@@ -1567,23 +1567,18 @@ html[data-cb="tritan"] { --ok: #f43f5e; --danger: #22d3ee; }
 }
 .composer {
   position: relative; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px;
-  background: rgba(15, 20, 35, 0.80);
-  border: 1px solid rgba(100, 150, 255, 0.35);
+  background: transparent;
+  border: 1px solid rgba(100, 160, 255, 0.45);
   border-radius: 14px; padding: 6px 8px 6px 6px;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-}
-html.pref-opaque .composer {
-  background: rgba(15, 20, 35, 0.96);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
 .composer textarea {
   flex: 1 1 180px; min-width: 0; max-height: 180px; resize: none; overflow-y: auto;
   background: transparent; border: 0; outline: none; padding: 10px 6px; line-height: 1.45;
-  color: #fff; text-shadow: none;
+  color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
 }
-.composer textarea::placeholder { color: #b8c4d9; }
+.composer textarea::placeholder { color: #e0e6f0; }
 .composer .btn.icon { flex-shrink: 0; }
 .composer .attach-toggle {
   background: transparent; border-color: transparent; color: #fff;
