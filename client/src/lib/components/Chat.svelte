@@ -2244,7 +2244,7 @@
     {#if callDock}
       <div class="voice-dock" class:compact={showBoard}>
         <button type="button" class="voice-dock-copy" title={ui.voice?.name || 'Call'} onclick={openCallPlace}>
-          <span class="voice-status-dot" aria-hidden="true"></span>
+          {#if !showBoard}<span class="voice-status-dot" aria-hidden="true"></span>{/if}
           <strong>{ui.voice?.name || 'Call'}</strong>
         </button>
         <div class="call-controls">
