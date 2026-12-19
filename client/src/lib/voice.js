@@ -952,7 +952,7 @@ async function connectCall(channelId, name, person, callId, callMessageId) {
     joinedAt: Date.now(),
   };
   if (ui.voice.muted && stream) stream.getAudioTracks().forEach((track) => { track.enabled = false; });
-  ui.streamUi = { view: 'wide', watching: false, hideChat: false };
+  ui.streamUi = { view: 'wide', watching: false, hideChat: String(channelId || '').startsWith('dm:') };
   watchMic();
   startClip();
   if (ui.voice.muted) {
