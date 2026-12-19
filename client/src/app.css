@@ -1498,12 +1498,12 @@ html[data-cb="tritan"] { --ok: #f43f5e; --danger: #22d3ee; }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   text-shadow: 0 1px 2px #000, 0 0 8px rgba(0, 0, 0, 0.85);
 }
-.voice-dock .call-controls { background: transparent; padding: 0; flex-wrap: wrap; justify-content: flex-end; }
-.voice-dock.compact { justify-content: center; }
-.voice-dock.compact .call-controls { width: 100%; justify-content: center; }
+.voice-dock .call-controls { background: transparent; padding: 0; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
+.voice-dock.compact { justify-content: flex-end; }
+.voice-dock.compact .call-controls { width: 100%; justify-content: flex-end; }
 @media (max-width: 700px) {
   .voice-dock { flex-wrap: wrap; }
-  .voice-dock .call-controls { width: 100%; justify-content: center; }
+  .voice-dock .call-controls { width: 100%; justify-content: flex-end; }
 }
 .name-font-serif { font-family: Fraunces, Georgia, serif; }
 .name-font-mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
