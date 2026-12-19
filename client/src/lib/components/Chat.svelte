@@ -513,11 +513,6 @@
     };
     const onClip = () => saveClip();
     const onFull = () => {
-      if (streamNative && !document.fullscreenElement) {
-        streamNative = false;
-        streamFull = false;
-        return;
-      }
       if (streamFull) bindFullVideo();
     };
     const onFullKey = (event) => {
@@ -1483,7 +1478,6 @@
   }
 
   let streamFull = $state(false);
-  let streamNative = false;
 
   function liveScreen() {
     if (ui.screen?.local && localScreen) return localScreen;
@@ -1494,6 +1488,9 @@
     const video = document.querySelector('.stream-full-stage video');
     const stream = liveScreen();
     if (!video || !stream) return;
+    video.muted = true;
+    video.defaultMuted = true;
+    video.playsInline = true;
     if (video.srcObject !== stream) video.srcObject = stream;
     video.play().catch(() => {});
   }
@@ -1508,36 +1505,22 @@
     };
   }
 
-  async function exitStreamFull() {
+  function exitStreamFull() {
     streamFull = false;
-    streamNative = false;
     if (document.fullscreenElement) {
-      try { await document.exitFullscreen(); } catch (_) {}
+      document.exitFullscreen().catch(() => {});
     }
   }
 
   async function fillScreen() {
     if (streamFull) {
-      await exitStreamFull();
+      exitStreamFull();
       return;
     }
     streamFull = true;
     await tick();
     bindFullVideo();
-    const stage = document.querySelector('.stream-full-stage');
-    const request = stage && (stage.requestFullscreen || stage.webkitRequestFullscreen);
-    if (request) {
-      try {
-        await request.call(stage);
-        streamNative = document.fullscreenElement === stage;
-      } catch (_) {
-        streamNative = false;
-      }
-    }
-    bindFullVideo();
     requestAnimationFrame(() => bindFullVideo());
-    setTimeout(bindFullVideo, 80);
-    setTimeout(bindFullVideo, 300);
   }
 
   $effect(() => {
@@ -1817,9 +1800,9 @@
       {/if}
       {#if mineStream || (ui.streamUi?.watching && (streamLive || remoteSharer))}
         <div class="stream-tile" class:main={!!ui.streamUi?.watching} onclick={() => (wideOpen ? dockStream() : setStream({ watching: true }))}>
-          {#if !streamFull && ui.screen?.remote && !mineStream}
+          {#if ui.screen?.remote && !mineStream}
             <video class="call-video" autoplay playsinline use:attach={remoteScreen}></video>
-          {:else if !streamFull && ui.screen?.local}
+          {:else if ui.screen?.local}
             <video class="call-video" autoplay playsinline muted use:attach={localScreen}></video>
           {/if}
           <div class="tile-hover" onclick={(event) => event.stopPropagation()}>
@@ -2469,7 +2452,7 @@
 {#if ui.dock}<Dock />{/if}
 {#if streamFull}
   <div class="stream-full-stage" use:portal>
-    <video autoplay playsinline muted={!!ui.screen?.local} use:attach={liveScreen()}></video>
+    <video autoplay playsinline muted use:attach={liveScreen()}></video>
     <button type="button" class="stream-full-exit" onclick={() => exitStreamFull()}>Exit full screen</button>
   </div>
 {/if}
