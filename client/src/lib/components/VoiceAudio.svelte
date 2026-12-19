@@ -115,7 +115,7 @@
     if (kind === 'join') joinMuted = !joinMuted;
     localStorage.setItem('nebula-gain', gain ? 'on' : 'off');
     localStorage.setItem('nebula-join-muted', joinMuted ? '1' : '0');
-    setCallProcessing({ noise, echo, gain });
+    setCallProcessing({ noise, echo, gain }).catch((err) => toast(err.message || 'Could not update voice processing'));
   }
 
   function stopTest() {
@@ -131,7 +131,14 @@
     if (testing) return stopTest();
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: micId ? { deviceId: { exact: micId } } : true,
+        audio: {
+          ...(micId ? { deviceId: { exact: micId } } : {}),
+          echoCancellation: echo,
+          noiseSuppression: noise,
+          autoGainControl: gain,
+          channelCount: { ideal: 1 },
+          sampleRate: { ideal: 48000 },
+        },
         video: false,
       });
       const context = new AudioContext();

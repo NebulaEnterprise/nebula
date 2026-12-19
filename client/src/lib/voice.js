@@ -204,9 +204,123 @@ try {
 } catch (_) {}
 
 function audioConstraints() {
-  const audio = { echoCancellation: echoOn, noiseSuppression: noiseOn, autoGainControl: gainOn };
+  const audio = {
+    echoCancellation: echoOn,
+    noiseSuppression: noiseOn,
+    autoGainControl: gainOn,
+    channelCount: { ideal: 1 },
+    sampleRate: { ideal: 48000 },
+  };
   if (micDeviceId) audio.deviceId = { exact: micDeviceId };
   return audio;
+}
+
+function tuneOpus(sdp) {
+  if (!sdp) return sdp;
+  return sdp.replace(/a=fmtp:(\d+) ([^\r\n]*)/g, (line, pt, params) => {
+    if (!sdp.includes('a=rtpmap:' + pt + ' opus/48000')) return line;
+    const bits = params.split(';').map((bit) => bit.trim()).filter(Boolean);
+    const set = (key, value) => {
+      const index = bits.findIndex((bit) => bit.startsWith(key + '='));
+      if (index >= 0) bits[index] = key + '=' + value;
+      else bits.push(key + '=' + value);
+    };
+    set('maxaveragebitrate', '64000');
+    set('useinbandfec', '1');
+    set('usedtx', '0');
+    set('stereo', '0');
+    return 'a=fmtp:' + pt + ' ' + bits.join(';');
+  });
+}
+
+function preferHardwareVideo(pc) {
+  if (!window.RTCRtpSender || !RTCRtpSender.getCapabilities) return;
+  const caps = RTCRtpSender.getCapabilities('video');
+  if (!caps || !caps.codecs || !caps.codecs.length) return;
+  const rank = (codec) => {
+    const mime = String(codec.mimeType || '').toLowerCase();
+    if (mime === 'video/h264') return 0;
+    if (mime === 'video/vp9') return 1;
+    if (mime === 'video/vp8') return 2;
+    if (mime === 'video/av1') return 3;
+    return 4;
+  };
+  const codecs = caps.codecs.slice().sort((a, b) => rank(a) - rank(b));
+  for (const transceiver of pc.getTransceivers()) {
+    const kind = transceiver.sender?.track?.kind || transceiver.receiver?.track?.kind;
+    if (kind !== 'video') continue;
+    try { transceiver.setCodecPreferences(codecs); } catch (_) {}
+  }
+}
+
+async function applySender(sender, encoding, degradationPreference) {
+  const write = async (extra) => {
+    const params = sender.getParameters();
+    if (!params.encodings || !params.encodings.length) params.encodings = [{}];
+    Object.assign(params.encodings[0], encoding);
+    if (extra && degradationPreference) params.degradationPreference = degradationPreference;
+    await sender.setParameters(params);
+  };
+  try { await write(true); }
+  catch (_) {
+    try { await write(false); } catch (_) {}
+  }
+}
+
+async function tuneSenders(pc) {
+  for (const sender of pc.getSenders()) {
+    if (!sender.track) continue;
+    if (sender.track.kind === 'video') {
+      try { sender.track.contentHint = 'detail'; } catch (_) {}
+      try { sender.degradationPreference = 'maintain-framerate'; } catch (_) {}
+      await applySender(sender, { maxBitrate: 4000000, maxFramerate: 60 }, 'maintain-framerate');
+    } else if (sender.track.kind === 'audio') {
+      await applySender(sender, { maxBitrate: 64000 });
+    }
+  }
+}
+
+function tuneReceivers(pc) {
+  for (const receiver of pc.getReceivers()) {
+    try {
+      if ('jitterBufferTarget' in receiver) receiver.jitterBufferTarget = 40;
+      else if ('playoutDelayHint' in receiver) receiver.playoutDelayHint = 0.04;
+    } catch (_) {}
+  }
+}
+
+async function captureScreen() {
+  const next = await navigator.mediaDevices.getDisplayMedia({
+    audio: false,
+    video: {
+      frameRate: { ideal: 60, max: 60 },
+      width: { ideal: 1920 },
+      height: { ideal: 1080 },
+    },
+  });
+  const track = next.getVideoTracks()[0];
+  if (track) {
+    try { track.contentHint = 'detail'; } catch (_) {}
+  }
+  return next;
+}
+
+async function publishMic(track) {
+  if (!stream || !track) return;
+  stream.getAudioTracks().forEach((old) => { stream.removeTrack(old); old.stop(); });
+  stream.addTrack(track);
+  track.enabled = !ui.voice?.muted && !ui.voice?.deafened;
+  for (const peer of peers.values()) {
+    const sender = peer.pc.getSenders().find((item) => item.track && item.track.kind === 'audio');
+    if (sender) {
+      try { await sender.replaceTrack(track); } catch (_) {}
+    }
+    await tuneSenders(peer.pc);
+  }
+  if (levelTimer) clearInterval(levelTimer);
+  if (audioCtx) audioCtx.close().catch(() => {});
+  watchMic();
+  startClip();
 }
 
 function stopClip() {
@@ -251,19 +365,7 @@ export async function setCallMic(deviceId) {
   const next = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints(), video: false });
   const track = next.getAudioTracks()[0];
   if (!track) return;
-  stream.getAudioTracks().forEach((old) => { stream.removeTrack(old); old.stop(); });
-  stream.addTrack(track);
-  track.enabled = !ui.voice.muted && !ui.voice.deafened;
-  for (const peer of peers.values()) {
-    const sender = peer.pc.getSenders().find((item) => item.track && item.track.kind === 'audio');
-    if (sender) {
-      try { await sender.replaceTrack(track); } catch (_) {}
-    }
-  }
-  if (levelTimer) clearInterval(levelTimer);
-  if (audioCtx) audioCtx.close().catch(() => {});
-  watchMic();
-  startClip();
+  await publishMic(track);
 }
 
 export async function setCallSpeaker(deviceId) {
@@ -276,7 +378,7 @@ export async function setCallSpeaker(deviceId) {
   }
 }
 
-export function setCallProcessing(next) {
+export async function setCallProcessing(next) {
   if (typeof next.noise === 'boolean') {
     noiseOn = next.noise;
     try { localStorage.setItem('nebula-noise', noiseOn ? 'on' : 'off'); } catch (_) {}
@@ -289,6 +391,11 @@ export function setCallProcessing(next) {
     gainOn = next.gain;
     try { localStorage.setItem('nebula-gain', gainOn ? 'on' : 'off'); } catch (_) {}
   }
+  if (!stream || !ui.voice) return;
+  const fresh = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints(), video: false });
+  const track = fresh.getAudioTracks()[0];
+  if (!track) return;
+  await publishMic(track);
 }
 
 export async function takeClip() {
@@ -421,6 +528,10 @@ function ensurePeer(id) {
   };
   pc.onconnectionstatechange = () => {
     if (pc.connectionState === 'failed') closePeer(id);
+    if (pc.connectionState === 'connected') {
+      tuneSenders(pc);
+      tuneReceivers(pc);
+    }
   };
   peer = { pc, audio: null, offered: false };
   peers.set(id, peer);
@@ -459,6 +570,8 @@ async function handleSignal(signal) {
     if (peer.pc.signalingState !== 'have-local-offer') return;
     await peer.pc.setRemoteDescription(plain.payload);
     await flushIce(plain.from);
+    tuneReceivers(peer.pc);
+    await tuneSenders(peer.pc);
     return;
   }
   if (plain.kind === 'ice' && plain.payload) {
@@ -490,8 +603,11 @@ async function acceptOffer(signal, attempt = 0) {
   }
   await peer.pc.setRemoteDescription(signal.payload);
   await flushIce(signal.from);
+  preferHardwareVideo(peer.pc);
+  tuneReceivers(peer.pc);
   const answer = await peer.pc.createAnswer();
-  await peer.pc.setLocalDescription(answer);
+  await peer.pc.setLocalDescription({ type: answer.type, sdp: tuneOpus(answer.sdp) });
+  await tuneSenders(peer.pc);
   await sendSignal(signal.from, 'answer', peer.pc.localDescription);
 }
 
@@ -507,8 +623,10 @@ async function offerTo(id) {
   }
   peer.offered = true;
   try {
+    preferHardwareVideo(peer.pc);
     const offer = await peer.pc.createOffer();
-    await peer.pc.setLocalDescription(offer);
+    await peer.pc.setLocalDescription({ type: offer.type, sdp: tuneOpus(offer.sdp) });
+    await tuneSenders(peer.pc);
     await sendSignal(id, 'offer', peer.pc.localDescription);
   } catch (_) {
     peer.offered = false;
@@ -525,8 +643,10 @@ async function renegotiate(id, attempt = 0) {
   if (!(await callKey(id))) return;
   peer.offered = true;
   try {
+    preferHardwareVideo(peer.pc);
     const offer = await peer.pc.createOffer();
-    await peer.pc.setLocalDescription(offer);
+    await peer.pc.setLocalDescription({ type: offer.type, sdp: tuneOpus(offer.sdp) });
+    await tuneSenders(peer.pc);
     await sendSignal(id, 'offer', peer.pc.localDescription);
   } catch (_) {
     peer.offered = false;
@@ -743,7 +863,7 @@ async function connectCall(channelId, name, person, callId, callMessageId) {
     }).catch(() => {});
   }
   try { await sync(); } catch (_) {}
-  poll = setInterval(() => { sync().catch(() => {}); }, 500);
+  poll = setInterval(() => { sync().catch(() => {}); }, 200);
 }
 
 export async function startCall(user) {
@@ -927,7 +1047,7 @@ export async function joinVoice(channel, opts = {}) {
     }).catch(() => {});
   }
   try { await sync(); } catch (_) {}
-  poll = setInterval(() => { sync().catch(() => {}); }, 500);
+  poll = setInterval(() => { sync().catch(() => {}); }, 200);
   if (!stage) playEvent('voice-join');
 }
 
@@ -1006,7 +1126,7 @@ export async function toggleShare() {
   }
   let next = null;
   try {
-    next = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+    next = await captureScreen();
   } catch (_) {
     toast('Allow screen sharing to show your screen');
     return;
@@ -1037,7 +1157,7 @@ export async function changeShare() {
   if (!ui.voice || !screenStream || sharingBusy) return;
   let next = null;
   try {
-    next = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+    next = await captureScreen();
   } catch (_) {
     return;
   }
