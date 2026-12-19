@@ -1573,7 +1573,7 @@ html[data-cb="tritan"] { --ok: #f43f5e; --danger: #22d3ee; }
 .composer textarea {
   flex: 1 1 180px; min-width: 0; max-height: 180px; resize: none; overflow-y: auto;
   background: transparent; border: 0; outline: none; padding: 10px 6px; line-height: 1.45;
-  color: #949ba4; text-shadow: none;
+  color: #fff; text-shadow: none;
 }
 .composer textarea::placeholder { color: transparent; }
 .composer .btn.icon { flex-shrink: 0; }
