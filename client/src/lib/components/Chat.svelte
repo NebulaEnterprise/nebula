@@ -1287,14 +1287,15 @@
     String(ui.voiceStage.id) === String(ui.voice.channelId) &&
     ui.mode === 'chat'
   ));
-  const viewingDmCall = $derived(!!(ui.voice && ui.voice.serverId === 'call' && ui.voice.channelId === callRoomId));
-  const callOpen = $derived((viewingVoiceChannel || viewingDmCall) && ui.streamUi?.view === 'wide');
-  const wideOpen = $derived(stageBoard || callOpen || ((ui.mode === 'dm' || ui.mode === 'group') && rejoinPeople.length > 0 && ui.streamUi?.view !== 'off'));
+  const dmRoomPeople = $derived(callRoomId ? (ui.voiceRooms[callRoomId] || []) : []);
+  const dmCallHere = $derived((ui.mode === 'dm' || ui.mode === 'group') && dmRoomPeople.length > 0 && ui.streamUi?.view !== 'off');
+  const serverCallBoard = $derived(viewingVoiceChannel && ui.streamUi?.view === 'wide');
+  const wideOpen = $derived(stageBoard || serverCallBoard || dmCallHere);
   const showBoard = $derived(wideOpen);
   const callDock = $derived(!!ui.voice || rejoinPeople.length > 0);
-  const dmCallStrip = $derived(viewingDmCall && !ui.streamUi?.hideChat && showBoard);
+  const dmCallStrip = $derived(dmCallHere && !ui.streamUi?.hideChat);
   const miniOpen = $derived(!!ui.voice && ui.streamUi?.view === 'mini' && !showBoard && (streamLive || !!remoteSharer || !!mineStream));
-  const boardPeople = $derived(ui.voice?.serverId === 'call' ? callPeople : (ui.voiceRooms[ui.voice?.channelId] || []));
+  const boardPeople = $derived((ui.mode === 'dm' || ui.mode === 'group') ? dmRoomPeople : (ui.voiceRooms[ui.voice?.channelId || ''] || []));
   const sharer = $derived.by(() => {
     if (ui.voice?.sharing || ui.screen?.local) return ui.me;
     const room = ui.voiceRooms[ui.voice?.channelId || callRoomId] || [];
@@ -1611,7 +1612,7 @@
 </script>
 
 <div class="chat-frame">
-<div class="chat-col" role="region" aria-label="Conversation" class:voice-full={wideOpen && !dmCallStrip} class:chat-hidden={ui.streamUi?.hideChat && showBoard} ondragenter={onDragEnter} ondragover={onDragOver} ondragleave={onDragLeave} ondrop={onDropFiles} onclick={playStillGif}>
+<div class="chat-col" role="region" aria-label="Conversation" class:voice-full={(serverCallBoard || stageBoard) && !dmCallStrip} class:chat-hidden={!!ui.streamUi?.hideChat && (serverCallBoard || stageBoard || dmCallHere)} ondragenter={onDragEnter} ondragover={onDragOver} ondragleave={onDragLeave} ondrop={onDropFiles} onclick={playStillGif}>
 {#if fileDrop}
   <div class="file-drop"><strong>Drop files to attach</strong></div>
 {/if}
@@ -1703,7 +1704,7 @@
   </div>
 {/if}
 {#if showBoard}
-  <div class="call-board" class:wide={!dmCallStrip && (wideOpen || (showBoard && ui.streamUi?.hideChat))} class:dm-strip={dmCallStrip} class:focus={!!(remoteSharer || mineStream)}>
+  <div class="call-board" class:wide={!dmCallStrip && (serverCallBoard || stageBoard || (showBoard && ui.streamUi?.hideChat))} class:dm-strip={dmCallStrip} class:focus={!!(remoteSharer || mineStream)}>
     {#if viewingStage}
       <div class="stage-hall">
         <div class="stage-top">
