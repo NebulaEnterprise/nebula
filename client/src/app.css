@@ -561,7 +561,7 @@ html.mac-frame .rail-menu { left: 76px; }
   margin: 1px 4px 1px 26px; padding: 3px 6px; border-radius: 4px;
   color: var(--muted); font-size: 13px; font-weight: 500;
 }
-.voice-person span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.voice-person span, .voice-person .name-fx { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .voice-person.speaking { color: #fff; }
 .voice-live {
   display: flex; flex-direction: column; gap: 8px; flex-shrink: 0;
@@ -1222,7 +1222,7 @@ html[data-theme="amoled"] .menu { background: rgb(0 0 0 / 0.88); backdrop-filter
 .stream-tile .watch-count { position: absolute; right: 10px; bottom: 8px; margin: 0; }
 .person-tile { flex-direction: column; gap: 8px; }
 .person-tile .avatar, .incoming-call .avatar { overflow: hidden; }
-.person-tile > span, .tile-name { max-width: 90%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person-tile > span, .person-tile .name-fx, .tile-name, .tile-name .name-fx { max-width: 90%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .person-tile.speaking .avatar,
 .voice-person.speaking .avatar,
 .call-bubble.speaking .avatar {

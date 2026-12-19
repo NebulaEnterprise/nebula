@@ -9066,18 +9066,26 @@ app.get('/api/health', (req, res) => {
     room.signals = room.signals.filter((signal) => now - signal.at < 20000);
   }
 
-  function present(member, viewer) {
-    const user = publicUser(users[member.userId], viewer) || {
+  function present(member, viewer, guild) {
+    const raw = users[member.userId];
+    const user = publicUser(raw, viewer) || {
       id: member.userId,
       username: 'Someone',
       displayName: 'Someone',
     };
+    const view = guild && guild.id !== 'call' && raw && typeof memberView === 'function' ? memberView(guild, raw, viewer) : null;
     return {
       id: user.id,
       username: user.username,
-      displayName: user.displayName || user.username,
+      displayName: (view && (view.nick || view.displayName)) || user.displayName || user.username,
+      nick: (view && view.nick) || '',
       avatarUrl: user.avatarUrl || '',
       avatarColor: user.avatarColor || '#7c5cff',
+      accentColor: user.accentColor || '',
+      nameEffect: user.nameEffect || '',
+      nameFont: user.nameFont || '',
+      nameColors: Array.isArray(user.nameColors) ? user.nameColors : [],
+      roleColor: (view && view.roleColor) || '',
       muted: !!member.muted,
       deafened: !!member.deafened,
       speaking: !!member.speaking && !member.muted && !member.deafened && member.role !== 'audience',
@@ -9229,7 +9237,7 @@ app.get('/api/health', (req, res) => {
       if (!room) continue;
       prune(room);
       if (!room.members.size) continue;
-      out[channel.id] = [...room.members.values()].map((member) => present(member, user));
+      out[channel.id] = [...room.members.values()].map((member) => present(member, user, guild));
     }
     return out;
   }
@@ -9306,7 +9314,7 @@ app.get('/api/health', (req, res) => {
     });
     noteCrowd(room);
     bumpVoice();
-    res.json({ ok: true, rev: voiceRev, members: [...room.members.values()].map((member) => present(member, req.user)), stage: found.channel.stage ? stageView(room) : null });
+    res.json({ ok: true, rev: voiceRev, members: [...room.members.values()].map((member) => present(member, req.user, found.guild)), stage: found.channel.stage ? stageView(room) : null });
   });
 
   app.post('/api/voice/:channelId/leave', auth, (req, res) => {
@@ -9364,7 +9372,7 @@ app.get('/api/health', (req, res) => {
       ok: true,
       rev: voiceRev,
       joined: !!member,
-      members: [...room.members.values()].map((member) => present(member, req.user)),
+      members: [...room.members.values()].map((member) => present(member, req.user, found.guild)),
       stage: found.channel.stage ? stageView(room) : null,
       signals: mine.map((signal) => ({ from: signal.from, kind: signal.kind, payload: signal.payload })),
     });
@@ -9438,7 +9446,7 @@ app.get('/api/health', (req, res) => {
       ok: true,
       rev: voiceRev,
       stage: stageView(room),
-      members: [...room.members.values()].map((member) => present(member, req.user)),
+      members: [...room.members.values()].map((member) => present(member, req.user, found.guild)),
     });
   });
 })(app, { auth, guilds, users, findChannel, can, PERM, publicUser });

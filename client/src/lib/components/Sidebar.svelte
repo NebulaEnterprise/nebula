@@ -5,6 +5,7 @@
     MicOff,
   } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
+  import Name from './Name.svelte';
   import Photo from './Photo.svelte';
   import { joinVoice, partnerInCall } from '../voice.js';
   import { ui, hasPerm, serverMuted, showFriends, openDm, openGroup, warmDm, warmChannel, pickChannel, openServerSettings, openServer, toast, chatClosed, closeConversation, openIdMenu, pinnedChats, phoneChat, placeChannel, openVoiceRoom, isVoiceRoom, guildAction, reloadSettings, orderedSections } from '../state.svelte.js';
@@ -98,6 +99,28 @@
       return;
     }
     joinVoice(ch);
+  }
+
+  function voiceLook(person) {
+    const member = (ui.members || []).find((row) => String(row.id) === String(person?.id));
+    const mine = person && String(person.id) === String(ui.me?.id) ? ui.me : null;
+    const src = mine || member || person || {};
+    return {
+      ...person,
+      nick: member?.nick || person?.nick || '',
+      displayName: member?.nick || src.displayName || person?.displayName || person?.username || '',
+      nameEffect: src.nameEffect || person?.nameEffect || '',
+      nameFont: src.nameFont || person?.nameFont || '',
+      nameColors: (src.nameColors && src.nameColors.length) ? src.nameColors : (person?.nameColors || []),
+      roleColor: member?.roleColor || person?.roleColor || '',
+      accentColor: src.accentColor || person?.accentColor || '',
+    };
+  }
+
+  function voiceInk(person) {
+    const shown = voiceLook(person);
+    if (shown.nameEffect) return '';
+    return shown.roleColor || shown.accentColor || 'inherit';
   }
 
   function hostOf(url) {
@@ -344,7 +367,7 @@
                 {#each roomPeople.filter((person) => person.role === 'speaker') as person (person.id)}
                   <div class="voice-person" class:speaking={person.speaking}>
                     <Avatar user={person} size={22} dot={false} />
-                    <span>{person.displayName || person.username}</span>
+                    <Name user={voiceLook(person)} color={voiceInk(person)} />
                     {#if person.muted}<MicOff size={12} />{/if}
                   </div>
                 {/each}
@@ -355,7 +378,7 @@
               {#each roomPeople as person (person.id)}
                 <div class="voice-person" class:speaking={person.speaking}>
                   <Avatar user={person} size={22} dot={false} />
-                  <span>{person.displayName || person.username}</span>
+                  <Name user={voiceLook(person)} color={voiceInk(person)} />
                   {#if String(person.id) === String(ui.me?.id) ? !!ui.voice?.sharing : !!person.sharing}<em class="live-pill">LIVE</em>{/if}
                   {#if person.muted || person.deafened}<MicOff size={12} />{/if}
                 </div>

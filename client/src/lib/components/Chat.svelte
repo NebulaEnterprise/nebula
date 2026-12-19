@@ -166,6 +166,29 @@
     return 'white';
   }
 
+  function callLook(person) {
+    if (!person) return person;
+    const live = liveAuthor(person);
+    const member = (ui.members || []).find((row) => String(row.id) === String(person.id));
+    const grouped = (ui.group?.members || []).find((row) => String(row.id) === String(person.id));
+    return {
+      ...person,
+      ...live,
+      nick: member?.nick || person.nick || '',
+      nameEffect: live?.nameEffect || grouped?.nameEffect || person.nameEffect || '',
+      nameFont: live?.nameFont || grouped?.nameFont || person.nameFont || '',
+      nameColors: (live?.nameColors && live.nameColors.length) ? live.nameColors : (grouped?.nameColors || person.nameColors || []),
+      roleColor: member?.roleColor || person.roleColor || '',
+      accentColor: live?.accentColor || grouped?.accentColor || person.accentColor || '',
+    };
+  }
+
+  function callInk(person) {
+    const shown = callLook(person);
+    if (shown?.nameEffect) return '';
+    return shown?.roleColor || shown?.accentColor || 'inherit';
+  }
+
   let menu = $state(null);
   let forward = $state(null);
   let forwardTargets = $state({ channels: [], dms: [] });
@@ -1640,7 +1663,7 @@
               {#each stageSpeakers as person (person.id)}
                 <div class="person-tile" class:speaking={person.speaking}>
                   <Avatar user={person} size={64} dot={false} />
-                  <span>{person.displayName || person.username}</span>
+                  <Name user={callLook(person)} color={callInk(person)} />
                   {#if person.muted}<em>Muted</em>{/if}
                   {#if stageHost && String(person.id) !== String(ui.me?.id)}
                     <span class="stage-actions">
@@ -1660,7 +1683,7 @@
               {#each stageAudience as person (person.id)}
                 <div class="person-tile">
                   <Avatar user={person} size={48} dot={false} />
-                  <span>{person.displayName || person.username}</span>
+                  <Name user={callLook(person)} color={callInk(person)} />
                   {#if person.hand}<em>Hand raised</em>{/if}
                   {#if stageHost && String(person.id) !== String(ui.me?.id)}
                     <span class="stage-actions">
@@ -1704,7 +1727,7 @@
             {#each here as person (person.id)}
               <div class="person-tile" class:speaking={person.speaking}>
                 <Avatar user={person} size={72} dot={false} />
-                <span>{person.displayName || person.username}</span>
+                <Name user={callLook(person)} color={callInk(person)} />
               </div>
             {/each}
           </div>
@@ -1733,7 +1756,7 @@
             {#if !mineStream}<button type="button" title="Stop watching" onclick={stopWatching}><EyeOff size={16} /></button>{/if}
             {#if wideOpen}<button type="button" title="Pop down" onclick={dockStream}><ChevronLeft size={16} /></button>{/if}
           </div>
-          <span class="tile-name">{sharer?.displayName || sharer?.username || 'Stream'}</span>
+          <span class="tile-name">{#if sharer}<Name user={callLook(sharer)} color={callInk(sharer)} />{:else}Stream{/if}</span>
           {#if mineStream}<em class="watch-count"><Eye size={14} /> {watcherCount}</em>{/if}
         </div>
       {/if}
@@ -1741,7 +1764,7 @@
         {#each boardPeople as person (person.id)}
           <div class="person-tile" class:speaking={person.speaking}>
             <Avatar user={person} size={72} dot={false} />
-            <span>{person.displayName || person.username}</span>
+            <Name user={callLook(person)} color={callInk(person)} />
           </div>
         {/each}
       </div>
@@ -2355,7 +2378,7 @@
       {/if}
     {/key}
     <div class="mini-bar">
-      <strong>{sharer?.displayName || sharer?.username || 'Stream'}</strong>
+      <strong>{#if sharer}<Name user={callLook(sharer)} color={callInk(sharer)} />{:else}Stream{/if}</strong>
       {#if mineStream}<em class="watch-count"><Eye size={14} /> {watcherCount}</em>{/if}
       <button type="button" title="Pop out" onclick={popOutStream}><PictureInPicture2 size={16} /></button>
       {#if mineStream}
