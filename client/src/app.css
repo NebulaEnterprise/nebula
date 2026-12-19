@@ -1483,6 +1483,7 @@ html[data-cb="tritan"] { --ok: #f43f5e; --danger: #22d3ee; }
 .composer-wrap { flex-shrink: 0; padding: 0 10px 10px; }
 .voice-dock {
   display: flex; align-items: center; justify-content: flex-start; gap: 12px;
+  width: fit-content; max-width: 100%;
   margin: 8px 0 0; padding: 8px 10px;
   border-radius: 16px;
   background: rgba(16, 18, 24, 0.72);
