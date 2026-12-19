@@ -1488,19 +1488,18 @@ html[data-cb="tritan"] { --ok: #f43f5e; --danger: #22d3ee; }
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   background: transparent;
 }
-.voice-dock-copy { flex: 1; min-width: 0; }
-.voice-dock-copy strong {
-  display: block; color: #7dffb8; font-size: 13px; font-weight: 800;
-  text-shadow: 0 1px 2px #000, 0 0 8px rgba(0, 0, 0, 0.85);
+.voice-dock-copy {
+  display: flex; align-items: center; gap: 6px;
+  flex: 1; min-width: 0; color: #3ecf8e;
 }
-.voice-dock-copy span {
-  display: block; color: #fff; font-size: 12px; font-weight: 700;
+.voice-dock-copy strong {
+  display: block; color: #fff; font-size: 14px; font-weight: 800;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   text-shadow: 0 1px 2px #000, 0 0 8px rgba(0, 0, 0, 0.85);
 }
 .voice-dock .call-controls { background: transparent; padding: 0; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
-.voice-dock.compact { justify-content: flex-end; }
-.voice-dock.compact .call-controls { width: 100%; justify-content: flex-end; }
+.voice-dock.compact { justify-content: flex-start; }
+.voice-dock.compact .call-controls { justify-content: flex-end; }
 @media (max-width: 700px) {
   .voice-dock { flex-wrap: wrap; }
   .voice-dock .call-controls { width: 100%; justify-content: flex-end; }
@@ -1570,13 +1569,14 @@ html[data-cb="tritan"] { --ok: #f43f5e; --danger: #22d3ee; }
 .composer textarea {
   flex: 1 1 180px; min-width: 0; max-height: 180px; resize: none; overflow-y: auto;
   background: transparent; border: 0; outline: none; padding: 10px 6px; line-height: 1.45;
-  color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  color: #2b2d31; text-shadow: none;
 }
-.composer textarea::placeholder {
-  color: #fff; opacity: 0.92;
-  text-shadow: 0 1px 2px #000, 0 0 8px rgba(0, 0, 0, 0.85);
-}
+.composer textarea::placeholder { color: transparent; }
 .composer .btn.icon { flex-shrink: 0; }
+.composer .attach-toggle {
+  background: transparent; border-color: transparent; color: #2b2d31;
+}
+.composer .attach-toggle:hover { background: transparent; color: #111214; }
 .gif-btn { width: auto; padding: 0 8px; font-size: 12px; font-weight: 800; letter-spacing: 0.04em; }
 .attach-menu {
   position: absolute; left: 8px; bottom: calc(100% + 8px); z-index: 7;

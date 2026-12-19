@@ -2176,7 +2176,7 @@
       maxlength="2000"
       spellcheck={prefs.spellcheck !== false}
       disabled={locked}
-      placeholder={locked ? t('Finish onboarding before you chat') : ui.editing ? t('Edit message') : ui.mode === 'dm' ? t('Message') + ' @' + (ui.dmUser?.username || '') : ui.mode === 'group' ? t('Message') + ' ' + (ui.group?.name || 'group') : ui.mode === 'thread' ? t('Message') + ' #' + (ui.thread?.name || 'thread') : t('Message') + ' ' + (voiceChat?.name || '#' + (channel?.name || 'channel'))}
+      placeholder=""
     ></textarea>
     {#if prefs.emojiSuggestions !== false}<button type="button" class="btn icon picker-toggle" title="Emoji, stickers, and GIFs" disabled={locked} onclick={() => openPicker('emoji')}><Smile size={20} /></button>{/if}
     <button type="button" class="btn icon mic-btn" title="Voice message" disabled={locked} onclick={startVoice}><Mic size={18} /></button>
@@ -2184,12 +2184,10 @@
     <input id="nebula-file" class="file-input" type="file" accept="image/*,video/*,audio/*,.gif,.png,.jpg,.jpeg,.webp,.mp4,.webm,.mov,.mp3,.m4a,.wav,.ogg" multiple onchange={onFiles} />
     {#if callDock}
       <div class="voice-dock" class:compact={showBoard}>
-        {#if !showBoard}
-          <div class="voice-dock-copy">
-            <strong>{ui.voice ? (ui.voice.deafened ? 'Deafened' : 'Voice connected') : 'Call in progress'}</strong>
-            <span>{ui.voice?.name || 'Join to talk'}</span>
-          </div>
-        {/if}
+        <div class="voice-dock-copy">
+          <Volume2 size={16} />
+          <strong>{ui.voice?.name || 'Call'}</strong>
+        </div>
         <div class="call-controls">
           {#if stagePop === 'device' && callGear}
             <div class="stage-pop">
