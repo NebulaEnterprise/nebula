@@ -369,7 +369,7 @@
       if (!inside('.attach-menu') && !inside('.attach-toggle')) ui.attachOpen = false;
       if (!inside('.id-menu')) ui.idMenu = null;
       if (!inside('.dm-menu')) ui.dmMenu = null;
-      if (!inside('.member-menu')) ui.memberMenu = null;
+      if (!inside('.member-menu') && Date.now() - (ui.memberMenu?.openedAt || 0) > 400) ui.memberMenu = null;
       if (!inside('.channel-menu')) ui.channelMenu = null;
       if (!inside('.inbox-pop') && !inside('.inbox-btn')) ui.inboxOpen = false;
     };
@@ -530,7 +530,7 @@
   {@const call = ui.memberMenu.voice}
   {@const touch = !self && !!call && canTouchCall(person)}
   {@const live = call ? ((ui.voiceRooms[call.channelId] || []).find((row) => String(row.id) === String(person?.id)) || person) : person}
-  <div class="msg-menu member-menu" class:voice-menu={!!call} style="left:{ui.memberMenu.x}px;top:{ui.memberMenu.y}px">
+  <div class="msg-menu member-menu" class:call-menu={!!call} style="left:{ui.memberMenu.x}px;top:{ui.memberMenu.y}px">
     <button type="button" onclick={() => { openPopout(person, ui.memberMenu.x, ui.memberMenu.y); ui.memberMenu = null; }}><UserRound size={16} /> Profile</button>
     {#if !self}
       <button type="button" class="danger" onclick={() => { ui.dialog = { kind: 'user-report', user: person }; ui.memberMenu = null; }}><Flag size={16} /> Report</button>

@@ -5064,6 +5064,7 @@ export function openMemberMenu(event, user, voice = null) {
     user,
     voice: voice && voice.channelId ? { channelId: voice.channelId, serverId: voice.serverId || ui.serverId } : null,
     moveOpen: false,
+    openedAt: Date.now(),
   };
 }
 

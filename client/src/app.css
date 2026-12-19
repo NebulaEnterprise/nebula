@@ -958,7 +958,7 @@ html[data-theme="amoled"] .menu { background: rgb(0 0 0 / 0.88); backdrop-filter
 .report-cancel { width: auto; background: transparent; color: #fff; }
 .report-send { width: auto; background: #da373c; color: #fff; border: 0; border-radius: 4px; padding: 8px 16px; }
 .report-send:disabled { opacity: 0.45; }
-.member-menu { width: 230px; }
+.member-menu { width: 230px; position: fixed; }
 .mod-sheet { width: min(420px, calc(100% - 24px)); }
 .mod-sheet .body p { margin: 0 0 12px; color: var(--muted); }
 .mod-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
@@ -998,7 +998,7 @@ html[data-theme="amoled"] .menu { background: rgb(0 0 0 / 0.88); backdrop-filter
 .msg-menu > button.danger { color: #f23f43; }
 .msg-menu > button:disabled { opacity: 0.4; cursor: default; }
 .msg-menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 6px; }
-.member-menu.voice-menu { width: 248px; }
+.member-menu.call-menu { width: 248px; }
 .voice-vol {
   display: flex; align-items: center; gap: 8px;
   padding: 8px 10px; font-weight: 650; font-size: 13px;
