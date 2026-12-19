@@ -431,7 +431,8 @@ const pages = {
     'A voice channel has its own text chat under the call.',
     [
       p('Open the voice channel and the call screen shows above the chat. Hide call and Show call fold that screen. Hide chat and Show chat fold the messages. Neither one leaves the call. The call controls sit inside the chat box.'),
-      p('A direct message call starts with the chat hidden, so the call fills the window. Show chat brings the messages back.'),
+      p('Joining a voice channel in a server hides the chat so the call fills the window. Show chat brings the messages back.'),
+      p('A direct message call keeps the chat open and shows the people in the call in a panel above the messages.'),
     ],
   ),
   'voice/calls': doc(

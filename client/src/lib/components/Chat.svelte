@@ -1284,6 +1284,7 @@
   const wideOpen = $derived(stageBoard || callOpen || ((ui.mode === 'dm' || ui.mode === 'group') && rejoinPeople.length > 0 && ui.streamUi?.view !== 'off'));
   const showBoard = $derived(wideOpen);
   const callDock = $derived(!!ui.voice || rejoinPeople.length > 0);
+  const dmCallStrip = $derived(!!ui.voice && ui.voice.serverId === 'call' && !ui.streamUi?.hideChat && showBoard);
   const miniOpen = $derived(!!ui.voice && ui.streamUi?.view === 'mini' && !showBoard && (streamLive || !!remoteSharer || !!mineStream));
   const boardPeople = $derived(ui.voice?.serverId === 'call' ? callPeople : (ui.voiceRooms[ui.voice?.channelId] || []));
   const sharer = $derived.by(() => {
@@ -1334,7 +1335,7 @@
         const channel = (ui.channels || []).find((row) => row.id === voice.channelId) || { id: voice.channelId, name: voice.name, type: 'voice' };
         await openVoiceRoom(channel);
       }
-      ui.streamUi = { ...(ui.streamUi || {}), view: 'wide', hideChat: false };
+      ui.streamUi = { ...(ui.streamUi || {}), view: 'wide', hideChat: voice.serverId !== 'call' };
     } catch (err) {
       toast(err.message || 'Could not open that call');
     }
@@ -1602,7 +1603,7 @@
 </script>
 
 <div class="chat-frame">
-<div class="chat-col" role="region" aria-label="Conversation" class:voice-full={wideOpen} class:chat-hidden={ui.streamUi?.hideChat && showBoard} ondragenter={onDragEnter} ondragover={onDragOver} ondragleave={onDragLeave} ondrop={onDropFiles} onclick={playStillGif}>
+<div class="chat-col" role="region" aria-label="Conversation" class:voice-full={wideOpen && !dmCallStrip} class:chat-hidden={ui.streamUi?.hideChat && showBoard} ondragenter={onDragEnter} ondragover={onDragOver} ondragleave={onDragLeave} ondrop={onDropFiles} onclick={playStillGif}>
 {#if fileDrop}
   <div class="file-drop"><strong>Drop files to attach</strong></div>
 {/if}
@@ -1694,7 +1695,7 @@
   </div>
 {/if}
 {#if showBoard}
-  <div class="call-board" class:wide={wideOpen || (showBoard && ui.streamUi?.hideChat)} class:focus={!!(remoteSharer || mineStream)}>
+  <div class="call-board" class:wide={!dmCallStrip && (wideOpen || (showBoard && ui.streamUi?.hideChat))} class:dm-strip={dmCallStrip} class:focus={!!(remoteSharer || mineStream)}>
     {#if viewingStage}
       <div class="stage-hall">
         <div class="stage-top">
@@ -1833,7 +1834,7 @@
       </div>
     </div>
     {/if}
-    {#if ui.streamUi?.hideChat || previewing}
+    {#if ui.streamUi?.hideChat || previewing || dmCallStrip}
     <div class="call-controls">
       {#if stagePop === 'device' && callGear}
         <div class="stage-pop">

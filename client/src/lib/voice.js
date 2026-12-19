@@ -952,7 +952,7 @@ async function connectCall(channelId, name, person, callId, callMessageId) {
     joinedAt: Date.now(),
   };
   if (ui.voice.muted && stream) stream.getAudioTracks().forEach((track) => { track.enabled = false; });
-  ui.streamUi = { view: 'wide', watching: false, hideChat: String(channelId || '').startsWith('dm:') };
+  ui.streamUi = { view: 'wide', watching: false, hideChat: false };
   watchMic();
   startClip();
   if (ui.voice.muted) {
@@ -1083,7 +1083,7 @@ export async function joinVoice(channel, opts = {}) {
   if (!same && !stage && !opts.muted && localStorage.getItem('nebula-join-muted') === '1') opts = { ...opts, muted: true };
   if (!same && !stage && !opts.muted && localStorage.getItem('nebula-input') === 'ptt') opts = { ...opts, muted: true };
   if (same && stream) {
-    ui.streamUi = { ...(ui.streamUi || {}), hideChat: false };
+    ui.streamUi = { ...(ui.streamUi || {}), view: 'wide' };
     if (opts.muted || opts.deafened) {
       ui.voice.deafened = !!opts.deafened;
       ui.voice.muted = true;
@@ -1134,7 +1134,7 @@ export async function joinVoice(channel, opts = {}) {
   };
   if (ui.voice.muted && stream) stream.getAudioTracks().forEach((track) => { track.enabled = false; });
   if (ui.voice.deafened) applyDeaf();
-  ui.streamUi = { view: 'wide', watching: false, hideChat: false };
+  ui.streamUi = { view: 'wide', watching: false, hideChat: true };
   if (stream) {
     watchMic();
     startClip();
