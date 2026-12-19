@@ -1,7 +1,7 @@
 import { frameDataUrl } from './image.js';
 import { SITE_ORIGIN } from './format.js';
 
-const DEFAULT_BACKEND = 'https://scowling-anthill-civil.ngrok-free.dev';
+const DEFAULT_BACKEND = 'https://chat.nebulaapp.space';
 
 const TUNNEL_HEADERS = {
   'ngrok-skip-browser-warning': 'true',
@@ -23,7 +23,8 @@ export function getApiBase() {
   }
   try {
     const saved = localStorage.getItem('dc_backend');
-    if (saved) return saved.replace(/\/$/, '');
+    if (saved && !/\.ngrok(-free)?\.(dev|app|io)$/i.test(new URL(saved).hostname)) return saved.replace(/\/$/, '');
+    if (saved) localStorage.removeItem('dc_backend');
   } catch (_) {}
   const port = window.location.port;
   if (window.location.protocol !== 'file:' && (port === '3850' || port === '4178')) {

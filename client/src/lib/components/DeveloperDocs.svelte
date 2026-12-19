@@ -21,7 +21,7 @@
 
   let { onback = null } = $props();
   let copied = $state('');
-  const origin = 'https://scowling-anthill-civil.ngrok-free.dev';
+  const origin = 'https://chat.nebulaapp.space';
   const apiBase = origin + '/api/bot/v1';
   const site = SITE_ORIGIN;
   const routes = botEndpoints(apiBase);
