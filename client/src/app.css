@@ -1561,7 +1561,7 @@ html[data-cb="tritan"] { --ok: #f43f5e; --danger: #22d3ee; }
 }
 .composer {
   position: relative; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px;
-  background: #101117; border: 1px solid var(--line); border-radius: 14px; padding: 6px 8px 6px 6px;
+  background: transparent; border: 1px solid var(--line); border-radius: 14px; padding: 6px 8px 6px 6px;
 }
 .composer textarea {
   flex: 1 1 180px; min-width: 0; max-height: 180px; resize: none; overflow-y: auto;
