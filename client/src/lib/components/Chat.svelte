@@ -2183,11 +2183,13 @@
     {/if}
     <input id="nebula-file" class="file-input" type="file" accept="image/*,video/*,audio/*,.gif,.png,.jpg,.jpeg,.webp,.mp4,.webm,.mov,.mp3,.m4a,.wav,.ogg" multiple onchange={onFiles} />
     {#if callDock}
-      <div class="voice-dock">
-        <div class="voice-dock-copy">
-          <strong>{ui.voice ? (ui.voice.deafened ? 'Deafened' : 'Voice connected') : 'Call in progress'}</strong>
-          <span>{ui.voice?.name || 'Join to talk'}</span>
-        </div>
+      <div class="voice-dock" class:compact={showBoard}>
+        {#if !showBoard}
+          <div class="voice-dock-copy">
+            <strong>{ui.voice ? (ui.voice.deafened ? 'Deafened' : 'Voice connected') : 'Call in progress'}</strong>
+            <span>{ui.voice?.name || 'Join to talk'}</span>
+          </div>
+        {/if}
         <div class="call-controls">
           {#if stagePop === 'device' && callGear}
             <div class="stage-pop">
