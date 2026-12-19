@@ -2182,20 +2182,15 @@
     <button type="button" class="btn icon mic-btn" title="Voice message" disabled={locked} onclick={startVoice}><Mic size={18} /></button>
     {/if}
     <input id="nebula-file" class="file-input" type="file" accept="image/*,video/*,audio/*,.gif,.png,.jpg,.jpeg,.webp,.mp4,.webm,.mov,.mp3,.m4a,.wav,.ogg" multiple onchange={onFiles} />
-  </form>
-  {/if}
-  {#if callDock}
-    <div class="voice-dock" class:compact={showBoard}>
-      {#if !showBoard}
-        <div class="voice-dock-copy">
-          <i class="voice-dot" aria-hidden="true"></i>
-          <div>
+    {#if callDock}
+      <div class="voice-dock" class:compact={showBoard}>
+        {#if !showBoard}
+          <div class="voice-dock-copy">
             <strong>{ui.voice ? (ui.voice.deafened ? 'Deafened' : 'Voice connected') : 'Call in progress'}</strong>
             <span>{ui.voice?.name || 'Join to talk'}</span>
           </div>
-        </div>
-      {/if}
-      <div class="call-controls">
+        {/if}
+        <div class="call-controls">
           {#if stagePop === 'device' && callGear}
             <div class="stage-pop">
               <label>Microphone
@@ -2247,8 +2242,10 @@
           {#if showBoard}
             <button type="button" class="hide-chat" onclick={toggleChat}>{ui.streamUi?.hideChat ? 'Show chat' : 'Hide chat'}</button>
           {/if}
+        </div>
       </div>
-    </div>
+    {/if}
+  </form>
   {/if}
   {#if editAt >= 0 && drafts[editAt]}
     <div class="poll-overlay" role="presentation" onclick={() => (editAt = -1)}>
