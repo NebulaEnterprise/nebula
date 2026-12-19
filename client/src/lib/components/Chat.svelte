@@ -1,5 +1,5 @@
 <script>
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { AtSign, Hash, Plus, Smile, Sticker, FileUp, Trash2, MoreHorizontal, Reply, Pencil, Forward, SmilePlus, Eye, EyeOff, Search, Phone, PhoneOff, Bell, Pin, Image as ImageIcon, MessagesSquare, UserRound, ChevronLeft, Mic, MicOff, Headphones, HeadphoneOff, Monitor, Link, Flag, Mail, X, Maximize2, PictureInPicture2, Settings, Video, AudioLines, Scissors, Volume2, Square, Megaphone, Hand } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
@@ -513,16 +513,24 @@
     };
     const onClip = () => saveClip();
     const onFull = () => {
-      if (!document.fullscreenElement) clearStreamFull();
+      if (streamNative && !document.fullscreenElement) {
+        streamNative = false;
+        streamFull = false;
+      }
+    };
+    const onFullKey = (event) => {
+      if (event.key === 'Escape' && streamFull) exitStreamFull();
     };
     window.addEventListener('nebula-edit-last', onEdit);
     window.addEventListener('nebula-clip', onClip);
     document.addEventListener('fullscreenchange', onFull);
+    window.addEventListener('keydown', onFullKey);
     return () => {
       window.removeEventListener('nebula-edit-last', onEdit);
       window.removeEventListener('nebula-clip', onClip);
       document.removeEventListener('fullscreenchange', onFull);
-      clearStreamFull();
+      window.removeEventListener('keydown', onFullKey);
+      exitStreamFull();
     };
   });
 
@@ -1472,24 +1480,42 @@
     paintPopout(win, stream);
   }
 
-  function clearStreamFull() {
-    document.querySelectorAll('.stream-tile.stream-full').forEach((node) => node.classList.remove('stream-full'));
-    document.documentElement.classList.remove('stream-full-page');
+  let streamFull = $state(false);
+  let streamNative = false;
+
+  function portal(node) {
+    document.body.appendChild(node);
+    return {
+      destroy() {
+        node.remove();
+      },
+    };
   }
 
-  function fillScreen(node) {
-    if (!node) return;
-    const open = node.classList.contains('stream-full') || document.fullscreenElement === node;
-    if (open) {
-      clearStreamFull();
-      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  async function exitStreamFull() {
+    streamFull = false;
+    streamNative = false;
+    if (document.fullscreenElement) {
+      try { await document.exitFullscreen(); } catch (_) {}
+    }
+  }
+
+  async function fillScreen() {
+    if (streamFull) {
+      await exitStreamFull();
       return;
     }
-    clearStreamFull();
-    node.classList.add('stream-full');
-    document.documentElement.classList.add('stream-full-page');
-    const request = node.requestFullscreen || node.webkitRequestFullscreen;
-    if (request) Promise.resolve(request.call(node)).catch(() => {});
+    streamFull = true;
+    await tick();
+    const stage = document.querySelector('.stream-full-stage');
+    const request = stage && (stage.requestFullscreen || stage.webkitRequestFullscreen);
+    if (!request) return;
+    try {
+      await request.call(stage);
+      streamNative = document.fullscreenElement === stage;
+    } catch (_) {
+      streamNative = false;
+    }
   }
 
   $effect(() => {
@@ -1763,15 +1789,13 @@
       {/if}
       {#if mineStream || (ui.streamUi?.watching && (streamLive || remoteSharer))}
         <div class="stream-tile" class:main={!!ui.streamUi?.watching} onclick={() => (wideOpen ? dockStream() : setStream({ watching: true }))}>
-          {#key ui.screen?.at}
-            {#if ui.screen?.remote && !mineStream}
-              <video class="call-video" autoplay playsinline use:attach={remoteScreen}></video>
-            {:else if ui.screen?.local}
-              <video class="call-video" autoplay playsinline muted use:attach={localScreen}></video>
-            {/if}
-          {/key}
+          {#if ui.screen?.remote && !mineStream}
+            <video class="call-video" autoplay playsinline use:attach={remoteScreen}></video>
+          {:else if ui.screen?.local}
+            <video class="call-video" autoplay playsinline muted use:attach={localScreen}></video>
+          {/if}
           <div class="tile-hover" onclick={(event) => event.stopPropagation()}>
-            <button type="button" title="Full screen" onclick={(event) => fillScreen(event.currentTarget.closest('.stream-tile'))}><Maximize2 size={16} /></button>
+            <button type="button" title="Full screen" onclick={() => fillScreen()}><Maximize2 size={16} /></button>
             <button type="button" title="Pop out" onclick={popOutStream}><PictureInPicture2 size={16} /></button>
             {#if !mineStream}<button type="button" title="Stop watching" onclick={stopWatching}><EyeOff size={16} /></button>{/if}
             {#if wideOpen}<button type="button" title="Pop down" onclick={dockStream}><ChevronLeft size={16} /></button>{/if}
@@ -2415,4 +2439,14 @@
   </div>
 {/if}
 {#if ui.dock}<Dock />{/if}
+{#if streamFull}
+  <div class="stream-full-stage" use:portal>
+    {#if mineStream}
+      <video autoplay playsinline muted use:attach={localScreen}></video>
+    {:else}
+      <video autoplay playsinline use:attach={remoteScreen}></video>
+    {/if}
+    <button type="button" class="stream-full-exit" onclick={() => exitStreamFull()}>Exit full screen</button>
+  </div>
+{/if}
 </div>
