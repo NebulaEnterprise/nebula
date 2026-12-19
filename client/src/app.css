@@ -1490,7 +1490,9 @@ html[data-cb="tritan"] { --ok: #f43f5e; --danger: #22d3ee; }
 .voice-dock-copy {
   display: flex; align-items: center; gap: 6px;
   flex: 1; min-width: 0;
+  background: none; border: 0; padding: 0; cursor: pointer; text-align: left;
 }
+.voice-dock-copy:hover strong { text-decoration: underline; }
 .voice-status-dot {
   width: 8px; height: 8px; border-radius: 50%;
   background: #3ecf8e; flex-shrink: 0;

@@ -1471,7 +1471,7 @@ export function setChannelNotify(channelId, level) {
 }
 
 export async function openServer(id, opts = {}) {
-  const voiceLeave = id && ui.voice && id !== ui.serverId;
+  const voiceLeave = id && ui.voice && id !== ui.serverId && !opts.keepVoice;
   const prev = currentRoom();
   const fromServer = ui.serverId;
   const fromChannel = ui.channelId;

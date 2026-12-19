@@ -7,7 +7,7 @@
   import Picker from './Picker.svelte';
   import PollCard from './PollCard.svelte';
   import Attachment from './Attachment.svelte';
-  import { ui, nowClock, sendMessage, sendFiles, openPopout, peekProfile, noteTyping, noteKeyDown, noteKeyUp, noteTypingBlur, typingLine, mentionsMessage, loadMembers, reactTo, removeMessage, forwardMessage, dismissLocal, toast, pinMessage, muteRoom, roomMuted, channelNotify, setChannelNotify, leaveThread, developerMode, copyText, messageLink, markUnread, relation, friendAct, pollActivity, hasPerm } from '../state.svelte.js';
+  import { ui, nowClock, sendMessage, sendFiles, openPopout, peekProfile, noteTyping, noteKeyDown, noteKeyUp, noteTypingBlur, typingLine, mentionsMessage, loadMembers, reactTo, removeMessage, forwardMessage, dismissLocal, toast, pinMessage, muteRoom, roomMuted, channelNotify, setChannelNotify, leaveThread, developerMode, copyText, messageLink, markUnread, relation, friendAct, pollActivity, hasPerm, openServer, openVoiceRoom, openDm, openGroup } from '../state.svelte.js';
   import { seenPhrase } from '../seen.js';
   import { startCall, joinOpenCall, joinVoice, leaveVoice, toggleMute, toggleDeafen, toggleShare, changeShare, setWatching, localScreen, remoteScreen, partnerInCall, callDevices, setCallMic, setCallSpeaker, setCallProcessing, takeClip, stageAct, canRunStage } from '../voice.js';
   import Dock from './Dock.svelte';
@@ -1268,6 +1268,42 @@
     joinVoice(ch);
   }
 
+  function callDmPerson(channelId) {
+    const voice = ui.voice;
+    if (voice?.person?.id) return voice.person;
+    const other = String(channelId || '').slice(3).split(':').find((id) => id && id !== String(ui.me?.id || ''));
+    if (!other) return null;
+    const known = (ui.dms || []).find((row) => row.other && String(row.other.id) === String(other));
+    return (known && known.other) || { id: other, username: voice?.name || 'user', displayName: voice?.name || 'User' };
+  }
+
+  async function openCallPlace() {
+    const voice = ui.voice;
+    if (!voice) return;
+    try {
+      if (voice.serverId === 'call') {
+        const channelId = String(voice.channelId || '');
+        if (channelId.startsWith('group:')) {
+          const id = channelId.slice(6);
+          const group = (ui.groups || []).find((row) => String(row.id) === String(id)) || { id, name: voice.name || 'Group' };
+          await openGroup(group);
+        } else {
+          const person = callDmPerson(channelId);
+          if (person) await openDm(person);
+        }
+      } else {
+        if (voice.serverId && String(voice.serverId) !== String(ui.serverId)) {
+          await openServer(voice.serverId, { keepVoice: true });
+        }
+        const channel = (ui.channels || []).find((row) => row.id === voice.channelId) || { id: voice.channelId, name: voice.name, type: 'voice' };
+        await openVoiceRoom(channel);
+      }
+      ui.streamUi = { ...(ui.streamUi || {}), view: 'wide', hideChat: false };
+    } catch (err) {
+      toast(err.message || 'Could not open that call');
+    }
+  }
+
   const stageChannel = $derived((ui.channels || []).find((row) => row.id === ui.voiceStage?.id && row.stage) || null);
   const viewingStage = $derived(!!stageChannel && (previewing || !!(inStagedCall && ui.voice?.stage)));
   const stagePeople = $derived(stageChannel ? (ui.voiceRooms[stageChannel.id] || []) : []);
@@ -2184,10 +2220,10 @@
     <input id="nebula-file" class="file-input" type="file" accept="image/*,video/*,audio/*,.gif,.png,.jpg,.jpeg,.webp,.mp4,.webm,.mov,.mp3,.m4a,.wav,.ogg" multiple onchange={onFiles} />
     {#if callDock}
       <div class="voice-dock" class:compact={showBoard}>
-        <div class="voice-dock-copy">
+        <button type="button" class="voice-dock-copy" title={ui.voice?.name || 'Call'} onclick={openCallPlace}>
           <span class="voice-status-dot" aria-hidden="true"></span>
           <strong>{ui.voice?.name || 'Call'}</strong>
-        </div>
+        </button>
         <div class="call-controls">
           {#if stagePop === 'device' && callGear}
             <div class="stage-pop">
