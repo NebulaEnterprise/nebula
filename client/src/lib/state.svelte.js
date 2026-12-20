@@ -1153,7 +1153,7 @@ export async function loadDms() {
     if (!sameNotes(ui.activity.dms, unread)) ui.activity = { ...ui.activity, dms: unread };
     if (ui.dmUser) {
       const row = next.find((dm) => dm.other && String(dm.other.id) === String(ui.dmUser.id));
-      if (row && row.other) ui.dmUser = { ...ui.dmUser, ...row.other };
+      if (row && row.other) ui.dmUser = { ...ui.dmUser, ...row.other, nick: '' };
     }
     inboxReady = true;
   } catch (_) {}
@@ -1336,12 +1336,12 @@ export async function openDm(user) {
   if (!same) stopTyping();
   parkStream();
   ui.mode = 'dm';
-  ui.dmUser = user;
+  ui.dmUser = user ? { ...user, nick: '' } : user;
   const wide = typeof window !== 'undefined' && window.matchMedia('(min-width: 901px)').matches;
   ui.dock = wide ? 'profile' : '';
   if (user && user.id) {
     loadProfile(user.id).then((fresh) => {
-      if (fresh && ui.dmUser && String(ui.dmUser.id) === String(fresh.id)) ui.dmUser = withBotLook({ ...ui.dmUser, ...fresh });
+      if (fresh && ui.dmUser && String(ui.dmUser.id) === String(fresh.id)) ui.dmUser = withBotLook({ ...ui.dmUser, ...fresh, nick: '' });
     }).catch(() => {});
   }
   ui.group = null;
@@ -2414,6 +2414,7 @@ function paintOpenCard(stampAtFetch) {
 }
 
 function applyMemberNames(members) {
+  if (ui.mode !== 'chat' && ui.mode !== 'thread') return;
   const byId = new Map((members || []).map((member) => [member.id, member]));
   if (!byId.size || !ui.messages.length) return;
   let changed = false;
@@ -5162,7 +5163,7 @@ export async function openPopout(user, x, y) {
   const known = inServer ? ui.members.find((m) => m.id === user.id) : null;
   const seed = withBotLook(known
     ? { ...user, ...known, roles: known.roles || [] }
-    : { ...user, roles: inServer ? (user.roles || []) : [] });
+    : { ...user, nick: '', roles: inServer ? (user.roles || []) : [] });
   if (ui.me && String(ui.me.id) === String(user.id)) {
     seed.gallery = mediaList(ui.me.gallery, seed.gallery);
     seed.stories = mediaList(ui.me.stories, seed.stories);
@@ -5184,7 +5185,7 @@ export async function openPopout(user, x, y) {
     ui.popout = { ...ui.popout, user: withBotLook({ ...local, ...fresh, timezone: fresh.timezone || local.timezone || '', gallery, stories, roles: local.roles || [], ...(kept ? { staff: local.staff, developer: local.developer } : {}) }) };
     if (ui.me && String(ui.me.id) === String(fresh.id)) ui.me = { ...ui.me, gallery, stories, ...(kept ? { staff: local.staff, developer: local.developer } : {}) };
     warmMedia([fresh.bannerUrl, fresh.avatarUrl]);
-    if (ui.dmUser && String(ui.dmUser.id) === String(fresh.id)) ui.dmUser = { ...ui.dmUser, ...fresh, ...(kept ? { staff: local.staff, developer: local.developer } : {}) };
+    if (ui.dmUser && String(ui.dmUser.id) === String(fresh.id)) ui.dmUser = { ...ui.dmUser, ...fresh, nick: '', ...(kept ? { staff: local.staff, developer: local.developer } : {}) };
   }).catch(() => {});
   if (!inServer) return;
   try {

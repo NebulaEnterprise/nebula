@@ -136,11 +136,14 @@
     const dm = ui.dmUser && ui.dmUser.id === author.id ? ui.dmUser : null;
     const chain = [mine, member, dm, author];
     const uid = mine?.uid ?? member?.uid ?? dm?.uid ?? author.uid ?? null;
+    const inServer = ui.mode === 'chat' || ui.mode === 'thread';
+    const nick = inServer ? (member?.nick || '') : '';
     return {
       ...author,
       uid,
+      nick,
       username: mine?.username || author.username || member?.username,
-      displayName: member?.nick || mine?.displayName || author.displayName || member?.displayName,
+      displayName: nick || mine?.displayName || author.displayName || member?.displayName,
       nameEffect: firstStyle(chain, 'nameEffect'),
       nameFont: firstStyle(chain, 'nameFont'),
       nameColors: firstStyle(chain, 'nameColors'),
@@ -172,10 +175,11 @@
     const live = liveAuthor(person);
     const member = (ui.members || []).find((row) => String(row.id) === String(person.id));
     const grouped = (ui.group?.members || []).find((row) => String(row.id) === String(person.id));
+    const inServer = ui.mode === 'chat' || ui.mode === 'thread';
     return {
       ...person,
       ...live,
-      nick: member?.nick || person.nick || '',
+      nick: inServer ? (member?.nick || person.nick || '') : '',
       nameEffect: live?.nameEffect || grouped?.nameEffect || person.nameEffect || '',
       nameFont: live?.nameFont || grouped?.nameFont || person.nameFont || '',
       nameColors: (live?.nameColors && live.nameColors.length) ? live.nameColors : (grouped?.nameColors || person.nameColors || []),

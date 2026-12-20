@@ -1,10 +1,11 @@
 <script>
   import { initial } from '../format.js';
   import Photo from './Photo.svelte';
-  import { nowClock } from '../state.svelte.js';
+  import { ui, nowClock } from '../state.svelte.js';
   import { presenceDot } from '../seen.js';
   let { user, size = 32, dot = true } = $props();
-  const name = $derived(user?.nick || user?.displayName || user?.username || '?');
+  const inServer = $derived(ui.mode === 'chat' || ui.mode === 'thread');
+  const name = $derived((inServer && user?.nick) || user?.displayName || user?.username || '?');
   const dotClass = $derived(presenceDot(user, nowClock.t));
 </script>
 

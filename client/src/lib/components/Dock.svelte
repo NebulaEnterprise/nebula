@@ -142,7 +142,7 @@
     let stop = false;
     loadProfile(id).then((fresh) => {
       if (stop || !fresh || !ui.dmUser || String(ui.dmUser.id) !== String(fresh.id)) return;
-      ui.dmUser = { ...ui.dmUser, ...fresh };
+      ui.dmUser = { ...ui.dmUser, ...fresh, nick: '' };
     }).catch(() => {});
     return () => { stop = true; };
   });

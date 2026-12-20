@@ -1,6 +1,8 @@
 <script>
+  import { ui } from '../state.svelte.js';
   let { user = null, color = '' } = $props();
-  const label = $derived(user?.nick || user?.displayName || user?.username || '');
+  const inServer = $derived(ui.mode === 'chat' || ui.mode === 'thread');
+  const label = $derived((inServer && user?.nick) || user?.displayName || user?.username || '');
   const fx = $derived(['plain', 'glow', 'gradient', 'rainbow', 'glitch', 'sparkle'].includes(user?.nameEffect) ? user.nameEffect : '');
   const font = $derived(['serif', 'mono', 'round', 'script', 'display'].includes(user?.nameFont) ? user.nameFont : '');
   const paint = $derived.by(() => {
