@@ -1277,10 +1277,18 @@
   const inStagedCall = $derived(!!(ui.voiceStage && ui.voice && ui.voice.channelId === ui.voiceStage.id && ui.voice.serverId !== 'call'));
   const previewing = $derived(!!(ui.voiceStage && !inStagedCall && ui.mode === 'chat'));
   const streamLive = $derived(!!(ui.screen?.local || ui.screen?.remote));
-  const mineStream = $derived(!!(ui.voice?.sharing || ui.screen?.local));
+  const inBoardCall = $derived.by(() => {
+    if (!ui.voice) return false;
+    if (ui.mode === 'dm' || ui.mode === 'group') {
+      return ui.voice.serverId === 'call' && String(ui.voice.channelId) === String(callRoomId);
+    }
+    return true;
+  });
+  const boardRoomId = $derived((ui.mode === 'dm' || ui.mode === 'group') ? callRoomId : (ui.voice?.channelId || ''));
+  const mineStream = $derived(!!(inBoardCall && (ui.voice?.sharing || ui.screen?.local)));
   const remoteSharer = $derived.by(() => {
     if (mineStream) return null;
-    const room = ui.voiceRooms[ui.voice?.channelId || callRoomId] || [];
+    const room = ui.voiceRooms[boardRoomId] || [];
     return room.find((person) => person.sharing && String(person.id) !== String(ui.me?.id)) || null;
   });
   const stageBoard = $derived(previewing || !!(inStagedCall && ui.voice?.stage));
@@ -1301,12 +1309,12 @@
   const miniOpen = $derived(!!ui.voice && ui.streamUi?.view === 'mini' && !showBoard && (streamLive || !!remoteSharer || !!mineStream));
   const boardPeople = $derived((ui.mode === 'dm' || ui.mode === 'group') ? dmRoomPeople : (ui.voiceRooms[ui.voice?.channelId || ''] || []));
   const sharer = $derived.by(() => {
-    if (ui.voice?.sharing || ui.screen?.local) return ui.me;
-    const room = ui.voiceRooms[ui.voice?.channelId || callRoomId] || [];
+    if (mineStream) return ui.me;
+    const room = ui.voiceRooms[boardRoomId] || [];
     return room.find((person) => person.sharing) || null;
   });
   const watcherCount = $derived.by(() => {
-    const room = ui.voiceRooms[ui.voice?.channelId] || [];
+    const room = ui.voiceRooms[boardRoomId] || [];
     const host = sharer?.id;
     return room.filter((person) => person.watching && String(person.id) !== String(host)).length;
   });
@@ -1888,7 +1896,7 @@
         {#if stageHost}<button type="button" title="End stage" onclick={() => runStage('end')}>End stage</button>{/if}
         <button type="button" class="hang" title="Leave quietly" onclick={() => leaveVoice(true)}><PhoneOff size={18} /></button>
       {:else if previewing}
-      {:else if ui.voice}
+      {:else if inBoardCall}
         <button type="button" class:on={ui.voice.muted} title={ui.voice.muted ? 'Unmute' : 'Mute'} onclick={toggleMute}>
           {#if ui.voice.muted}<MicOff size={18} />{:else}<Mic size={18} />{/if}
         </button>

@@ -1337,6 +1337,7 @@ export async function openDm(user) {
   parkStream();
   ui.mode = 'dm';
   ui.dmUser = user ? { ...user, nick: '' } : user;
+  ui.streamUi = { ...(ui.streamUi || {}), hideChat: false, view: ui.streamUi?.view === 'mini' ? 'mini' : 'wide' };
   const wide = typeof window !== 'undefined' && window.matchMedia('(min-width: 901px)').matches;
   ui.dock = wide ? 'profile' : '';
   if (user && user.id) {
@@ -1382,6 +1383,7 @@ export async function openGroup(group) {
   parkStream();
   ui.mode = 'group';
   ui.group = group;
+  ui.streamUi = { ...(ui.streamUi || {}), hideChat: false, view: ui.streamUi?.view === 'mini' ? 'mini' : 'wide' };
   ui.dmUser = null;
   ui.thread = null;
   ui.dock = '';

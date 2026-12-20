@@ -1083,7 +1083,7 @@ export async function joinVoice(channel, opts = {}) {
   if (!same && !stage && !opts.muted && localStorage.getItem('nebula-join-muted') === '1') opts = { ...opts, muted: true };
   if (!same && !stage && !opts.muted && localStorage.getItem('nebula-input') === 'ptt') opts = { ...opts, muted: true };
   if (same && stream) {
-    ui.streamUi = { ...(ui.streamUi || {}), view: 'wide' };
+    ui.streamUi = { ...(ui.streamUi || {}), view: 'wide', hideChat: !stage };
     if (opts.muted || opts.deafened) {
       ui.voice.deafened = !!opts.deafened;
       ui.voice.muted = true;

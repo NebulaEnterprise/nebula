@@ -1187,7 +1187,9 @@ html[data-theme="amoled"] .menu { background: rgb(0 0 0 / 0.88); backdrop-filter
   gap: 14px; min-height: 0; padding: 16px 16px 12px; flex-shrink: 0;
   background: #0c0d11;
 }
-.call-board.wide { flex: 1; min-height: 0; align-items: stretch; }
+.call-board.wide { flex: 1; min-height: 0; align-items: stretch; justify-content: flex-start; }
+.call-board.wide .call-tiles { flex: 1; min-height: 0; align-content: center; justify-content: center; }
+.call-board.wide > .call-controls { margin-top: auto; align-self: center; flex-wrap: wrap; justify-content: center; }
 .chat-col.chat-hidden .call-board.wide { flex: 1; }
 .call-people { display: contents; }
 .chat-col.chat-hidden .call-board.wide.focus .call-tiles {
