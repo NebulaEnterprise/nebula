@@ -21,6 +21,15 @@
   <img src="https://github.com/user-attachments/assets/765534c9-192b-4308-a2da-b5eedc3acd53" width="100%" alt="Nebula Screenshot 5">
 </p>
 
+<p align="center">
+  <img width="1920" height="996" alt="image" src="https://github.com/user-attachments/assets/71596aa9-d768-4983-9a1a-b015d269440b" />
+</p>
+
+<p align="center">
+  <img width="1918" height="996" alt="image" src="https://github.com/user-attachments/assets/dc49d61a-c8a1-4402-8812-1cdc9836646b" />
+
+</p>
+
 ---
 
 <!-- Website Links -->
