@@ -1567,7 +1567,11 @@ function canStaffTouch(g, actor, targetId) {
 var botJoinReady = false;
 
 function ensureGuilds() {
-  if (!guilds.servers) guilds.servers = {};
+  let changed = false;
+  if (!guilds.servers) {
+    guilds.servers = {};
+    changed = true;
+  }
   if (!guilds.servers[OFFICIAL_ID]) {
     guilds.servers[OFFICIAL_ID] = {
       id: OFFICIAL_ID,
@@ -1580,26 +1584,28 @@ function ensureGuilds() {
       members: {},
       invites: {},
     };
+    changed = true;
   }
   const g = guilds.servers[OFFICIAL_ID];
-  g.ownerIds = Array.isArray(g.ownerIds) ? g.ownerIds : [];
-  g.roles = Array.isArray(g.roles) ? g.roles : [];
-  g.channels = Array.isArray(g.channels) && g.channels.length ? g.channels : officialChannels();
-  g.members = g.members || {};
-  g.invites = g.invites || {};
-  if (!g.roles.some((r) => r.id === 'everyone')) g.roles.unshift(everyoneRole());
-  if (!g.roles.some((r) => r.id === 'owner')) g.roles.push(ownerRole());
-  if (!g.roles.some((r) => r.id === 'og')) g.roles.push(ogRole());
+  if (!Array.isArray(g.ownerIds)) { g.ownerIds = []; changed = true; }
+  if (!Array.isArray(g.roles)) { g.roles = []; changed = true; }
+  if (!Array.isArray(g.channels) || !g.channels.length) { g.channels = officialChannels(); changed = true; }
+  if (!g.members) { g.members = {}; changed = true; }
+  if (!g.invites) { g.invites = {}; changed = true; }
+  if (!g.roles.some((r) => r.id === 'everyone')) { g.roles.unshift(everyoneRole()); changed = true; }
+  if (!g.roles.some((r) => r.id === 'owner')) { g.roles.push(ownerRole()); changed = true; }
+  if (!g.roles.some((r) => r.id === 'og')) { g.roles.push(ogRole()); changed = true; }
   for (const fresh of [adminRole(), managerRole(), moderatorRole(), developerRole()]) {
     const role = g.roles.find((r) => r.id === fresh.id);
     if (!role) {
       g.roles.push(fresh);
+      changed = true;
       continue;
     }
-    role.name = fresh.name;
-    role.permissions = fresh.permissions;
-    if (role.position == null) role.position = fresh.position;
-    if (!role.color) role.color = fresh.color;
+    if (role.name !== fresh.name) { role.name = fresh.name; changed = true; }
+    if (role.permissions !== fresh.permissions) { role.permissions = fresh.permissions; changed = true; }
+    if (role.position == null) { role.position = fresh.position; changed = true; }
+    if (!role.color) { role.color = fresh.color; changed = true; }
   }
   for (const u of Object.values(users)) {
     if (!u) continue;
@@ -1608,73 +1614,84 @@ function ensureGuilds() {
       if (Number(u.uid) === 1) roles.push('admin');
       g.members[u.id] = { roles, joinedAt: u.createdAt || new Date().toISOString() };
       if (botJoinReady && !u.bot) noteBotJoin(g, u);
+      changed = true;
     }
-    if (!g.members[u.id].roles.includes('everyone')) g.members[u.id].roles.push('everyone');
+    if (!g.members[u.id].roles.includes('everyone')) { g.members[u.id].roles.push('everyone'); changed = true; }
     if (Number(u.uid) === 1) {
-      if (!g.ownerIds.includes(u.id)) g.ownerIds.push(u.id);
-      if (!g.members[u.id].roles.includes('owner')) g.members[u.id].roles.push('owner');
-      if (!g.members[u.id].roles.includes('og')) g.members[u.id].roles.push('og');
+      if (!g.ownerIds.includes(u.id)) { g.ownerIds.push(u.id); changed = true; }
+      if (!g.members[u.id].roles.includes('owner')) { g.members[u.id].roles.push('owner'); changed = true; }
+      if (!g.members[u.id].roles.includes('og')) { g.members[u.id].roles.push('og'); changed = true; }
     } else if (g.members[u.id].roles.includes('owner')) {
       g.members[u.id].roles = g.members[u.id].roles.filter((id) => id !== 'owner');
+      changed = true;
     }
-    if (Number(u.uid) === 1 && !g.members[u.id].roles.includes('developer')) g.members[u.id].roles.push('developer');
+    if (Number(u.uid) === 1 && !g.members[u.id].roles.includes('developer')) { g.members[u.id].roles.push('developer'); changed = true; }
   }
-  g.ownerIds = g.ownerIds.filter((id) => {
+  const ownerIds = g.ownerIds.filter((id) => {
     const u = users[id];
     return u && Number(u.uid) === 1;
   });
-  for (const srv of Object.values(guilds.servers)) hydrateGuild(srv);
+  if (ownerIds.length !== g.ownerIds.length || ownerIds.some((id, index) => id !== g.ownerIds[index])) {
+    g.ownerIds = ownerIds;
+    changed = true;
+  }
+  for (const srv of Object.values(guilds.servers)) {
+    if (hydrateGuild(srv)) changed = true;
+  }
   for (const role of g.roles) {
     if (role.id !== 'everyone' && role.id !== 'here') continue;
-    role.mentionBy = Array.isArray(role.mentionBy) ? role.mentionBy : [];
+    if (!Array.isArray(role.mentionBy)) { role.mentionBy = []; changed = true; }
     for (const id of ['og', 'admin', 'manager', 'moderator', 'developer']) {
-      if (!role.mentionBy.includes(id)) role.mentionBy.push(id);
+      if (!role.mentionBy.includes(id)) { role.mentionBy.push(id); changed = true; }
     }
   }
-  save(GUILDS_FILE, guilds);
+  if (changed) save(GUILDS_FILE, guilds);
 }
 
 function hydrateGuild(g) {
-  if (!g.categories) g.categories = [];
-  if (!g.emoji) g.emoji = [];
-  if (!g.stickers) g.stickers = [];
-  if (!g.events) g.events = [];
-  if (!g.bans) g.bans = {};
-  if (!g.audit) g.audit = [];
-  if (!g.reports) g.reports = [];
-  if (!g.requests) g.requests = [];
-  if (!g.joinQuestions) g.joinQuestions = [];
-  if (!g.pingRoleIds) g.pingRoleIds = [];
-  if (!g.theme) g.theme = { accent: g.color || '#7c5cff', tint: '' };
-  if (!g.onboarding) g.onboarding = { enabled: false, mustFinish: false, questions: [] };
-  if (!g.raid) g.raid = { on: false, joinHours: 1, accountDays: 3, durationHours: 6 };
-  if (!g.verification) g.verification = 'none';
-  if (!g.joinMode) g.joinMode = 'open';
-  if (g.about == null) g.about = '';
-  if (g.tag == null) g.tag = '';
-  if (g.tagIcon == null) g.tagIcon = '';
-  if (g.vanity == null) g.vanity = '';
-  if (g.id === OFFICIAL_ID) g.vanity = 'nebula';
-  if (g.iconUrl == null) g.iconUrl = '';
-  if (g.bannerUrl == null) g.bannerUrl = '';
-  if (g.tagline == null) g.tagline = '';
+  let changed = false;
+  if (!g.categories) { g.categories = []; changed = true; }
+  if (!g.emoji) { g.emoji = []; changed = true; }
+  if (!g.stickers) { g.stickers = []; changed = true; }
+  if (!g.events) { g.events = []; changed = true; }
+  if (!g.bans) { g.bans = {}; changed = true; }
+  if (!g.audit) { g.audit = []; changed = true; }
+  if (!g.reports) { g.reports = []; changed = true; }
+  if (!g.requests) { g.requests = []; changed = true; }
+  if (!g.joinQuestions) { g.joinQuestions = []; changed = true; }
+  if (!g.pingRoleIds) { g.pingRoleIds = []; changed = true; }
+  if (!g.theme) { g.theme = { accent: g.color || '#7c5cff', tint: '' }; changed = true; }
+  if (!g.onboarding) { g.onboarding = { enabled: false, mustFinish: false, questions: [] }; changed = true; }
+  if (!g.raid) { g.raid = { on: false, joinHours: 1, accountDays: 3, durationHours: 6 }; changed = true; }
+  if (!g.verification) { g.verification = 'none'; changed = true; }
+  if (!g.joinMode) { g.joinMode = 'open'; changed = true; }
+  if (g.about == null) { g.about = ''; changed = true; }
+  if (g.tag == null) { g.tag = ''; changed = true; }
+  if (g.tagIcon == null) { g.tagIcon = ''; changed = true; }
+  if (g.vanity == null) { g.vanity = ''; changed = true; }
+  if (g.id === OFFICIAL_ID && g.vanity !== 'nebula') { g.vanity = 'nebula'; changed = true; }
+  if (g.iconUrl == null) { g.iconUrl = ''; changed = true; }
+  if (g.bannerUrl == null) { g.bannerUrl = ''; changed = true; }
+  if (g.tagline == null) { g.tagline = ''; changed = true; }
   if (!g.lockedUntil) g.lockedUntil = 0;
-  if (!Array.isArray(g.webhooks)) g.webhooks = [];
-  if (!Array.isArray(g.links)) g.links = [];
-  if (g.hideMembers == null) g.hideMembers = false;
-  if (g.showLobby == null) g.showLobby = false;
-  if (g.discover == null) g.discover = true;
-  if (g.discover && !g.roomKey) g.roomKey = crypto.randomBytes(32).toString('base64');
-  if (g.discover === false) g.roomKey = '';
-  (g.channels || []).forEach((c) => { if (c.categoryId == null) c.categoryId = ''; });
-  if (!Array.isArray(g.roles)) g.roles = [];
-  if (!g.roles.some((r) => r.id === 'here')) g.roles.push(hereRole());
+  if (!Array.isArray(g.webhooks)) { g.webhooks = []; changed = true; }
+  if (!Array.isArray(g.links)) { g.links = []; changed = true; }
+  if (g.hideMembers == null) { g.hideMembers = false; changed = true; }
+  if (g.showLobby == null) { g.showLobby = false; changed = true; }
+  if (g.discover == null) { g.discover = true; changed = true; }
+  if (g.discover && !g.roomKey) { g.roomKey = crypto.randomBytes(32).toString('base64'); changed = true; }
+  if (g.discover === false && g.roomKey) { g.roomKey = ''; changed = true; }
+  (g.channels || []).forEach((c) => { if (c.categoryId == null) { c.categoryId = ''; changed = true; } });
+  if (!Array.isArray(g.roles)) { g.roles = []; changed = true; }
+  if (!g.roles.some((r) => r.id === 'here')) { g.roles.push(hereRole()); changed = true; }
   const mentionDefault = g.id === OFFICIAL_ID ? ['og', 'admin', 'manager', 'moderator'] : ['everyone'];
   for (const role of g.roles) {
     if (!Array.isArray(role.mentionBy)) {
       role.mentionBy = (role.id === 'everyone' || role.id === 'here') ? mentionDefault.slice() : ['everyone'];
+      changed = true;
     }
   }
+  return changed;
 }
 
 function audit(g, user, text) {
@@ -8052,7 +8069,7 @@ function settingsView(g, user) {
     reports: g.reports,
     audit: g.audit,
     bans: Object.keys(g.bans).map((id) => ({ userId: id, reason: g.bans[id].reason, at: g.bans[id].at, user: users[id] ? publicUser(users[id]) : null })),
-    members: canSeeMemberList(g, user) ? Object.keys(g.members).map((id) => users[id] ? memberView(g, users[id], user) : null).filter(Boolean) : [],
+    members: canSeeMemberList(g, user) ? Object.keys(g.members).map((id) => users[id] ? listMember(g, users[id], user) : null).filter(Boolean) : [],
   });
 }
 

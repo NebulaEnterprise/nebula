@@ -94,6 +94,7 @@ export const ui = $state({
   roleColorPreview: null,
   settingsPage: 'overview',
   settings: null,
+  settingsTick: 0,
   dialog: null,
   toast: '',
   seenMessageId: '',
@@ -3835,12 +3836,50 @@ export async function guildAction(body) {
   return data;
 }
 
+function settingsSnapshot() {
+  return {
+    id: ui.serverId,
+    name: ui.serverMeta?.name || '',
+    icon: ui.serverMeta?.icon || '',
+    iconUrl: ui.serverMeta?.iconUrl || '',
+    bannerUrl: ui.bannerUrl || '',
+    about: ui.about || '',
+    tag: ui.serverMeta?.tag || '',
+    tagIcon: ui.serverMeta?.tagIcon || '',
+    color: ui.theme?.accent || ui.serverMeta?.color || '#7c6af7',
+    theme: ui.theme,
+    channels: ui.channels || [],
+    roles: ui.roles || [],
+    categories: ui.categories || [],
+    categoryOrder: ui.categoryOrder || [],
+    links: ui.links || [],
+    events: ui.events || [],
+    emoji: ui.emoji || [],
+    stickers: ui.stickers || [],
+    hideMembers: !!ui.hideMembers,
+    showLobby: !!ui.showLobby,
+    onboarding: ui.onboarding,
+    rulesChannelId: ui.rulesChannelId || '',
+    official: ui.serverId === 'nebula-official',
+    discover: true,
+    members: ui.members || [],
+  };
+}
+
 export async function openServerSettings(page) {
   ui.menuOpen = false;
   ui.settingsPage = page || 'overview';
-  const data = await api('/api/servers/' + ui.serverId + '/settings');
-  ui.settings = data.settings;
+  const serverId = ui.serverId;
+  if (!ui.settings || ui.settings.id !== serverId) ui.settings = settingsSnapshot();
   ui.serverSettings = true;
+  try {
+    const data = await api('/api/servers/' + serverId + '/settings');
+    if (ui.serverId !== serverId || !ui.serverSettings) return;
+    ui.settings = data.settings;
+    ui.settingsTick += 1;
+  } catch (err) {
+    toast(err.message);
+  }
 }
 
 function paintServerTag(settings) {
@@ -3929,11 +3968,17 @@ export async function refreshServerAccess() {
 }
 
 export async function reloadSettings() {
-  const data = await api('/api/servers/' + ui.serverId + '/settings');
+  const serverId = ui.serverId;
+  const data = await api('/api/servers/' + serverId + '/settings');
+  if (ui.serverId !== serverId) return;
   ui.settings = data.settings;
-  await openServer(ui.serverId, { keepDialog: true });
+  ui.settingsTick += 1;
   paintServerTag(data.settings);
   if (Array.isArray(data.settings?.links)) ui.links = data.settings.links;
+  await Promise.all([
+    refreshServerAccess(),
+    loadMembers(true),
+  ]);
 }
 
 let lastTypingPing = 0;

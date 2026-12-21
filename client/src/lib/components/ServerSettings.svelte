@@ -177,6 +177,41 @@
     high: 'Medium, plus a verified email.',
   };
   const editing = $derived((s.roles || []).find((role) => role.id === roleEdit) || null);
+  let filledTick = 0;
+  $effect(() => {
+    const tick = ui.settingsTick;
+    const settings = ui.settings;
+    if (!tick || tick === filledTick || !settings) return;
+    filledTick = tick;
+    const active = document.activeElement;
+    if (active && active.closest?.('.settings') && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT')) return;
+    name = settings.name || '';
+    tag = settings.tag || '';
+    tagIcon = settings.tagIcon || '';
+    tagColor = settings.tagColor || '';
+    vanity = settings.official ? 'nebula' : (settings.vanity || '');
+    accent = settings.theme?.accent || settings.color || '#7c6af7';
+    tint = settings.theme?.tint || '';
+    about = settings.about || '';
+    tagline = settings.tagline || '';
+    discover = settings.discover === true;
+    tags = Array.isArray(settings.tags) ? settings.tags.join(', ') : (settings.tags || '');
+    links = Array.isArray(settings.links) ? settings.links.map((item) => ({ label: item.label || '', url: item.url || '' })) : [];
+    rulesId = settings.rulesChannelId || '';
+    tickets = !!settings.tickets;
+    clips = settings.clips !== false;
+    verify = settings.verification || 'none';
+    joinMode = settings.joinMode || 'open';
+    joinQ = settings.joinQuestions?.[0] || '';
+    raidOn = !!settings.raid?.on;
+    raidJoin = String(settings.raid?.joinHours || 1);
+    newAccounts = String(settings.raid?.accountDays || 0);
+    raidFor = String(settings.raid?.durationHours || 6);
+    obOn = !!settings.onboarding?.enabled;
+    obMust = !!settings.onboarding?.mustFinish;
+    startChannel = settings.onboarding?.startChannelId || '';
+    questions = (settings.onboarding?.questions || []).map((item) => ({ ...item }));
+  });
   $effect(() => {
     const previewing = ui.serverSettings && ui.settingsPage === 'roles' && roleEdit;
     ui.roleColorPreview = previewing ? { roleId: roleEdit, color: editColor || '' } : null;
