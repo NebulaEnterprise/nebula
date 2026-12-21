@@ -5,7 +5,7 @@ export function legalPageFromPath(pathname) {
   return LEGAL_PAGES.includes(part) ? part : '';
 }
 
-const updated = '4 December 2026';
+const updated = '21 December 2026';
 
 export const legalPages = {
   terms: {
@@ -15,7 +15,7 @@ export const legalPages = {
       {
         paragraphs: [
           'These Terms of Service are a binding agreement between you and Nebula. By creating an account, signing in, or otherwise using Nebula, you accept them. If you do not agree, do not use Nebula.',
-          'If you live in the United States, section 16 contains a binding arbitration agreement and a class-action waiver. It changes how disputes are resolved. You can opt out within 30 days, as section 16.5 describes.',
+          'If you live in the United States, section 17 contains a binding arbitration agreement and a class-action waiver. It changes how disputes are resolved. You can opt out within 30 days, as section 17.5 describes.',
         ],
       },
       {
@@ -29,11 +29,19 @@ export const legalPages = {
       {
         heading: '2. How to reach Nebula',
         paragraphs: [
-          'Nebula does not publish a personal name or a street address. Notices, reports, appeals, and legal requests go to nebulasmtp@gmail.com. That mailbox is hosted by Google. Nebula communicates in English.',
+          'Nebula does not publish a personal name or a street address. Notices, reports, and appeals go to nebulasmtp@gmail.com. That mailbox is hosted by Google. Nebula communicates in English.',
         ],
       },
       {
-        heading: '3. Who can use Nebula',
+        heading: '3. Government and law enforcement',
+        paragraphs: [
+          'Nebula does not work with any government. Nebula is not a government service, is not affiliated with any government, and does not act for one.',
+          'Nebula does not accept requests from a government, a police force, an intelligence agency, or any law-enforcement body. That includes the FBI and any similar agency, in any country. Nebula also does not accept a request from someone acting for them.',
+          'If a government, the FBI, or any similar body contacts Nebula, that contact will be ignored. Nebula will not reply, will not hand over account data, messages, or other records, and will not help with an investigation, a demand, a subpoena, a warrant, or any other government request.',
+        ],
+      },
+      {
+        heading: '4. Who can use Nebula',
         paragraphs: [
           'You must be at least 13 years old. If the law where you live sets a higher age to use a service like Nebula on your own, you must meet that age or have permission from a parent or legal guardian. Nebula does not ask for a date of birth. Nebula may ask you to confirm your age, and may limit or close an account until you do.',
           'If you are under 18, or under the age of majority where you live, you confirm that a parent or guardian has read these Terms and allows you to use Nebula. They are responsible for what you do on Nebula.',
@@ -42,7 +50,7 @@ export const legalPages = {
         ],
       },
       {
-        heading: '4. Your account',
+        heading: '5. Your account',
         paragraphs: [
           'Give accurate information, use an email address you control, and keep your password, recovery code or passphrase, login sessions, and authenticator or passkey private. Nebula will not ask you for your password or recovery secret.',
           'You are responsible for what happens through your account, unless it happened because Nebula failed. Email nebulasmtp@gmail.com if you think someone else got in.',
@@ -58,20 +66,20 @@ export const legalPages = {
         ],
       },
       {
-        heading: '5. Your Content',
+        heading: '6. Your Content',
         paragraphs: [
-          '5.1 You own it. You keep the rights you already have in Content you post. Nebula does not claim ownership of it.',
-          '5.2 The license you give Nebula. So Nebula can run, you give a worldwide, non-exclusive, royalty-free license to host, store, copy, transmit, cache, and display your Content, and to adapt it only for technical reasons, such as storing an encrypted file. That license is only to operate, secure, provide, and enforce the rules of Nebula, and to show Content to the people you share it with. It may be passed only to a provider that helps run the Service, and only for that purpose.',
-          'The license ends when the Content is deleted, except for copies that must be kept to comply with the law, handle a report or dispute, or protect someone’s safety; Content someone else already copied, quoted, forwarded, or replied to; and backups described in the Privacy Policy.',
-          '5.3 Your promises. You promise that you have the rights needed to post your Content and to give this license, and that your Content and your use of Nebula follow these Terms and the law.',
-          '5.4 Encryption, and what it does not hide. Message text and files you send in chat are encrypted on your device before they are uploaded. The server stores that ciphertext and the public keys used to wrap a room key for each member. It does not receive the private keys, and it does not keep a key that can open those messages. A recovery vault is stored wrapped with a secret only you know, so another device can open the same chats after you enter that secret. When someone leaves a server or group, or is kicked or banned, the remaining members replace the room key. The person who left keeps the previous key, so they can still open history they already had, and they cannot open messages sent after that. An invite link copied on a device that has the key can carry that key in the link fragment. The fragment is not sent to the server. Profile fields, server names, who messaged whom, and when, are not inside the message seal. Messages posted by a bot or a webhook are written by that bot and are not sealed the same way.',
+          '6.1 You own it. You keep the rights you already have in Content you post. Nebula does not claim ownership of it.',
+          '6.2 The license you give Nebula. So Nebula can run, you give a worldwide, non-exclusive, royalty-free license to host, store, copy, transmit, cache, and display your Content, and to adapt it only for technical reasons, such as storing an encrypted file. That license is only to operate, secure, provide, and enforce the rules of Nebula, and to show Content to the people you share it with. It may be passed only to a provider that helps run the Service, and only for that purpose.',
+          'The license ends when the Content is deleted, except for copies kept to handle a report or dispute, or to protect someone’s safety; Content someone else already copied, quoted, forwarded, or replied to; and backups described in the Privacy Policy.',
+          '6.3 Your promises. You promise that you have the rights needed to post your Content and to give this license, and that your Content and your use of Nebula follow these Terms and the law.',
+          '6.4 Encryption, and what it does not hide. Message text and files you send in chat are encrypted on your device before they are uploaded. The server stores that ciphertext and the public keys used to wrap a room key for each member. It does not receive the private keys, and it does not keep a key that can open those messages. A recovery vault is stored wrapped with a secret only you know, so another device can open the same chats after you enter that secret. When someone leaves a server or group, or is kicked or banned, the remaining members replace the room key. The person who left keeps the previous key, so they can still open history they already had, and they cannot open messages sent after that. An invite link copied on a device that has the key can carry that key in the link fragment. The fragment is not sent to the server. Profile fields, server names, who messaged whom, and when, are not inside the message seal. Messages posted by a bot or a webhook are written by that bot and are not sealed the same way.',
           'Voice and screen sharing travel between the devices in the call. Nebula does not record calls. Who is in a voice channel is visible to the server. Someone in the call can still hear, see, or capture what you share.',
-          '5.5 Nebula does not review Content before it is posted, and does not run a general automated scan of images or messages. Content is the responsibility of the person who posted it. Nebula is not responsible for Content posted by others, and the views in it are not Nebula’s. In the United States Nebula relies on 47 U.S.C. § 230, including the right to remove or restrict Content in good faith.',
-          '5.6 Feedback. If you send ideas or bug reports, Nebula may use them without owing you anything.',
+          '6.5 Nebula does not review Content before it is posted, and does not run a general automated scan of images or messages. Content is the responsibility of the person who posted it. Nebula is not responsible for Content posted by others, and the views in it are not Nebula’s. In the United States Nebula relies on 47 U.S.C. § 230, including the right to remove or restrict Content in good faith.',
+          '6.6 Feedback. If you send ideas or bug reports, Nebula may use them without owing you anything.',
         ],
       },
       {
-        heading: '6. What you must not do',
+        heading: '7. What you must not do',
         paragraphs: [
           'Follow the Community Guidelines and the law. You must not use Nebula to post, share, promote, or do any of the following:',
         ],
@@ -89,7 +97,7 @@ export const legalPages = {
           'Selling or arranging illegal or regulated goods or services, including drugs, weapons, or stolen accounts.',
           'Infringing someone’s copyright, trademark, privacy, or other rights.',
           'Automating a normal user account. Bots must use a bot account and the official bot API, and only where the server allows it.',
-          'Scraping or bulk-collecting Content or user data, including to train an AI model, except through the bot API within section 8.',
+          'Scraping or bulk-collecting Content or user data, including to train an AI model, except through the bot API within section 9.',
           'Getting into accounts, servers, or data you are not allowed to see, or going around a ban, timeout, or other limit.',
           'Overloading or disrupting the Service.',
           'Reverse engineering the software except where the law expressly allows it.',
@@ -102,7 +110,7 @@ export const legalPages = {
         ],
       },
       {
-        heading: '7. Servers, owners, and moderators',
+        heading: '8. Servers, owners, and moderators',
         paragraphs: [
           'Server owners may set extra rules, as long as those rules do not conflict with these Terms. Owners and the people they make moderators should enforce these Terms on their servers.',
           'Moderators can remove messages and kick, time out, or ban people in their own servers. They are ordinary users. They are not Nebula staff and cannot speak for Nebula. Nebula may act on any server, channel, message, or account, including where the owner did nothing.',
@@ -110,7 +118,7 @@ export const legalPages = {
         ],
       },
       {
-        heading: '8. Bots',
+        heading: '9. Bots',
         paragraphs: [
           'Do not automate a normal user account. A bot uses a bot account created in Developer settings and the official bot API.',
           'If you run a bot, keep the token secret. You are responsible for what the bot does. If a token leaks, reset it. Use data the bot receives only for that bot’s features on the server that added it. Do not sell that data or pool it across servers. Do not make the bot look official.',
@@ -118,20 +126,20 @@ export const legalPages = {
         ],
       },
       {
-        heading: '9. Money',
+        heading: '10. Money',
         paragraphs: [
           'Nebula does not sell subscriptions, virtual currency, or placements, and does not take card payments. A Premium flag, if you see one, is granted by staff. It is not a paid product, it has no cash value, and it can be removed. If Nebula ever charges money, the price and the terms will be shown before you pay, and these Terms will be updated first.',
         ],
       },
       {
-        heading: '10. Nebula’s intellectual property',
+        heading: '11. Nebula’s intellectual property',
         paragraphs: [
           'The Nebula name, logo, software, and material Nebula creates belong to Nebula or its licensors. You get a personal, revocable, non-exclusive, non-transferable license to use the Service as these Terms allow. You may not use the name or logo to suggest that Nebula endorses you without written permission.',
-          'Do not scrape Nebula or use it to train an AI model without written permission, except through the bot API as section 8 allows, or where the law gives a right that cannot be reserved. This includes a reservation of text-and-data-mining rights under Article 4(3) of EU Directive 2019/790, where that law applies.',
+          'Do not scrape Nebula or use it to train an AI model without written permission, except through the bot API as section 9 allows, or where the law gives a right that cannot be reserved. This includes a reservation of text-and-data-mining rights under Article 4(3) of EU Directive 2019/790, where that law applies.',
         ],
       },
       {
-        heading: '11. Reports and copyright',
+        heading: '12. Reports and copyright',
         paragraphs: [
           'Anyone can report a user from the app. A report stores the reason, a short note, a message id if you included one, who was reported, who reported, and the time. It does not include the decrypted message. It goes to Nebula staff. You can also email nebulasmtp@gmail.com.',
           'If you believe Content infringes your copyright, email nebulasmtp@gmail.com with the subject “Copyright notice.” Include your signature, the work you own, where the material is on Nebula, your contact details, a good-faith statement that the use is not authorized, and a statement that the notice is accurate and that you are the owner or allowed to act for the owner. Nebula has not registered a separate DMCA agent. Notices go to that email. A knowingly false notice can make you liable for damages.',
@@ -140,53 +148,53 @@ export const legalPages = {
         ],
       },
       {
-        heading: '12. Enforcement and appeals',
+        heading: '13. Enforcement and appeals',
         paragraphs: [
-          'If Nebula reasonably believes Content or conduct breaks these Terms or the law, or puts someone at risk, Nebula may remove Content, restrict features, warn you, time you out, suspend or ban an account, server, or bot, and keep or share information where the law requires or allows it.',
+          'If Nebula reasonably believes Content or conduct breaks these Terms or the law, or puts someone at risk, Nebula may remove Content, restrict features, warn you, time you out, or suspend or ban an account, server, or bot.',
           'Where Nebula can, and where it is lawful, Nebula will tell you what it did and how to appeal. Notice may be skipped where it would be illegal, would put someone at risk, or would help someone evade a ban.',
           'Appeal by emailing nebulasmtp@gmail.com with your username and the decision. A person will look at it. If you are in the EU, you may also use a dispute body or a court where the law allows. Nothing here limits a complaint to a regulator.',
-          'Authorities can write to nebulasmtp@gmail.com with “Legal request” in the subject, or “EMERGENCY” if someone is in danger.',
+          'Nebula does not take government or law-enforcement requests. Section 3 says how those contacts are handled.',
         ],
       },
       {
-        heading: '13. Voice and screen sharing',
+        heading: '14. Voice and screen sharing',
         paragraphs: [
           'Calls use a direct device-to-device connection. Setup uses Google’s public STUN servers so the devices can find each other. Nebula does not record the call. The server can see who joined a voice channel. People in the call can still capture what they hear or see. Do not record someone else where the law requires their consent. Nebula is not a telephone and cannot reach emergency services.',
         ],
       },
       {
-        heading: '14. Other people’s services',
+        heading: '15. Other people’s services',
         paragraphs: [
           'Nebula links to or fetches from services it does not run. Nebula is not responsible for their content or their policies. The GIF picker, when it is available, is provided by KLIPY. Profile songs can be fetched from YouTube. The app loads fonts from Google. The Privacy Policy explains what each of those receives.',
         ],
       },
       {
-        heading: '15. Changes',
+        heading: '16. Changes',
         paragraphs: [
           'Nebula may add, change, or remove features, or stop offering the Service. If Nebula shuts down, it will try to give notice.',
           'These Terms may be updated. If a change materially affects you, Nebula will tell you in the app or by email at least 30 days before it takes effect, unless the law, security, fraud, or user safety requires something sooner. If you do not agree, stop using Nebula before the change takes effect. If you keep using Nebula after that, the new Terms apply.',
         ],
       },
       {
-        heading: '16. Disputes, arbitration, and class-action waiver (United States)',
+        heading: '17. Disputes, arbitration, and class-action waiver (United States)',
         paragraphs: [
-          '16.1 Talk to Nebula first. Before a claim, email nebulasmtp@gmail.com with your name, username, what happened, and what you want. Nebula will try in good faith to resolve it for 60 days. This step is required before arbitration or court, except for a qualifying small claim.',
-          '16.2 Arbitration. If you live in the United States, you and Nebula agree that a dispute arising out of these Terms or Nebula will be resolved by binding individual arbitration, except that either side may bring an individual claim in small claims court if it qualifies, or ask a court to stop infringement of intellectual property or unauthorized access. The Federal Arbitration Act governs this section. The arbitration will be administered by the American Arbitration Association under its Consumer Arbitration Rules, before one arbitrator, by video, phone, or writing.',
-          '16.3 Class actions and juries. You and Nebula may bring claims only as individuals, not as a class, collective, or representative action. You and Nebula waive a jury trial. If a court finds this waiver unenforceable for a particular claim, that claim goes to court, not to arbitration.',
-          '16.4 Time limit. To the extent the law allows, a claim must be brought within one year after it arose, or it is barred.',
-          '16.5 Opt out. You may opt out of this arbitration agreement by emailing nebulasmtp@gmail.com with the subject “Arbitration opt-out,” your name, and your username, within 30 days after you first accept these Terms. Opting out does not change the rest of these Terms.',
-          '16.6 If arbitration does not apply. You may bring the dispute in the courts where you live.',
+          '17.1 Talk to Nebula first. Before a claim, email nebulasmtp@gmail.com with your name, username, what happened, and what you want. Nebula will try in good faith to resolve it for 60 days. This step is required before arbitration or court, except for a qualifying small claim.',
+          '17.2 Arbitration. If you live in the United States, you and Nebula agree that a dispute arising out of these Terms or Nebula will be resolved by binding individual arbitration, except that either side may bring an individual claim in small claims court if it qualifies, or ask a court to stop infringement of intellectual property or unauthorized access. The Federal Arbitration Act governs this section. The arbitration will be administered by the American Arbitration Association under its Consumer Arbitration Rules, before one arbitrator, by video, phone, or writing.',
+          '17.3 Class actions and juries. You and Nebula may bring claims only as individuals, not as a class, collective, or representative action. You and Nebula waive a jury trial. If a court finds this waiver unenforceable for a particular claim, that claim goes to court, not to arbitration.',
+          '17.4 Time limit. To the extent the law allows, a claim must be brought within one year after it arose, or it is barred.',
+          '17.5 Opt out. You may opt out of this arbitration agreement by emailing nebulasmtp@gmail.com with the subject “Arbitration opt-out,” your name, and your username, within 30 days after you first accept these Terms. Opting out does not change the rest of these Terms.',
+          '17.6 If arbitration does not apply. You may bring the dispute in the courts where you live.',
         ],
       },
       {
-        heading: '17. Governing law',
+        heading: '18. Governing law',
         paragraphs: [
-          'These Terms do not name a home state. United States federal law applies where it must, including the Federal Arbitration Act for section 16. The mandatory consumer laws of the country where you live still apply to you. The UN Convention on Contracts for the International Sale of Goods does not apply.',
+          'These Terms do not name a home state. United States federal law applies where it must, including the Federal Arbitration Act for section 17. The mandatory consumer laws of the country where you live still apply to you. The UN Convention on Contracts for the International Sale of Goods does not apply.',
           'If you are a consumer in the EU, the EEA, the UK, or Switzerland, you keep the mandatory protections of the country where you live, and you may sue in the courts of that country.',
         ],
       },
       {
-        heading: '18. Disclaimers and liability',
+        heading: '19. Disclaimers and liability',
         paragraphs: [
           'To the extent permitted by law, Nebula is provided “as is” and “as available,” without warranties of merchantability, fitness for a particular purpose, title, or non-infringement. Nebula does not promise that it will be uninterrupted, secure, or error-free, or that Content will remain available. Keep your own copies of anything important.',
           'To the extent permitted by law, Nebula is not liable for indirect, incidental, special, consequential, or punitive damages, or for lost profits, data, or goodwill, and Nebula’s total liability for claims arising out of the Service or these Terms is limited to the greater of the amount you paid Nebula in the 12 months before the claim, or 100 US dollars. If you have not paid, that cap is 100 US dollars.',
@@ -196,13 +204,13 @@ export const legalPages = {
         ],
       },
       {
-        heading: '19. Other terms',
+        heading: '20. Other terms',
         paragraphs: [
           'If part of these Terms is invalid, the rest stays in force. If Nebula does not enforce a right, that is not a waiver. You may not transfer these Terms. Nebula may transfer the Service if your rights are not reduced, and will tell you by email. Nebula is not liable for delays caused by events outside its reasonable control. You agree to receive notices by email. These Terms are in English. If a translation conflicts with the English text, the English text wins unless the law where you live says otherwise.',
         ],
       },
       {
-        heading: '20. Contact',
+        heading: '21. Contact',
         paragraphs: ['nebulasmtp@gmail.com. Nebula does not publish a postal address.'],
       },
     ],
@@ -344,9 +352,9 @@ export const legalPages = {
         ],
       },
       {
-        heading: 'Legal requests',
+        heading: 'Government and law enforcement',
         paragraphs: [
-          'Authorities can email nebulasmtp@gmail.com with “Legal request” in the subject. If someone is in danger of death or serious harm, put “EMERGENCY” in the subject. Nebula does not have call recordings. Nebula can disclose account details, membership, message metadata, and bot or webhook text. Sealed user messages are stored as ciphertext. Nebula does not hold the room key, so it cannot open them.',
+          'Nebula does not work with any government, police force, intelligence agency, or law-enforcement body, including the FBI. Nebula does not accept government requests. If a government, the FBI, or any similar body contacts Nebula, that contact will be ignored. Nebula will not reply and will not hand over account data, messages, or other records. The Terms of Service say the same thing.',
         ],
       },
       {
