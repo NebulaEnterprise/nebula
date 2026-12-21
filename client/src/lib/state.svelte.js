@@ -2235,12 +2235,17 @@ function applySocket(packet) {
   }
   if (type === 'MEMBERS') {
     if (data.serverId) syncRoomKey('server', data.serverId).catch(() => {});
-    if (ui.mode === 'chat' && data.serverId === ui.serverId) loadMembers(true);
+    if (ui.mode === 'chat' && data.serverId === ui.serverId) {
+      loadMembers(true);
+      refreshServerAccess();
+    }
     return;
   }
   if (type === 'PROFILES') {
-    if (ui.mode === 'chat') loadMembers(true);
-    else if (ui.mode === 'dm' || ui.mode === 'group' || ui.mode === 'thread') loadMessages(true);
+    if (ui.mode === 'chat' || ui.mode === 'thread') {
+      loadMembers(true);
+      refreshServerAccess();
+    } else if (ui.mode === 'dm' || ui.mode === 'group') loadMessages(true);
     return;
   }
   if (type === 'ALERT') {
@@ -3746,6 +3751,33 @@ function paintServerTag(settings) {
   }
   if (ui.popout?.user) ui.popout = { ...ui.popout, user: { ...ui.popout.user, showcase: touch(ui.popout.user.showcase) } };
   if (ui.dmUser) ui.dmUser = { ...ui.dmUser, showcase: touch(ui.dmUser.showcase) };
+}
+
+let accessBusy = false;
+let accessAgain = false;
+
+export async function refreshServerAccess() {
+  if (!ui.serverId || (ui.mode !== 'chat' && ui.mode !== 'thread')) return;
+  if (accessBusy) {
+    accessAgain = true;
+    return;
+  }
+  accessBusy = true;
+  try {
+    const data = await api('/api/channels?serverId=' + encodeURIComponent(ui.serverId));
+    if (!data || String(ui.serverId) !== String(data.server?.id || ui.serverId)) return;
+    ui.serverPerms = data.permissions || 0;
+    if (Array.isArray(data.roles)) ui.roles = data.roles;
+    if (Array.isArray(data.channels)) ui.channels = data.channels;
+    if (data.server) ui.serverMeta = data.server;
+  } catch (_) {}
+  finally {
+    accessBusy = false;
+    if (accessAgain) {
+      accessAgain = false;
+      refreshServerAccess();
+    }
+  }
 }
 
 export async function reloadSettings() {

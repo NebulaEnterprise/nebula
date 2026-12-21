@@ -1469,7 +1469,7 @@ const PERM = {
   MANAGE_SERVER: 32,
   ADMIN: 128,
 };
-const ALL_PERMS = Object.values(PERM).reduce((a, b) => a | b, 0);
+const ALL_PERMS = 2 ** 35 - 1;
 
 sealedFiles.add(GUILDS_FILE);
 let guilds = load(GUILDS_FILE, { servers: {} });
@@ -1808,9 +1808,36 @@ function isNebulaStaff(user) {
   return isOwner(g, user) || staffRank(g, user) > 0;
 }
 
+function permUnion(left, right) {
+  let out = Number(left) || 0;
+  const add = Number(right) || 0;
+  for (let i = 0; i <= 34; i += 1) {
+    const flag = 2 ** i;
+    if (permHas(add, flag) && !permHas(out, flag)) out += flag;
+  }
+  return out;
+}
+
+function permDrop(bits, flag) {
+  const n = Number(bits) || 0;
+  return permHas(n, flag) ? n - flag : n;
+}
+
+function permApply(bits, allow, deny) {
+  let out = Number(bits) || 0;
+  for (let i = 0; i <= 34; i += 1) {
+    const flag = 2 ** i;
+    if (permHas(deny, flag)) out = permDrop(out, flag);
+    if (permHas(allow, flag) && !permHas(out, flag)) out += flag;
+  }
+  return out;
+}
+
 function stripOfficialManage(g, user, bits) {
-  if (g && g.id === OFFICIAL_ID && !isOfficialOwner(user) && powerRank(g, user) < 1) return bits & ~MANAGE_MASK;
-  return bits;
+  if (!(g && g.id === OFFICIAL_ID && !isOfficialOwner(user) && powerRank(g, user) < 1)) return bits;
+  let out = Number(bits) || 0;
+  for (const flag of [PERM.MANAGE_CHANNELS, PERM.MANAGE_ROLES, PERM.MANAGE_SERVER, PERM.ADMIN]) out = permDrop(out, flag);
+  return out;
 }
 
 function memberRoles(g, user) {
@@ -1823,8 +1850,8 @@ function memberRoles(g, user) {
 function basePerms(g, user) {
   if (isRootAccount(user) || isOwner(g, user)) return ALL_PERMS;
   let bits = 0;
-  for (const role of memberRoles(g, user)) bits |= Number(role.permissions) || 0;
-  if ((bits & PERM.ADMIN) && (!g || g.id !== OFFICIAL_ID || powerRank(g, user) >= 3)) return ALL_PERMS;
+  for (const role of memberRoles(g, user)) bits = permUnion(bits, role.permissions);
+  if (permHas(bits, PERM.ADMIN) && (!g || g.id !== OFFICIAL_ID || powerRank(g, user) >= 3)) return ALL_PERMS;
   return stripOfficialManage(g, user, bits);
 }
 
@@ -1832,11 +1859,12 @@ function effectivePerms(g, user, channel) {
   if (isRootAccount(user)) return ALL_PERMS;
   let bits = basePerms(g, user);
   if (!channel || !(channel.overwrites || []).length) return stripOfficialManage(g, user, bits);
-  if ((bits & PERM.ADMIN) && (!g || g.id !== OFFICIAL_ID || powerRank(g, user) >= 3 || isOwner(g, user))) return bits;
+  if (permHas(bits, PERM.ADMIN) && (!g || g.id !== OFFICIAL_ID || powerRank(g, user) >= 3 || isOwner(g, user))) return bits;
   const ids = new Set(memberRoles(g, user).map((r) => r.id));
-  for (const ow of channel.overwrites) {
+  const rows = [...channel.overwrites].sort((a, b) => Number(a.roleId !== 'everyone') - Number(b.roleId !== 'everyone'));
+  for (const ow of rows) {
     if (!ids.has(ow.roleId)) continue;
-    bits = (bits & ~(Number(ow.deny) || 0)) | (Number(ow.allow) || 0);
+    bits = permApply(bits, ow.allow, ow.deny);
   }
   if (isOwner(g, user)) return ALL_PERMS;
   return stripOfficialManage(g, user, bits);
@@ -1867,11 +1895,22 @@ function canSeeMemberList(g, user) {
 function can(g, user, perm, channel) {
   if (!g || !user || !g.members || !g.members[user.id]) return false;
   if (isRootAccount(user)) return true;
-  return (effectivePerms(g, user, channel) & perm) === perm;
+  return permHas(effectivePerms(g, user, channel), perm);
+}
+
+function canSendIn(g, user, channel) {
+  if (!channel || channel.type !== 'text') return false;
+  if (!can(g, user, PERM.SEND, channel)) return false;
+  if (!channel.readOnly || isOwner(g, user) || can(g, user, PERM.MANAGE_CHANNELS, channel)) return true;
+  const roles = memberRoles(g, user).filter((role) => role.id !== 'everyone' && role.id !== 'here');
+  return (channel.overwrites || []).some((ow) => roles.some((role) => role.id === ow.roleId) && permHas(ow.allow, PERM.SEND));
 }
 
 function visibleChannels(g, user) {
-  return (g.channels || []).filter((c) => can(g, user, PERM.VIEW, c));
+  return (g.channels || []).filter((c) => can(g, user, PERM.VIEW, c)).map((channel) => ({
+    ...channel,
+    canSend: canSendIn(g, user, channel),
+  }));
 }
 
 function serverSlug(g) {
@@ -6146,6 +6185,7 @@ app.patch('/api/servers/:id/channels/:channelId', auth, (req, res) => {
       }));
   }
   saveGuilds();
+  touchProfiles();
   res.json({ ok: true, channel });
 });
 
@@ -6210,6 +6250,7 @@ app.post('/api/servers/:id/roles', auth, (req, res) => {
   };
   g.roles.push(role);
   saveGuilds();
+  touchProfiles();
   res.json({ ok: true, role });
 });
 
@@ -6236,6 +6277,7 @@ app.patch('/api/servers/:id/roles/:roleId', auth, (req, res) => {
     role.mentionBy = [...new Set(req.body.mentionBy.map((id) => String(id || '')).filter((id) => ids.has(id) && id !== role.id))].slice(0, 40);
   }
   saveGuilds();
+  touchProfiles();
   res.json({ ok: true, role });
 });
 
@@ -6251,6 +6293,7 @@ app.delete('/api/servers/:id/roles/:roleId', auth, (req, res) => {
     mem.roles = (mem.roles || []).filter((id) => id !== roleId);
   }
   saveGuilds();
+  touchProfiles();
   res.json({ ok: true });
 });
 
@@ -6438,7 +6481,7 @@ app.post('/api/channels/:id/messages', auth, (req, res) => {
     return res.status(403).json({ error: 'You cannot view this channel' });
   }
   const channelBits = effectivePerms(found.guild, req.user, found.channel);
-  const channelStaff = isOwner(found.guild, req.user) || (channelBits & PERM.MANAGE_CHANNELS) === PERM.MANAGE_CHANNELS || (channelBits & 16777216) === 16777216;
+  const channelStaff = isOwner(found.guild, req.user) || permHas(channelBits, PERM.MANAGE_CHANNELS) || permHas(channelBits, 16777216);
   if (found.channel.textOnly && extra.files && extra.files.length && !channelStaff) {
     return res.status(403).json({ error: 'This channel is text only' });
   }
@@ -6450,7 +6493,7 @@ app.post('/api/channels/:id/messages', auth, (req, res) => {
   }
   if (found.channel.readOnly && !channelStaff) {
     const roles = memberRoles(found.guild, req.user).filter((role) => role.id !== 'everyone' && role.id !== 'here');
-    const allowed = (found.channel.overwrites || []).some((ow) => roles.some((role) => role.id === ow.roleId) && ((Number(ow.allow) || 0) & PERM.SEND));
+    const allowed = (found.channel.overwrites || []).some((ow) => roles.some((role) => role.id === ow.roleId) && permHas(ow.allow, PERM.SEND));
     if (!allowed) return res.status(403).json({ error: 'This channel is read-only' });
   }
   const slow = Math.max(0, Math.min(21600, Number(found.channel.slowmode) || 0));
@@ -6979,7 +7022,7 @@ function canMentionRole(g, user, role) {
   if (isOwner(g, user)) return true;
   const mine = new Set(memberRoles(g, user).map((r) => r.id));
   if (role.id === 'everyone' || role.id === 'here') {
-    if (basePerms(g, user) & PERM.ADMIN) return true;
+    if (permHas(basePerms(g, user), PERM.ADMIN)) return true;
     if (['og', 'admin', 'manager', 'moderator', 'developer', 'owner'].some((id) => mine.has(id))) return true;
   }
   const list = Array.isArray(role.mentionBy) ? role.mentionBy : ['everyone'];
@@ -9545,9 +9588,9 @@ function canManageWebhooks(g, user) {
   if (!g || !user || !g.members || !g.members[user.id]) return false;
   if (isOwner(g, user)) return true;
   const bits = effectivePerms(g, user);
-  if ((bits & PERM.ADMIN) === PERM.ADMIN) return true;
-  if ((bits & PERM.MANAGE_CHANNELS) === PERM.MANAGE_CHANNELS) return true;
-  return (bits & 256) === 256;
+  if (permHas(bits, PERM.ADMIN)) return true;
+  if (permHas(bits, PERM.MANAGE_CHANNELS)) return true;
+  return permHas(bits, 256);
 }
 
 function hookToken() {

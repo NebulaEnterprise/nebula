@@ -30,6 +30,11 @@
   const typingPhrase = $derived(typingLine(ui.typers));
   const locked = $derived(!!(ui.onboarding && ui.onboarding.mustFinish));
   const dmBlocked = $derived(ui.mode === 'dm' && !!ui.dmUser && relation(ui.dmUser.id) === 'blocked');
+  const noChannelSend = $derived.by(() => {
+    if (ui.mode !== 'chat' && ui.mode !== 'thread') return false;
+    const ch = ui.channels.find((row) => row.id === ui.channelId);
+    return !!(ch && ch.type === 'text' && ch.canSend === false);
+  });
   let shownBlocked = $state({});
 
   function authorBlocked(msg) {
@@ -853,7 +858,7 @@
   }
 
   async function submitComposer() {
-    if (locked || dmBlocked) return;
+    if (locked || dmBlocked || noChannelSend) return;
     if (ui.editing || !drafts.length) {
       sendMessage();
       return;
@@ -2281,6 +2286,10 @@
     <div class="composer blocked-bar">
       <span>You cannot send messages to a user you have blocked.</span>
       <button type="button" onclick={unblockDm}>Unblock</button>
+    </div>
+  {:else if noChannelSend}
+    <div class="composer blocked-bar">
+      <span>You don't have permissions to this channel</span>
     </div>
   {:else}
   <form class="composer" onsubmit={(e) => { e.preventDefault(); submitComposer(); }}>
