@@ -3,7 +3,7 @@
   import Language from './Language.svelte';
   import { t, locale } from '../i18n.svelte.js';
   import { ui, nowClock, saveMe, logout, toast, saveRecovery, revealRecovery, savedAccounts, switchAccount, addAccount, saveStatus } from '../state.svelte.js';
-  import { loadSecret } from '../vault.js';
+  import { loadSecret, loadVault, sealText } from '../vault.js';
   import { deviceZone, followsDevice, profileSeen, zoneTag } from '../seen.js';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
@@ -189,8 +189,11 @@
   async function saveEmail() {
     accountBusy = true;
     try {
-      const data = await api('/api/me/email', { method: 'POST', body: { email: draftEmail, password: emailPassword } });
-      ui.me = { ...ui.me, ...data.user };
+      const email = String(draftEmail || '').trim().toLowerCase();
+      const vault = ui.me?.id ? loadVault(ui.me.id) : null;
+      const seal = vault?.master && email.includes('@') ? await sealText(vault.master, email) : '';
+      const data = await api('/api/me/email', { method: 'POST', body: { email, password: emailPassword, seal } });
+      ui.me = { ...ui.me, ...data.user, email };
       accountDialog = '';
       toast(t('Sign-in email updated'));
     } catch (err) {

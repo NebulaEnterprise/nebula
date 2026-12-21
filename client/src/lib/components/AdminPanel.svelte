@@ -516,6 +516,8 @@
             </div>
             {#if owner && selected.email}
               <p class="adm-mail"><Mail size={14} /> {selected.email}</p>
+            {:else if owner && selected.emailSealed}
+              <p class="adm-mail"><Mail size={14} /> Sealed on their device</p>
             {:else if Number(selected.uid) === 1}
               <p class="adm-mail"><Mail size={14} /> Email hidden</p>
             {/if}

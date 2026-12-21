@@ -210,7 +210,36 @@ function takeMe(user) {
   if (!user) return user;
   const next = { ...user };
   delete next.boxRing;
+  const prev = ui.me;
+  if (prev && String(prev.id) === String(next.id) && !String(next.email || '').includes('@') && String(prev.email || '').includes('@')) {
+    if (!next.emailSeal || next.emailSeal === prev.emailSeal) next.email = prev.email;
+  }
   return next;
+}
+
+async function openMyEmail(typed) {
+  const me = ui.me;
+  if (!me?.id) return;
+  const vault = loadVault(me.id);
+  let plain = String(me.email || '').trim().toLowerCase();
+  if (vault?.master && isSealedText(me.emailSeal)) {
+    try {
+      const opened = String(await openText(vault.master, me.emailSeal) || '').trim().toLowerCase();
+      if (opened.includes('@')) {
+        plain = opened;
+        if (ui.me?.email !== opened) ui.me = { ...ui.me, email: opened };
+      }
+    } catch (_) { /* Settings still opens */ }
+  }
+  const typedEmail = String(typed || holdEmail || ui.pending?.email || ui.mfa?.email || '').trim().toLowerCase();
+  if (!plain.includes('@') && typedEmail.includes('@')) plain = typedEmail;
+  if (!vault?.master || !plain.includes('@')) return;
+  if (isSealedText(ui.me?.emailSeal) && ui.me?.email === plain) return;
+  try {
+    const seal = await sealText(vault.master, plain);
+    const data = await api('/api/me/email-seal', { method: 'POST', body: { email: plain, seal } });
+    ui.me = takeMe({ ...ui.me, ...(data.user || {}), email: plain, emailSeal: seal });
+  } catch (_) { /* sign-in still works; Settings can retry */ }
 }
 
 function rememberAccount(user, token) {
@@ -304,6 +333,7 @@ export async function boot() {
           return;
         }
         ui.me = takeMe(data.user);
+        await openMyEmail();
         syncDeviceZone().catch(() => {});
         if (noteSessionCount(data.user && data.user.sessionCount)) toast('A new sign-in was added to this account');
         try { rememberAccount(data.user, token); } catch (_) {}
@@ -374,6 +404,8 @@ async function finishLogin(data) {
   rememberAccount(data.user, data.token);
   localStorage.setItem('dc_token', data.token);
   ui.me = takeMe(data.user);
+  await openMyEmail();
+  holdEmail = '';
   syncDeviceZone().catch(() => {});
   ui.addingAccount = false;
   ui.mfa = null;
@@ -387,6 +419,7 @@ async function finishLogin(data) {
 let holdTicket = '';
 let holdVault = null;
 let holdPassword = '';
+let holdEmail = '';
 
 async function keepRecoveryCopy(password, secret) {
   if (!password || !secret) return;
@@ -434,6 +467,7 @@ function keepUnlock(data) {
 export async function login(email, password) {
   ui.authError = '';
   holdPassword = String(password || '');
+  holdEmail = String(email || '').trim().toLowerCase();
   let data;
   try {
     data = await api('/api/auth/login', { method: 'POST', body: { email, password } });
@@ -561,6 +595,7 @@ export async function requestCode(email, username, password, secret, kind, passk
   const made = await createVault(unlock);
   const view = await lockSecret(password, unlock);
   ui.pendingVault = { vault: made.vault, secret: unlock, wrapped: made.wrapped, salt: made.salt, check: made.check, pub: made.pub, kind, view, passkey: passkey || null };
+  holdEmail = String(email || '').trim().toLowerCase();
   const data = await api('/api/auth/request-code', {
     method: 'POST',
     body: { email, username, password, wrapped: made.wrapped, salt: made.salt, check: made.check, pub: made.pub, kind, view, passkey: passkey || undefined },
@@ -602,6 +637,8 @@ export async function verify(code) {
   rememberAccount(data.user, data.token);
   localStorage.setItem('dc_token', data.token);
   ui.me = takeMe(data.user);
+  await openMyEmail(ui.pending?.email);
+  holdEmail = '';
   syncDeviceZone().catch(() => {});
   ui.addingAccount = false;
   ui.pending = null;

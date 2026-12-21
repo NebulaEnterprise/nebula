@@ -292,7 +292,7 @@ export const legalPages = {
       {
         heading: 'What Nebula collects',
         list: [
-          'Account. Username, display name, email address, and a password hash. New passwords are stored with scrypt. The email is kept so you can sign in and so Nebula can send a code. A separate salted hash of the email is kept for matching.',
+          'Account. Username, display name, and a password hash. New passwords are stored with scrypt. After you create the account, the email address is encrypted on your device with your vault key. The server stores that ciphertext and a salted hash of the email so you can still sign in with it. The running server cannot read the address. Gmail sees the address when a sign-up code is sent.',
           'Sign-up code. If email is configured, a 6-digit code is kept with the pending signup for 15 minutes. The message is sent through Gmail.',
           'Recovery. A wrapped vault, salt, and check value, plus whether you use a code or a passphrase. Not the secret itself.',
           'Security. Authenticator secret while two-factor is on, passkey public keys, and login sessions. Session tokens are stored sealed.',

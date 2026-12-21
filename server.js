@@ -2204,14 +2204,40 @@ function emailMatches(email, saltB64, hashB64) {
   }
 }
 
+function isPlainEmail(value) {
+  return String(value || '').includes('@');
+}
+
+function validEmailSeal(seal) {
+  const packed = String(seal || '');
+  return packed.startsWith('NEB2.') && packed.length >= 24 && packed.length <= 800;
+}
+
 function emailTaken(email, exceptId) {
   const key = String(email || '').trim().toLowerCase();
   if (!key) return false;
   for (const user of Object.values(users)) {
     if (!user || (exceptId && user.id === exceptId) || user.deleted) continue;
-    if (String(user.email || '').trim().toLowerCase() === key) return true;
+    if (isPlainEmail(user.email) && String(user.email).trim().toLowerCase() === key) return true;
+    if (emailMatches(key, user.emailSalt, user.emailHash)) return true;
   }
   return false;
+}
+
+function keepEmailSeal(user, email, seal) {
+  const clean = String(email || '').trim().toLowerCase();
+  if (!user || !isPlainEmail(clean) || !validEmailSeal(seal)) return false;
+  const matchesPlain = isPlainEmail(user.email) && String(user.email).trim().toLowerCase() === clean;
+  const matchesHash = emailMatches(clean, user.emailSalt, user.emailHash);
+  if (!matchesPlain && !matchesHash) return false;
+  if (!user.emailSalt || !user.emailHash) {
+    const hashed = emailRecord(clean);
+    user.emailSalt = hashed.emailSalt;
+    user.emailHash = hashed.emailHash;
+  }
+  user.emailSeal = String(seal);
+  user.email = '';
+  return true;
 }
 
 async function emailRecordAsync(email) {
@@ -3452,7 +3478,8 @@ function publicUser(u, viewer) {
     uid: u.uid || null,
     username: u.username,
     displayName: u.displayName || u.username,
-    email: self ? String(u.email || '') : '',
+    email: self && isPlainEmail(u.email) ? String(u.email) : '',
+    emailSeal: self ? String(u.emailSeal || '') : '',
     bio: String(u.bio || '').replace(/\s+/g, ' ').trim().slice(0, 29),
     aboutMe: u.aboutMe || '',
     pronouns: u.pronouns || '',
@@ -3961,7 +3988,10 @@ async function findLoginUser(raw, password) {
     const exact = nameHit && String(user.username || '') === named;
     const past = !nameHit && named && Array.isArray(user.nameHistory) && user.nameHistory.some((row) => row && usernameKey(row.name) === named);
     const legacy = !named && String(user.username || '').toLowerCase() === folded;
-    const emailHit = emailish && String(user.email || '').trim().toLowerCase() === folded;
+    const emailHit = emailish && (
+      (isPlainEmail(user.email) && String(user.email).trim().toLowerCase() === folded)
+      || emailMatches(folded, user.emailSalt, user.emailHash)
+    );
     if (!nameHit && !past && !legacy && !emailHit) continue;
     candidates.push({ user, exact, nameHit, legacy, past, emailHit });
   }
@@ -4212,7 +4242,8 @@ function createAccount(entry, req) {
     id, uid,
     username: entry.username,
     displayName: entry.username,
-    email: entry.email || '',
+    email: '',
+    emailSeal: '',
     emailSalt: entry.emailSalt,
     emailHash: entry.emailHash,
     passwordHash: entry.passwordHash,
@@ -4277,11 +4308,6 @@ app.post('/api/auth/login', async (req, res) => {
   if (held) {
     const kind = user.globalBan && user.disabled ? 'both' : user.globalBan ? 'ban' : user.disabled ? 'disabled' : '';
     return res.status(403).json({ error: held, appeal: !!kind, kind });
-  }
-  const email = String(raw || '').trim().toLowerCase();
-  if (email.includes('@') && emailMatches(email, user.emailSalt, user.emailHash) && user.email !== email) {
-    user.email = email;
-    save(USERS_FILE, users);
   }
   if (!String(user.passwordHash).startsWith('scrypt$')) {
     user.passwordHash = await hashPasswordAsync(password || '');
@@ -5559,7 +5585,20 @@ app.post('/api/me/email', auth, (req, res) => {
   const sealedEmail = emailRecord(email);
   req.user.emailSalt = sealedEmail.emailSalt;
   req.user.emailHash = sealedEmail.emailHash;
-  req.user.email = email;
+  req.user.email = '';
+  const seal = String(req.body?.seal || '');
+  if (validEmailSeal(seal)) req.user.emailSeal = seal;
+  else req.user.emailSeal = '';
+  save(USERS_FILE, users);
+  res.json({ ok: true, user: publicUser(req.user) });
+});
+
+app.post('/api/me/email-seal', auth, (req, res) => {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const seal = String(req.body?.seal || '');
+  if (!keepEmailSeal(req.user, email, seal)) {
+    return res.status(400).json({ error: 'That email could not be sealed' });
+  }
   save(USERS_FILE, users);
   res.json({ ok: true, user: publicUser(req.user) });
 });
@@ -8568,7 +8607,8 @@ function staffAccount(user, viewer) {
     uid: user.uid || null,
     username: user.username,
     displayName: user.displayName || user.username,
-    email: ownerView && !user.bot && !isRootAccount(user) ? String(user.email || '') : '',
+    email: ownerView && !user.bot && !isRootAccount(user) && isPlainEmail(user.email) ? String(user.email) : '',
+    emailSealed: ownerView && !user.bot && !isRootAccount(user) ? validEmailSeal(user.emailSeal) : false,
     bot: !!user.bot,
     createdAt: user.createdAt || '',
     status: user.deleted ? 'deleted' : (user.disabled || user.globalBan ? 'offline' : effectiveStatus(user)),
@@ -8913,7 +8953,8 @@ app.post('/api/staff/users/:id', auth, (req, res) => {
       return res.status(409).json({ error: 'Email already registered' });
     }
     const sealed = emailRecord(email);
-    target.email = email;
+    target.email = '';
+    target.emailSeal = '';
     target.emailSalt = sealed.emailSalt;
     target.emailHash = sealed.emailHash;
     target.emailVerified = false;
