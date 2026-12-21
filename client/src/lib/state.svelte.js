@@ -3731,34 +3731,78 @@ export async function moveChannel(channelId, dir) {
   await placeChannel(ch, target);
 }
 
-export async function placeChannel(ch, target) {
-  if (!ch || !target || ch.id === target.id) return;
-  if (ch.type !== target.type || (ch.categoryId || '') !== (target.categoryId || '')) return;
-  const from = ui.channels.findIndex((row) => row.id === ch.id);
-  const to = ui.channels.findIndex((row) => row.id === target.id);
-  if (from < 0 || to < 0 || from === to) return;
-  const previous = ui.channels.slice();
-  const next = ui.channels.slice();
-  const [row] = next.splice(from, 1);
-  let dest = next.findIndex((item) => item.id === target.id);
-  if (from < to) dest += 1;
-  next.splice(dest, 0, row);
-  ui.channels = next;
-  ui.channelMenu = null;
+async function saveChannelShift(channelId, from, to) {
   const steps = Math.abs(to - from);
   const way = to > from ? 'down' : 'up';
+  for (let i = 0; i < steps; i += 1) {
+    await guildAction({ type: 'move-channel', channelId, dir: way });
+  }
+}
+
+async function restoreChannels(previous) {
   try {
-    for (let i = 0; i < steps; i += 1) {
-      await guildAction({ type: 'move-channel', channelId: ch.id, dir: way });
-    }
+    const data = await api('/api/channels?serverId=' + encodeURIComponent(ui.serverId));
+    ui.channels = data.channels || previous;
+  } catch (_) {
+    ui.channels = previous;
+  }
+}
+
+async function assignChannelCategory(ch, categoryId) {
+  const nextCategory = categoryId || '';
+  if ((ch.categoryId || '') === nextCategory) return ch;
+  await guildAction({ type: 'set-category', channelId: ch.id, categoryId: nextCategory });
+  ui.channels = ui.channels.map((row) => row.id === ch.id ? { ...row, categoryId: nextCategory } : row);
+  return ui.channels.find((row) => row.id === ch.id) || { ...ch, categoryId: nextCategory };
+}
+
+export async function placeChannel(ch, target) {
+  if (!ch || !target || ch.id === target.id) return;
+  if (ch.type !== target.type) return;
+  const previous = ui.channels.slice();
+  try {
+    ch = await assignChannelCategory(ch, target.categoryId || '');
+    const from = ui.channels.findIndex((row) => row.id === ch.id);
+    const to = ui.channels.findIndex((row) => row.id === target.id);
+    if (from < 0 || to < 0 || from === to) return;
+    const next = ui.channels.slice();
+    const [row] = next.splice(from, 1);
+    let dest = next.findIndex((item) => item.id === target.id);
+    if (from < to) dest += 1;
+    next.splice(dest, 0, row);
+    ui.channels = next;
+    ui.channelMenu = null;
+    await saveChannelShift(ch.id, from, to);
   } catch (err) {
     toast(err.message);
-    try {
-      const data = await api('/api/channels?serverId=' + encodeURIComponent(ui.serverId));
-      ui.channels = data.channels || previous;
-    } catch (_) {
-      ui.channels = previous;
-    }
+    await restoreChannels(previous);
+  }
+}
+
+export async function placeChannelIn(ch, categoryId) {
+  if (!ch) return;
+  const nextCategory = categoryId || '';
+  if ((ch.categoryId || '') === nextCategory) return;
+  const previous = ui.channels.slice();
+  try {
+    ch = await assignChannelCategory(ch, nextCategory);
+    const from = ui.channels.findIndex((row) => row.id === ch.id);
+    if (from < 0) return;
+    const next = ui.channels.slice();
+    const [row] = next.splice(from, 1);
+    let dest = next.length;
+    let last = -1;
+    next.forEach((item, index) => {
+      if (item.type === ch.type && (item.categoryId || '') === nextCategory) last = index;
+    });
+    if (last >= 0) dest = last + 1;
+    next.splice(dest, 0, row);
+    ui.channels = next;
+    ui.channelMenu = null;
+    await saveChannelShift(ch.id, from, dest);
+  } catch (err) {
+    toast(err.message);
+    await restoreChannels(previous);
   }
 }
 

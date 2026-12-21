@@ -6,7 +6,7 @@
   } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Select from './Select.svelte';
-  import { ui, guildAction, reloadSettings, toast, loadMembers, keepServerKey, serverInvite, openServer, hasPerm, placeChannel, orderedSections } from '../state.svelte.js';
+  import { ui, guildAction, reloadSettings, toast, loadMembers, keepServerKey, serverInvite, openServer, hasPerm, placeChannel, placeChannelIn, orderedSections } from '../state.svelte.js';
   import Events from './Events.svelte';
   import { newRoomKey, loadVault } from '../vault.js';
   import { PERM, PERM_GROUPS, TAG_ICONS, hasBit, setBit, initial } from '../format.js';
@@ -501,7 +501,7 @@
     const from = (s.channels || []).find((ch) => ch.id === dragCh) || (ui.channels || []).find((ch) => ch.id === dragCh);
     dragCh = '';
     if (!from || !target || from.id === target.id) return;
-    if (from.type !== target.type || (from.categoryId || '') !== (target.categoryId || '')) return;
+    if (from.type !== target.type) return;
     try {
       await placeChannel(from, target);
       await reloadSettings();
@@ -511,6 +511,10 @@
   }
 
   function overCategory(event, id) {
+    if (dragCh) {
+      event.preventDefault();
+      return;
+    }
     if (!dragCat || dragCat === id) return;
     event.preventDefault();
     const rect = event.currentTarget.getBoundingClientRect();
@@ -520,6 +524,22 @@
 
   async function dropCategory(event, id) {
     event.preventDefault();
+    if (dragCh) {
+      const from = (s.channels || []).find((ch) => ch.id === dragCh) || (ui.channels || []).find((ch) => ch.id === dragCh);
+      const section = channelSections.find((row) => row.id === id);
+      dragCh = '';
+      dropCat = '';
+      if (!from || !section) return;
+      if (section.fixed === 'text' && from.type === 'voice') return;
+      if (section.fixed === 'voice' && from.type !== 'voice') return;
+      try {
+        await placeChannelIn(from, section.fixed ? '' : section.id);
+        await reloadSettings();
+      } catch (err) {
+        toast(err.message);
+      }
+      return;
+    }
     const raw = dragCat || String(event.dataTransfer?.getData('text/plain') || '');
     const from = raw.startsWith('cat:') ? raw.slice(4) : raw;
     const rect = event.currentTarget.getBoundingClientRect();

@@ -551,6 +551,7 @@ html.mac-frame .rail-menu { left: 76px; }
 .cat-block.dragging { opacity: 0.45; }
 .cat-block.drop-before { box-shadow: inset 0 2px 0 var(--brand); }
 .cat-block.drop-after { box-shadow: inset 0 -2px 0 var(--brand); }
+.cat-block.drop-into { box-shadow: inset 0 0 0 1px var(--brand); }
 .gset-block.drop-before { box-shadow: inset 0 2px 0 var(--brand); }
 .gset-block.drop-after { box-shadow: inset 0 -2px 0 var(--brand); }
 .side .cat-add { color: #8e8798; }

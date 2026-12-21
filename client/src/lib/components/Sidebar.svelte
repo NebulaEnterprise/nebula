@@ -8,7 +8,7 @@
   import Name from './Name.svelte';
   import Photo from './Photo.svelte';
   import { joinVoice, partnerInCall } from '../voice.js';
-  import { ui, hasPerm, serverMuted, showFriends, openDm, openGroup, warmDm, warmChannel, pickChannel, openServerSettings, openServer, toast, chatClosed, closeConversation, openIdMenu, openMemberMenu, pinnedChats, phoneChat, placeChannel, openVoiceRoom, isVoiceRoom, guildAction, reloadSettings, orderedSections } from '../state.svelte.js';
+  import { ui, hasPerm, serverMuted, showFriends, openDm, openGroup, warmDm, warmChannel, pickChannel, openServerSettings, openServer, toast, chatClosed, closeConversation, openIdMenu, openMemberMenu, pinnedChats, phoneChat, placeChannel, placeChannelIn, openVoiceRoom, isVoiceRoom, guildAction, reloadSettings, orderedSections } from '../state.svelte.js';
   import { recentServerIds, serverFace } from '../serverface.js';
   import { PERM } from '../format.js';
   import { t } from '../i18n.svelte.js';
@@ -191,7 +191,21 @@
     event.dataTransfer.setData('text/plain', 'cat:' + section.id);
   }
 
+  function channelFits(ch, section) {
+    if (!ch || !section) return false;
+    if (section.fixed === 'text') return ch.type === 'text';
+    if (section.fixed === 'voice') return ch.type === 'voice';
+    return true;
+  }
+
   function dragCatOver(event, section) {
+    if (dragId) {
+      const from = (ui.channels || []).find((row) => row.id === dragId);
+      if (!channelFits(from, section)) return;
+      event.preventDefault();
+      dropId = 'into:' + section.id;
+      return;
+    }
     if (!dragCat || dragCat === section.id) return;
     event.preventDefault();
     const rect = event.currentTarget.getBoundingClientRect();
@@ -201,6 +215,16 @@
 
   async function dragCatDrop(event, section) {
     event.preventDefault();
+    if (dragId) {
+      const id = dragId;
+      dragId = '';
+      dropId = '';
+      const from = (ui.channels || []).find((row) => row.id === id);
+      if (!channelFits(from, section)) return;
+      try { await placeChannelIn(from, section.fixed ? '' : section.id); }
+      catch (err) { toast(err.message); }
+      return;
+    }
     const raw = dragCat || String(event.dataTransfer?.getData('text/plain') || '');
     const from = raw.startsWith('cat:') ? raw.slice(4) : raw;
     const rect = event.currentTarget.getBoundingClientRect();
@@ -225,7 +249,7 @@
   }
 
   function dragStart(event, ch) {
-    if (!canServer) return;
+    if (!canChannels) return;
     dragId = ch.id;
     dragCat = '';
     event.dataTransfer.effectAllowed = 'move';
@@ -235,8 +259,9 @@
   function dragOver(event, ch) {
     if (!dragId || dragId === ch.id) return;
     const from = (ui.channels || []).find((row) => row.id === dragId);
-    if (!from || from.type !== ch.type || (from.categoryId || '') !== (ch.categoryId || '')) return;
+    if (!from || from.type !== ch.type) return;
     event.preventDefault();
+    event.stopPropagation();
     dropId = ch.id;
   }
 
@@ -307,7 +332,7 @@
         {@const cat = section.fixed ? { id: '' } : section}
         {@const texts = section.fixed === 'voice' ? [] : channelsIn(cat, 'text')}
         {@const voices = section.fixed === 'text' ? [] : channelsIn(cat, 'voice')}
-        <div class="cat-block" class:drop-before={dropId === 'before:' + section.id} class:drop-after={dropId === 'after:' + section.id} class:dragging={dragCat === section.id} ondragover={(e) => dragCatOver(e, section)} ondrop={(e) => dragCatDrop(e, section)}>
+        <div class="cat-block" class:drop-before={dropId === 'before:' + section.id} class:drop-after={dropId === 'after:' + section.id} class:drop-into={dropId === 'into:' + section.id} class:dragging={dragCat === section.id} ondragover={(e) => dragCatOver(e, section)} ondrop={(e) => dragCatDrop(e, section)}>
           <div class="cat" draggable={canChannels} ondragstart={(e) => dragCatStart(e, section)} ondragend={() => { dragCat = ''; dropId = ''; }} oncontextmenu={(e) => openChannelMenu(e, { categoryId: section.id, fixed: section.fixed })}>
             <span>{section.fixed === 'text' ? t('text channels') : section.fixed === 'voice' ? t('voice channels') : section.name}</span>
             {#if canChannels}
@@ -317,7 +342,7 @@
         {#if texts.length}
             {#each texts as ch}
               {@const note = ui.activity.channels[ch.id]}
-              <div class="channel" class:on={ui.channelId === ch.id} class:unread={!!note && ui.channelId !== ch.id} class:drop-target={dropId === ch.id} class:dragging={dragId === ch.id} draggable={canServer} ondragstart={(e) => dragStart(e, ch)} ondragover={(e) => dragOver(e, ch)} ondrop={(e) => dragDrop(e, ch)} ondragend={dragEnd} oncontextmenu={(e) => openChannelMenu(e, { channel: ch })}>
+              <div class="channel" class:on={ui.channelId === ch.id} class:unread={!!note && ui.channelId !== ch.id} class:drop-target={dropId === ch.id} class:dragging={dragId === ch.id} draggable={canChannels} ondragstart={(e) => dragStart(e, ch)} ondragover={(e) => dragOver(e, ch)} ondrop={(e) => dragDrop(e, ch)} ondragend={dragEnd} oncontextmenu={(e) => openChannelMenu(e, { channel: ch })}>
                 <button class="channel-hit" onpointerenter={() => warmChannel(ch.id)} onclick={() => pickChannel(ch)}>
                   <Hash size={16} />
                   <span class="ch-name">{ch.name}</span>
@@ -339,7 +364,7 @@
             {#each voices as ch}
               {@const roomPeople = ui.voiceRooms[ch.id] || []}
               {@const stageLive = !!(ch.stage && ui.stages?.[ch.id]?.live)}
-              <div class="channel" class:on={ui.voiceStage ? ui.voiceStage.id === ch.id : ui.voice?.channelId === ch.id} class:drop-target={dropId === ch.id} class:dragging={dragId === ch.id} draggable={canServer} ondragstart={(e) => dragStart(e, ch)} ondragover={(e) => dragOver(e, ch)} ondrop={(e) => dragDrop(e, ch)} ondragend={dragEnd} oncontextmenu={(e) => openChannelMenu(e, { channel: ch })}>
+              <div class="channel" class:on={ui.voiceStage ? ui.voiceStage.id === ch.id : ui.voice?.channelId === ch.id} class:drop-target={dropId === ch.id} class:dragging={dragId === ch.id} draggable={canChannels} ondragstart={(e) => dragStart(e, ch)} ondragover={(e) => dragOver(e, ch)} ondrop={(e) => dragDrop(e, ch)} ondragend={dragEnd} oncontextmenu={(e) => openChannelMenu(e, { channel: ch })}>
                 <button class="channel-hit" onclick={() => onVoice(ch)}>
                   {#if ch.stage}<Megaphone size={16} />{:else}<Volume2 size={16} />{/if}
                   <span class="ch-name">{ch.name}</span>
