@@ -91,6 +91,7 @@ export const ui = $state({
   userSettings: false,
   userPage: 'profile',
   serverSettings: false,
+  roleColorPreview: null,
   settingsPage: 'overview',
   settings: null,
   dialog: null,

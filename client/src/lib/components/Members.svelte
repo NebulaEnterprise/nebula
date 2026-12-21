@@ -32,10 +32,18 @@
     }
     return m;
   }
+  function previewRoleColor(m) {
+    const preview = ui.roleColorPreview;
+    if (!preview?.roleId) return m.roleColor || '';
+    const roles = [...(m.roles || [])].sort((a, b) => (b.position || 0) - (a.position || 0));
+    const top = roles.find((role) => role && role.id !== 'everyone' && role.id !== 'owner');
+    if (!top || top.id !== preview.roleId) return m.roleColor || '';
+    return preview.color || '';
+  }
   function nameInk(m) {
     const person = shown(m);
     if (person?.nameEffect) return '';
-    return m.roleColor || m.accentColor || 'inherit';
+    return previewRoleColor(m) || m.accentColor || 'inherit';
   }
   function hoistOf(member) {
     const saved = new Map((ui.roles || []).map((role) => [role.id, role]));

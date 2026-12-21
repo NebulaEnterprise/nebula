@@ -177,6 +177,11 @@
     high: 'Medium, plus a verified email.',
   };
   const editing = $derived((s.roles || []).find((role) => role.id === roleEdit) || null);
+  $effect(() => {
+    const previewing = ui.serverSettings && ui.settingsPage === 'roles' && roleEdit;
+    ui.roleColorPreview = previewing ? { roleId: roleEdit, color: editColor || '' } : null;
+    return () => { ui.roleColorPreview = null; };
+  });
   const adminOn = $derived(hasBit(editBits, PERM.ADMIN));
   const holders = $derived(people.filter((member) => held.includes(member.id)));
   const outsiders = $derived(people.filter((member) => !held.includes(member.id) && member.id !== 'here'));
@@ -198,6 +203,23 @@
 
   function roleNames(member) {
     return (member?.roles || []).filter((role) => role && typeof role === 'object' && role.id && role.name && role.id !== 'everyone' && role.id !== 'here' && role.id !== 'owner');
+  }
+
+  function roleDot(role) {
+    if (editing && role && editing.id === role.id) return editColor || '#99aab5';
+    return role?.color || '#99aab5';
+  }
+
+  function roleChip(role) {
+    if (editing && role && editing.id === role.id) return editColor || '#d7c4ea';
+    return role?.color || '#d7c4ea';
+  }
+
+  function memberInk(member) {
+    const roles = [...(member?.roles || [])].filter((role) => role && typeof role === 'object').sort((a, b) => (b.position || 0) - (a.position || 0));
+    const top = roles.find((role) => role.id !== 'everyone' && role.id !== 'owner');
+    if (editing && top && top.id === editing.id) return editColor || member?.accentColor || '';
+    return member?.roleColor || top?.color || '';
   }
 
   function joinedLabel(member) {
@@ -577,7 +599,7 @@
     <label class="swatch rainbow" title="Custom colour">
       <input type="color" value={/^#[0-9a-fA-F]{6}$/.test(value || '') ? value : '#7c6af7'} oninput={(e) => set(e.target.value)} />
     </label>
-    <input class="gset-hex" placeholder="#rrggbb" value={value || ''} onchange={(e) => {
+    <input class="gset-hex" placeholder="#rrggbb" value={value || ''} oninput={(e) => {
       const raw = e.target.value.trim();
       const next = raw.startsWith('#') ? raw : '#' + raw;
       if (/^#[0-9a-fA-F]{6}$/.test(next)) set(next);
@@ -597,7 +619,7 @@
   <div class="gset-role-row" class:on={editing && editing.id === role.id} ondragover={(e) => e.preventDefault()} ondrop={() => dropRole(role)}>
     <span class="gset-grip" draggable="true" title="Drag to reorder" ondragstart={() => (dragRole = role.id)}><GripVertical size={14} /></span>
     <button type="button" class="gset-role-hit" title={role.name} onclick={() => openRole(role)}>
-      <span class="gset-dot" style:background={role.color || '#99aab5'}></span>
+      <span class="gset-dot" style:background={roleDot(role)}></span>
       <span class="gset-role-name">{role.icon ? role.icon + ' ' : ''}{role.name}</span>
     </button>
   </div>
@@ -1071,12 +1093,12 @@
               <div class="gset-member">
                 <Avatar user={member} size={36} />
                 <div class="grow">
-                  <strong>{displayName(member)} {#if member.bot}<em class="bot-tag">BOT</em>{/if}{#if member.id === ui.me?.id}<em class="gset-you">YOU</em>{/if}</strong>
+                  <strong style:color={memberInk(member) || undefined}>{displayName(member)} {#if member.bot}<em class="bot-tag">BOT</em>{/if}{#if member.id === ui.me?.id}<em class="gset-you">YOU</em>{/if}</strong>
                   <span>@{member.username}{#if member.uid} · {member.uid}{/if}</span>
                   {#if roleNames(member).length}
                     <span class="gset-roles">
                       {#each roleNames(member) as role (role.id)}
-                        <i style:color={role.color || '#d7c4ea'}>{role.name}</i>
+                        <i style:color={roleChip(role)}>{role.name}</i>
                       {/each}
                     </span>
                   {/if}
@@ -1141,7 +1163,7 @@
                 <div class="gset-role-row" ondragover={(e) => e.preventDefault()} ondrop={() => dropRole(role)}>
                   <span class="gset-grip" draggable="true" title="Drag to reorder" ondragstart={() => (dragRole = role.id)}><GripVertical size={14} /></span>
                   <button type="button" class="gset-role-hit" onclick={() => openRole(role)}>
-                    <span class="gset-dot" style:background={role.color || '#99aab5'}></span>
+                    <span class="gset-dot" style:background={roleDot(role)}></span>
                     <strong class="grow">{role.icon ? role.icon + ' ' : ''}{role.name}</strong>
                   </button>
                   <span class="hint">{people.filter((member) => memberRoleIds(member).includes(role.id)).length}</span>
@@ -1246,7 +1268,7 @@
                     {#each outsiders.filter((member) => !addQ.trim() || displayName(member).toLowerCase().includes(addQ.trim().toLowerCase()) || String(member.username || '').toLowerCase().includes(addQ.trim().toLowerCase())) as member}
                       <div class="gset-member">
                         <Avatar user={member} size={32} dot={false} />
-                        <strong class="grow">{displayName(member)}</strong>
+                        <strong class="grow" style:color={memberInk(member) || undefined}>{displayName(member)}</strong>
                         <button type="button" class="btn" onclick={() => give(member, 'add')}>Add</button>
                       </div>
                     {:else}
@@ -1256,7 +1278,7 @@
                     {#each holders.filter((member) => !addQ.trim() || displayName(member).toLowerCase().includes(addQ.trim().toLowerCase())) as member}
                       <div class="gset-member">
                         <Avatar user={member} size={32} dot={false} />
-                        <strong class="grow">{displayName(member)}</strong>
+                        <strong class="grow" style:color={memberInk(member) || undefined}>{displayName(member)}</strong>
                         <button type="button" class="btn" onclick={() => give(member, 'remove')}>Remove</button>
                       </div>
                     {/each}
