@@ -1614,8 +1614,6 @@ function ensureGuilds() {
       if (!g.ownerIds.includes(u.id)) g.ownerIds.push(u.id);
       if (!g.members[u.id].roles.includes('owner')) g.members[u.id].roles.push('owner');
       if (!g.members[u.id].roles.includes('og')) g.members[u.id].roles.push('og');
-    } else if (Number(u.uid) === 2) {
-      g.members[u.id].roles = ['everyone'];
     } else if (g.members[u.id].roles.includes('owner')) {
       g.members[u.id].roles = g.members[u.id].roles.filter((id) => id !== 'owner');
     }
@@ -6317,9 +6315,6 @@ app.post('/api/servers/:id/members/:userId/roles', auth, (req, res) => {
   if (!g) return;
   const mem = g.members[req.params.userId];
   if (!mem) return res.status(404).json({ error: 'Member not found' });
-  if (g.id === OFFICIAL_ID && Number(users[req.params.userId] && users[req.params.userId].uid) === 2) {
-    return res.status(400).json({ error: 'That account stays a normal member' });
-  }
   const roleId = String(req.body?.roleId || '');
   const role = (g.roles || []).find((r) => r.id === roleId);
   if (!role || role.id === 'everyone') return res.status(400).json({ error: 'Pick a role' });
@@ -8957,7 +8952,6 @@ app.post('/api/staff/users/:id', auth, (req, res) => {
     detail = (guild.name || 'Server') + ' · ' + minutes + 'm';
   } else if (action === 'role') {
     if (!guild || !guild.members || !guild.members[target.id]) return res.status(400).json({ error: 'That account is not in that server' });
-    if (guild.id === OFFICIAL_ID && Number(target.uid) === 2) return res.status(400).json({ error: 'That account stays a normal member' });
     const roleId = String(req.body?.roleId || '');
     const role = (guild.roles || []).find((row) => row.id === roleId);
     if (!role || role.id === 'everyone' || role.id === 'owner') return res.status(400).json({ error: 'Pick a role' });
