@@ -6184,6 +6184,19 @@ app.patch('/api/servers/:id/channels/:channelId', auth, (req, res) => {
         deny: Number(ow.deny) || 0,
       }));
   }
+  if (channel.type === 'text') {
+    const everyone = (channel.overwrites || []).find((ow) => ow.roleId === 'everyone');
+    if (everyone && permHas(everyone.deny, PERM.SEND)) channel.readOnly = true;
+    if (channel.readOnly) {
+      let row = everyone;
+      if (!row) {
+        row = { roleId: 'everyone', allow: 0, deny: 0 };
+        channel.overwrites = [...(channel.overwrites || []), row];
+      }
+      if (!permHas(row.deny, PERM.SEND)) row.deny = permUnion(row.deny, PERM.SEND);
+      if (permHas(row.allow, PERM.SEND)) row.allow = permDrop(row.allow, PERM.SEND);
+    }
+  }
   saveGuilds();
   touchProfiles();
   res.json({ ok: true, channel });
@@ -6441,8 +6454,8 @@ app.post('/api/channels/:id/messages', auth, (req, res) => {
   ensureGuilds();
   const found = findChannel(req.params.id, req.body?.serverId);
   if (!found || found.channel.type !== 'text') return res.status(404).json({ error: 'Channel not found' });
-  if (!can(found.guild, req.user, PERM.SEND, found.channel)) {
-    return res.status(403).json({ error: 'You cannot send messages here' });
+  if (!canSendIn(found.guild, req.user, found.channel)) {
+    return res.status(403).json({ error: "You don't have permissions to this channel" });
   }
   hydrateGuild(found.guild);
   const sender = found.guild.members[req.user.id] || {};
@@ -7616,7 +7629,7 @@ app.post('/api/channels/:id/threads', auth, (req, res) => {
   const found = findChannel(req.params.id, String(req.body?.serverId || ''));
   if (!found) return res.status(404).json({ error: 'Channel not found' });
   if (found.channel.type === 'voice') return res.status(400).json({ error: 'Threads belong in a text channel' });
-  if (!can(found.guild, req.user, PERM.SEND, found.channel)) return res.status(403).json({ error: 'You cannot post here' });
+  if (!canSendIn(found.guild, req.user, found.channel)) return res.status(403).json({ error: "You don't have permissions to this channel" });
   const name = String(req.body?.name || '').trim().slice(0, 100);
   const content = String(req.body?.content || '').trim().slice(0, 2000);
   if (!name) return res.status(400).json({ error: 'Give the thread a name' });
@@ -7659,8 +7672,8 @@ app.post('/api/threads/:id/messages', auth, (req, res) => {
   const thread = threads[req.params.id];
   if (!thread || thread.closed) return res.status(404).json({ error: 'Thread not found' });
   const found = findChannel(thread.channelId, thread.serverId);
-  if (!found || !can(found.guild, req.user, PERM.SEND, found.channel)) {
-    return res.status(403).json({ error: 'You cannot post here' });
+  if (!found || !canSendIn(found.guild, req.user, found.channel)) {
+    return res.status(403).json({ error: "You don't have permissions to this channel" });
   }
   const made = appendRoomMessage('thread:' + thread.id, req);
   if (made.error) return res.status(400).json({ error: made.error });

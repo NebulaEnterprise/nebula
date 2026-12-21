@@ -7,7 +7,7 @@
   import Picker from './Picker.svelte';
   import PollCard from './PollCard.svelte';
   import Attachment from './Attachment.svelte';
-  import { ui, nowClock, sendMessage, sendFiles, openPopout, peekProfile, noteTyping, noteKeyDown, noteKeyUp, noteTypingBlur, typingLine, mentionsMessage, loadMembers, reactTo, removeMessage, forwardMessage, dismissLocal, toast, pinMessage, muteRoom, roomMuted, channelNotify, setChannelNotify, leaveThread, developerMode, copyText, messageLink, markUnread, relation, friendAct, pollActivity, hasPerm, openServer, openVoiceRoom, openDm, openGroup, openMemberMenu } from '../state.svelte.js';
+  import { ui, nowClock, sendMessage, sendFiles, openPopout, peekProfile, noteTyping, noteKeyDown, noteKeyUp, noteTypingBlur, typingLine, mentionsMessage, loadMembers, reactTo, removeMessage, forwardMessage, dismissLocal, toast, pinMessage, muteRoom, roomMuted, channelNotify, setChannelNotify, leaveThread, developerMode, copyText, messageLink, markUnread, relation, friendAct, pollActivity, hasPerm, channelBlocksSend, openServer, openVoiceRoom, openDm, openGroup, openMemberMenu } from '../state.svelte.js';
   import { seenPhrase } from '../seen.js';
   import { startCall, joinOpenCall, joinVoice, leaveVoice, toggleMute, toggleDeafen, toggleShare, changeShare, setWatching, localScreen, remoteScreen, partnerInCall, callDevices, setCallMic, setCallSpeaker, setCallProcessing, takeClip, stageAct, canRunStage } from '../voice.js';
   import Dock from './Dock.svelte';
@@ -33,7 +33,7 @@
   const noChannelSend = $derived.by(() => {
     if (ui.mode !== 'chat' && ui.mode !== 'thread') return false;
     const ch = ui.channels.find((row) => row.id === ui.channelId);
-    return !!(ch && ch.type === 'text' && ch.canSend === false);
+    return channelBlocksSend(ch);
   });
   let shownBlocked = $state({});
 

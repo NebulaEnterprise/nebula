@@ -96,6 +96,17 @@
     const everyone = overwrites.find((row) => row.roleId === 'everyone');
     isPrivate = !!(ch.private || (everyone && hasBit(everyone.deny, PERM.VIEW)));
     if (everyone && hasBit(everyone.deny, PERM.SEND)) readOnly = true;
+    if (readOnly && textChannel) {
+      const next = overwrites.map((row) => ({ ...row }));
+      let row = next.find((item) => item.roleId === 'everyone');
+      if (!row) {
+        row = { roleId: 'everyone', allow: 0, deny: 0 };
+        next.push(row);
+      }
+      row.deny = setBit(row.deny, PERM.SEND, true);
+      row.allow = setBit(row.allow, PERM.SEND, false);
+      overwrites = next;
+    }
     roleId = 'everyone';
     tab = 'overview';
     hooks = [];
@@ -122,6 +133,20 @@
     row.allow = setBit(row.allow, flag, mode === 'allow');
     row.deny = setBit(row.deny, flag, mode === 'deny');
     overwrites = next;
+    if (roleId === 'everyone' && flag === PERM.SEND) readOnly = mode === 'deny';
+  }
+
+  function setReadOnly(on) {
+    readOnly = !!on;
+    const next = overwrites.map((row) => ({ ...row }));
+    let row = next.find((item) => item.roleId === 'everyone');
+    if (!row) {
+      row = { roleId: 'everyone', allow: 0, deny: 0 };
+      next.push(row);
+    }
+    row.deny = setBit(row.deny, PERM.SEND, readOnly);
+    if (readOnly) row.allow = setBit(row.allow, PERM.SEND, false);
+    overwrites = next;
   }
 
   function addRole(id) {
@@ -145,8 +170,9 @@
       }
       everyone.deny = setBit(everyone.deny, PERM.VIEW, isPrivate);
       if (!isPrivate) everyone.allow = setBit(everyone.allow, PERM.VIEW, false);
-      everyone.deny = setBit(everyone.deny, PERM.SEND, readOnly && textChannel);
-      if (!readOnly) everyone.deny = setBit(everyone.deny, PERM.SEND, false);
+      const sendDenied = !!(textChannel && (readOnly || hasBit(everyone.deny, PERM.SEND)));
+      everyone.deny = setBit(everyone.deny, PERM.SEND, sendDenied);
+      if (sendDenied) everyone.allow = setBit(everyone.allow, PERM.SEND, false);
       const kept = rows.filter((row) => row.allow || row.deny);
       await api('/api/servers/' + ui.serverId + '/channels/' + ch.id, {
         method: 'PATCH',
@@ -156,7 +182,7 @@
           slowmode: textChannel ? slowmode : 0,
           textOnly: textChannel && textOnly,
           noGifs: textChannel && noGifs,
-          readOnly: textChannel && readOnly,
+          readOnly: sendDenied,
           private: isPrivate,
           overwrites: kept,
         },
@@ -308,7 +334,7 @@
           <strong>Read-only</strong>
           <p>Everyone can read and react, but only the roles you pick (plus managers) can post. Great for #announcements.</p>
         </div>
-        <button type="button" class="switch" class:on={readOnly} role="switch" aria-checked={readOnly} onclick={() => (readOnly = !readOnly)}><i></i></button>
+        <button type="button" class="switch" class:on={readOnly} role="switch" aria-checked={readOnly} onclick={() => setReadOnly(!readOnly)}><i></i></button>
       </div>
       <div class="ched-row">
         <div>

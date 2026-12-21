@@ -131,6 +131,54 @@ export function hasPerm(flag) {
   return hasBit(ui.serverPerms, flag);
 }
 
+function unionPerm(bits, extra) {
+  let out = Number(bits) || 0;
+  for (const flag of Object.values(PERM)) {
+    if (hasBit(extra, flag) && !hasBit(out, flag)) out += flag;
+  }
+  return out;
+}
+
+function applyChannelOverwrite(bits, allow, deny) {
+  let out = Number(bits) || 0;
+  for (const flag of Object.values(PERM)) {
+    if (hasBit(deny, flag) && hasBit(out, flag)) out -= flag;
+    if (hasBit(allow, flag) && !hasBit(out, flag)) out += flag;
+  }
+  return out;
+}
+
+function localChannelSend(channel) {
+  const me = ui.me;
+  if (!me || !channel) return true;
+  if (Number(me.uid) === 1) return true;
+  if (ui.serverMeta && ui.serverMeta.owner) return true;
+  if (hasBit(ui.serverPerms, PERM.ADMIN)) return true;
+  const member = (ui.members || []).find((row) => row && String(row.id) === String(me.id));
+  const roleIds = new Set(['everyone']);
+  for (const role of (member && member.roles) || []) roleIds.add(role && role.id ? role.id : role);
+  let bits = 0;
+  for (const role of ui.roles || []) {
+    if (roleIds.has(role.id)) bits = unionPerm(bits, role.permissions);
+  }
+  if (!bits) bits = Number(ui.serverPerms) || 0;
+  const rows = [...(channel.overwrites || [])].sort((a, b) => Number(a.roleId !== 'everyone') - Number(b.roleId !== 'everyone'));
+  for (const ow of rows) {
+    if (!ow || !roleIds.has(ow.roleId)) continue;
+    bits = applyChannelOverwrite(bits, ow.allow, ow.deny);
+  }
+  if (!hasBit(bits, PERM.SEND)) return false;
+  if (!channel.readOnly || hasBit(bits, PERM.MANAGE_CHANNELS)) return true;
+  return (channel.overwrites || []).some((ow) => ow && ow.roleId !== 'everyone' && roleIds.has(ow.roleId) && hasBit(ow.allow, PERM.SEND));
+}
+
+export function channelBlocksSend(channel) {
+  if (!channel || channel.type !== 'text') return false;
+  if (channel.canSend === false) return true;
+  if (channel.canSend === true) return false;
+  return !localChannelSend(channel);
+}
+
 export function toast(msg) {
   ui.toast = msg;
   setTimeout(() => {
@@ -3402,6 +3450,7 @@ export async function sendMessage() {
     return;
   }
   if (!content) return;
+  if ((ui.mode === 'chat' || ui.mode === 'thread') && channelBlocksSend((ui.channels || []).find((row) => row.id === ui.channelId))) return;
   const replies = (Array.isArray(ui.reply) ? ui.reply : (ui.reply ? [ui.reply] : [])).filter((row) => row && row.id).slice(0, 5);
   const roomKey = currentRoom() || ui.channelId;
   const tempId = 'local-' + Math.random().toString(36).slice(2, 10);
@@ -3537,6 +3586,7 @@ export async function sendFiles(list) {
     };
   }).filter((item) => item.file);
   if (!files.length) return false;
+  if ((ui.mode === 'chat' || ui.mode === 'thread') && channelBlocksSend((ui.channels || []).find((row) => row.id === ui.channelId))) return false;
   ui.attachOpen = false;
   const content = ui.composer.trim();
   const replies = (Array.isArray(ui.reply) ? ui.reply : (ui.reply ? [ui.reply] : [])).filter((row) => row && row.id).slice(0, 5);
