@@ -24,7 +24,7 @@
         roleIcon: m.roleIcon || '',
         showcase: ui.me.showcase || null,
         showcaseBadge: ui.me.showcaseBadge || '',
-        serverOwner: Number(ui.me.uid ?? m.uid) === 2 ? false : !!m.serverOwner,
+        serverOwner: !!m.serverOwner,
         badges: ui.me.badges || m.badges,
         staff: ui.me.staff || m.staff,
         developer: !!(ui.me.developer || m.developer),

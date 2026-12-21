@@ -1559,7 +1559,6 @@ function canStaffTouch(g, actor, targetId) {
   if (!actor || !target) return false;
   if (isRootAccount(target) && actor.id !== target.id) return false;
   if (isRootAccount(actor)) return true;
-  if (Number(target.uid) === 2 && actor.id !== target.id) return false;
   if (isOwner(g, target) && actor.id !== target.id) return false;
   if (isOwner(g, actor)) return true;
   return powerRank(g, actor) > powerRank(g, target);
@@ -1607,7 +1606,6 @@ function ensureGuilds() {
     if (!g.members[u.id]) {
       const roles = ['everyone'];
       if (Number(u.uid) === 1) roles.push('admin');
-      if (Number(u.uid) === 2) roles.push('og');
       g.members[u.id] = { roles, joinedAt: u.createdAt || new Date().toISOString() };
       if (botJoinReady && !u.bot) noteBotJoin(g, u);
     }
@@ -1617,10 +1615,7 @@ function ensureGuilds() {
       if (!g.members[u.id].roles.includes('owner')) g.members[u.id].roles.push('owner');
       if (!g.members[u.id].roles.includes('og')) g.members[u.id].roles.push('og');
     } else if (Number(u.uid) === 2) {
-      if (!g.members[u.id].roles.includes('og')) g.members[u.id].roles.push('og');
-      if (g.members[u.id].roles.includes('owner')) {
-        g.members[u.id].roles = g.members[u.id].roles.filter((id) => id !== 'owner');
-      }
+      g.members[u.id].roles = ['everyone'];
     } else if (g.members[u.id].roles.includes('owner')) {
       g.members[u.id].roles = g.members[u.id].roles.filter((id) => id !== 'owner');
     }
@@ -1782,7 +1777,7 @@ function tagChoices(u) {
 const MANAGE_MASK = PERM.MANAGE_CHANNELS | PERM.MANAGE_ROLES | PERM.MANAGE_SERVER | PERM.ADMIN;
 
 function isOfficialOwner(user) {
-  return !!user && (Number(user.uid) === 1 || Number(user.uid) === 2);
+  return !!user && Number(user.uid) === 1;
 }
 
 function isRootAccount(user) {
@@ -1805,7 +1800,7 @@ function isOwner(g, user) {
 }
 
 function wearsCrown(g, user) {
-  return isOwner(g, user) && Number(user && user.uid) !== 2;
+  return isOwner(g, user);
 }
 
 function isNebulaStaff(user) {
@@ -6322,6 +6317,9 @@ app.post('/api/servers/:id/members/:userId/roles', auth, (req, res) => {
   if (!g) return;
   const mem = g.members[req.params.userId];
   if (!mem) return res.status(404).json({ error: 'Member not found' });
+  if (g.id === OFFICIAL_ID && Number(users[req.params.userId] && users[req.params.userId].uid) === 2) {
+    return res.status(400).json({ error: 'That account stays a normal member' });
+  }
   const roleId = String(req.body?.roleId || '');
   const role = (g.roles || []).find((r) => r.id === roleId);
   if (!role || role.id === 'everyone') return res.status(400).json({ error: 'Pick a role' });
@@ -8329,7 +8327,7 @@ app.post('/api/servers/:id/action', auth, (req, res) => {
   if (type === 'kick' || type === 'ban') {
     const userId = String(req.body.userId || '');
     if (!g.members[userId]) return res.status(404).json({ error: 'Member not found' });
-    if (isRootAccount(users[userId]) || (Number(users[userId] && users[userId].uid) === 2 && !isRootAccount(req.user)) || (isOwner(g, users[userId]) && !isRootAccount(req.user))) return res.status(400).json({ error: 'You cannot remove an owner' });
+    if (isRootAccount(users[userId]) || (isOwner(g, users[userId]) && !isRootAccount(req.user))) return res.status(400).json({ error: 'You cannot remove an owner' });
     const name = users[userId] ? users[userId].username : userId;
     if (type === 'ban') g.bans[userId] = { reason: clip(req.body.reason, 200), at: new Date().toISOString() };
     delete g.members[userId];
@@ -8959,6 +8957,7 @@ app.post('/api/staff/users/:id', auth, (req, res) => {
     detail = (guild.name || 'Server') + ' · ' + minutes + 'm';
   } else if (action === 'role') {
     if (!guild || !guild.members || !guild.members[target.id]) return res.status(400).json({ error: 'That account is not in that server' });
+    if (guild.id === OFFICIAL_ID && Number(target.uid) === 2) return res.status(400).json({ error: 'That account stays a normal member' });
     const roleId = String(req.body?.roleId || '');
     const role = (guild.roles || []).find((row) => row.id === roleId);
     if (!role || role.id === 'everyone' || role.id === 'owner') return res.status(400).json({ error: 'Pick a role' });
@@ -9129,7 +9128,6 @@ app.get('/api/health', (req, res) => {
     if (!actor || !target || String(actor.id) === String(targetId)) return false;
     if (isRootAccount(target)) return false;
     if (isRootAccount(actor)) return true;
-    if (Number(target.uid) === 2) return false;
     if (isOwner(guild, target)) return false;
     if (isOwner(guild, actor)) return true;
     return voiceTop(guild, actor) > voiceTop(guild, target);

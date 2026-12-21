@@ -165,7 +165,7 @@
       showcaseBadge: mine ? (mine.showcaseBadge || '') : (member?.showcaseBadge || dm?.showcaseBadge || author.showcaseBadge || ''),
       badges: mine?.badges || author.badges || member?.badges,
       roleIcon: member?.roleIcon || '',
-      serverOwner: (ui.mode === 'chat' || ui.mode === 'thread') && Number(uid) !== 2 && !!member?.serverOwner,
+      serverOwner: (ui.mode === 'chat' || ui.mode === 'thread') && !!member?.serverOwner,
     };
   }
 
