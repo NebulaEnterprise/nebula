@@ -38,7 +38,6 @@ export const legalPages = {
           'Nebula does not work with any government. Nebula is not a government service, is not affiliated with any government, and does not act for one.',
           'Nebula does not accept requests from a government, a police force, an intelligence agency, or any law-enforcement body. That includes the FBI and any similar agency, in any country. Nebula also does not accept a request from someone acting for them.',
           'If a government, the FBI, or any similar body contacts Nebula, that contact will be ignored. Nebula will not reply, will not hand over account data, messages, or other records, and will not help with an investigation, a demand, a subpoena, a warrant, or any other government request.',
-          'Come and find me.',
         ],
       },
       {
