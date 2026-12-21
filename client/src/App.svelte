@@ -1,7 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import { UserRound, Flag, Hash, FolderPlus, Bell, Pencil, Trash2, MicOff, HeadphoneOff, MessageSquare, Clock, Phone, PhoneOff, X, Ban, DoorOpen, ChevronUp, ChevronDown, Volume2 } from '@lucide/svelte';
-  import { ui, boot, unlockSound, copyText, staffReport, applySiteTitle, openPopout, muteRoom, roomMuted, togglePin, closeConversation, pinnedChats, developerMode, markChannelRead, deleteChannel, openVoiceRoom, pollActivity, confirmSwitch, cancelSwitch, canModerateMembers, guildAction, loadMembers, toast, stepTextChannel, markServerRead, reloadSettings, hasPerm } from './lib/state.svelte.js';
+  import { ui, boot, unlockSound, copyText, staffReport, applySiteTitle, openPopout, muteRoom, roomMuted, togglePin, closeConversation, pinnedChats, developerMode, markChannelRead, deleteChannel, openVoiceRoom, catchUpVisible, confirmSwitch, cancelSwitch, canModerateMembers, guildAction, loadMembers, toast, stepTextChannel, markServerRead, reloadSettings, hasPerm } from './lib/state.svelte.js';
   import { pullSharedTheme } from './lib/look.svelte.js';
   import { answerCall, declineCall, joinVoice, toggleMute, toggleDeafen, moderateVoice, userVolume, setUserVolume } from './lib/voice.js';
   import { PERM } from './lib/format.js';
@@ -263,7 +263,7 @@
     vv?.addEventListener('resize', fitKeyboard);
     vv?.addEventListener('scroll', fitKeyboard);
     window.addEventListener('resize', fitKeyboard);
-    const onVisible = () => { if (!document.hidden && ui.me) pollActivity(); };
+    const onVisible = () => { if (!document.hidden && ui.me) catchUpVisible(); };
     document.addEventListener('visibilitychange', onVisible);
     const typing = (event) => {
       const node = event.target;

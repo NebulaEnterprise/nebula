@@ -8079,6 +8079,7 @@ app.post('/api/servers/:id/action', auth, (req, res) => {
     g.members[req.user.id].nick = nick;
     audit(g, req.user, nick ? 'set their nickname to ' + nick : 'cleared their nickname');
     saveGuilds();
+    touchProfiles();
     return res.json({ ok: true });
   }
   if (type === 'ping-toggle') {
@@ -8092,6 +8093,7 @@ app.post('/api/servers/:id/action', auth, (req, res) => {
     if (mem.roles.includes(roleId)) mem.roles = mem.roles.filter((id) => id !== roleId);
     else mem.roles.push(roleId);
     saveGuilds();
+    touchProfiles();
     return res.json({ ok: true, roles: mem.roles });
   }
   if (type === 'onboard') {
@@ -8104,6 +8106,7 @@ app.post('/api/servers/:id/action', auth, (req, res) => {
     });
     mem.onboarded = true;
     saveGuilds();
+    touchProfiles();
     return res.json({ ok: true });
   }
   if (type === 'leave') {
@@ -8215,6 +8218,7 @@ app.post('/api/servers/:id/action', auth, (req, res) => {
     else if (b.raid) g.raid.until = 0;
     audit(g, req.user, 'changed the server settings');
     saveGuilds();
+    touchProfiles();
     return res.json({ ok: true, settings: settingsView(g, req.user) });
   }
   if (type === 'lock') {
@@ -8222,6 +8226,7 @@ app.post('/api/servers/:id/action', auth, (req, res) => {
     g.lockedUntil = minutes ? Date.now() + minutes * 60000 : 0;
     audit(g, req.user, minutes ? 'locked the server for ' + minutes + ' minutes' : 'unlocked the server');
     saveGuilds();
+    touchProfiles();
     return res.json({ ok: true, lockedUntil: g.lockedUntil });
   }
   if (type === 'category') {
@@ -8234,6 +8239,7 @@ app.post('/api/servers/:id/action', auth, (req, res) => {
     g.categoryOrder = sectionOrder(g);
     audit(g, req.user, 'created the category ' + name);
     saveGuilds();
+    touchProfiles();
     return res.json({ ok: true, category: cat });
   }
   if (type === 'category-delete') {
@@ -8245,6 +8251,7 @@ app.post('/api/servers/:id/action', auth, (req, res) => {
     (g.channels || []).forEach((c) => { if (String(c.categoryId) === categoryId) c.categoryId = ''; });
     audit(g, req.user, 'deleted the category ' + (removed && removed.name ? removed.name : categoryId));
     saveGuilds();
+    touchProfiles();
     return res.json({ ok: true });
   }
   if (type === 'category-move') {
@@ -8258,12 +8265,14 @@ app.post('/api/servers/:id/action', auth, (req, res) => {
     order[next] = tmp;
     g.categoryOrder = order;
     saveGuilds();
+    touchProfiles();
     return res.json({ ok: true, categoryOrder: order });
   }
   if (type === 'category-order') {
     const order = sectionOrder(g, req.body.ids);
     g.categoryOrder = order;
     saveGuilds();
+    touchProfiles();
     return res.json({ ok: true, categoryOrder: order });
   }
   if (type === 'set-category') {
@@ -8273,6 +8282,7 @@ app.post('/api/servers/:id/action', auth, (req, res) => {
     if (categoryId && !(g.categories || []).some((c) => c.id === categoryId)) return res.status(400).json({ error: 'Category not found' });
     ch.categoryId = categoryId;
     saveGuilds();
+    touchProfiles();
     return res.json({ ok: true });
   }
   if (type === 'move-channel') {
@@ -8285,6 +8295,7 @@ app.post('/api/servers/:id/action', auth, (req, res) => {
     g.channels[next] = tmp;
     if (req.body.categoryId != null) g.channels[next].categoryId = String(req.body.categoryId);
     saveGuilds();
+    touchProfiles();
     return res.json({ ok: true });
   }
   if (type === 'emoji' || type === 'sticker') {
@@ -8294,6 +8305,7 @@ app.post('/api/servers/:id/action', auth, (req, res) => {
       if (type === 'emoji') g.emoji = g.emoji.filter((e) => e.id !== req.body.id);
       else g.stickers = g.stickers.filter((e) => e.id !== req.body.id);
       saveGuilds();
+      touchProfiles();
       return res.json({ ok: true });
     }
     if (list.length >= cap) return res.status(400).json({ error: 'Limit reached' });
@@ -8303,12 +8315,14 @@ app.post('/api/servers/:id/action', auth, (req, res) => {
     list.push({ id: uuidv4(), name, url });
     audit(g, req.user, 'uploaded a ' + type + ' :' + name + ':');
     saveGuilds();
+    touchProfiles();
     return res.json({ ok: true });
   }
   if (type === 'event') {
     if (req.body.remove) {
       g.events = g.events.filter((e) => e.id !== req.body.id);
       saveGuilds();
+      touchProfiles();
       return res.json({ ok: true });
     }
     const title = clip(req.body.title, 80).trim();
@@ -8317,6 +8331,7 @@ app.post('/api/servers/:id/action', auth, (req, res) => {
     g.events = g.events.slice(0, 30);
     audit(g, req.user, 'created the event ' + title);
     saveGuilds();
+    touchProfiles();
     return res.json({ ok: true });
   }
   if (type === 'kick' || type === 'ban') {
@@ -8344,6 +8359,7 @@ app.post('/api/servers/:id/action', auth, (req, res) => {
     mem.timeoutUntil = minutes ? Date.now() + minutes * 60000 : 0;
     audit(g, req.user, minutes ? 'timed out a member' : 'cleared a timeout');
     saveGuilds();
+    touchProfiles();
     return res.json({ ok: true });
   }
   if (type === 'nick-other') {
@@ -8352,6 +8368,7 @@ app.post('/api/servers/:id/action', auth, (req, res) => {
     mem.nick = clip(req.body.nick, 32);
     audit(g, req.user, 'changed a nickname');
     saveGuilds();
+    touchProfiles();
     return res.json({ ok: true });
   }
   if (type === 'report') {

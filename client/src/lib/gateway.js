@@ -170,6 +170,17 @@ export function connectGateway() {
   started = true;
   downSince = Date.now();
   open();
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden || !started) return;
+      if (!socket || socket.readyState === 2 || socket.readyState === 3) {
+        retry = 1000;
+        open();
+        return;
+      }
+      if (socket.readyState === 1) send({ op: 1, d: seq || null });
+    });
+  }
 }
 
 export function reconnectGateway() {

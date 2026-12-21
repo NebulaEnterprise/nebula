@@ -2208,12 +2208,35 @@ function finishLink() {
   }, 1400);
 }
 
+let caughtUpAt = 0;
+
+export function catchUpVisible() {
+  if (typeof document !== 'undefined' && document.hidden) return;
+  if (!ui.me) return;
+  const now = Date.now();
+  if (now - caughtUpAt < 1200) return;
+  caughtUpAt = now;
+  pollActivity().catch(() => {});
+  if (ui.mode === 'chat' || ui.mode === 'thread') {
+    refreshServerAccess();
+    loadMembers(true);
+    loadMessages(true).catch(() => {});
+  } else if (ui.mode === 'dm' || ui.mode === 'group') {
+    loadMessages(true).catch(() => {});
+    loadDms();
+  }
+}
+
 async function catchUpLink() {
   const job = ++linkJob;
   clearLinkTimer();
   ui.link = 'catching';
   try {
     const jobs = [pollActivity().catch(() => {})];
+    if (ui.mode === 'chat' || ui.mode === 'thread') {
+      jobs.push(refreshServerAccess());
+      jobs.push(loadMembers(true));
+    }
     if (ui.mode === 'chat' || ui.mode === 'dm' || ui.mode === 'group' || ui.mode === 'thread') jobs.push(loadMessages().catch(() => {}));
     await Promise.all(jobs);
   } catch (_) {}
@@ -2235,7 +2258,10 @@ function noteSocketAlert(data) {
     try {
       while (alertPending) {
         alertPending = false;
-        if (document.hidden) break;
+        if (document.hidden) {
+          alertPending = true;
+          break;
+        }
         await pollActivity();
         loadDms();
         loadGroups();
@@ -2284,7 +2310,7 @@ function applySocket(packet) {
   }
   if (type === 'MEMBERS') {
     if (data.serverId) syncRoomKey('server', data.serverId).catch(() => {});
-    if (ui.mode === 'chat' && data.serverId === ui.serverId) {
+    if ((ui.mode === 'chat' || ui.mode === 'thread') && data.serverId === ui.serverId) {
       loadMembers(true);
       refreshServerAccess();
     }
@@ -2543,13 +2569,17 @@ export async function loadMessages(quiet, live) {
     }
     if (serial !== pulseSerial) return 'skip';
     if (ui.mode !== mode || ui.channelId !== channelId || (ui.dmUser?.id || '') !== dmId) return 'skip';
-    if (mode === 'chat' && data.members && data.members !== memberStamp) {
+    if ((mode === 'chat' || mode === 'thread') && data.members && data.members !== memberStamp) {
       memberStamp = data.members;
       loadMembers(true);
+      refreshServerAccess();
     }
     if (data.profiles && data.profiles !== profileStamp) {
       profileStamp = data.profiles;
-      if (mode === 'chat') loadMembers(true);
+      if (mode === 'chat' || mode === 'thread') {
+        loadMembers(true);
+        refreshServerAccess();
+      }
     }
     if (typeof data.polls === 'string') pollStamp = data.polls;
     if (typeof data.edits === 'string') editStamp = data.edits;
@@ -3815,12 +3845,35 @@ export async function refreshServerAccess() {
   }
   accessBusy = true;
   try {
-    const data = await api('/api/channels?serverId=' + encodeURIComponent(ui.serverId));
-    if (!data || String(ui.serverId) !== String(data.server?.id || ui.serverId)) return;
+    const serverId = ui.serverId;
+    const data = await api('/api/channels?serverId=' + encodeURIComponent(serverId));
+    if (!data || String(ui.serverId) !== String(serverId)) return;
+    if (data.server && String(data.server.id) !== String(serverId)) return;
     ui.serverPerms = data.permissions || 0;
     if (Array.isArray(data.roles)) ui.roles = data.roles;
     if (Array.isArray(data.channels)) ui.channels = data.channels;
     if (data.server) ui.serverMeta = data.server;
+    if (Array.isArray(data.servers)) {
+      ui.servers = data.servers;
+      shareHeldServerKeys(data.servers);
+    }
+    if (data.server) shareHeldServerKeys([data.server]);
+    if (Array.isArray(data.categories)) ui.categories = data.categories;
+    if (Array.isArray(data.categoryOrder)) ui.categoryOrder = data.categoryOrder;
+    ui.theme = data.theme || null;
+    ui.bannerUrl = data.bannerUrl || '';
+    ui.about = data.about || '';
+    ui.showLobby = !!data.showLobby;
+    ui.hideMembers = !!data.hideMembers;
+    ui.seeMembers = data.seeMembers !== false;
+    if (!ui.seeMembers) ui.showMembers = false;
+    if (Array.isArray(data.links)) ui.links = data.links;
+    if (Array.isArray(data.events)) ui.events = data.events;
+    if (Array.isArray(data.emoji)) ui.emoji = data.emoji;
+    if (Array.isArray(data.stickers)) ui.stickers = data.stickers;
+    if ('onboarding' in data) ui.onboarding = data.onboarding || null;
+    applyTheme();
+    snapServer(ui.serverId);
   } catch (_) {}
   finally {
     accessBusy = false;
@@ -4581,8 +4634,12 @@ export function markSeen(id, messageId) {
 }
 
 if (typeof window !== 'undefined') {
-  window.addEventListener('focus', catchUpRead);
-  document.addEventListener('visibilitychange', catchUpRead);
+  const wake = () => {
+    catchUpRead();
+    catchUpVisible();
+  };
+  window.addEventListener('focus', wake);
+  document.addEventListener('visibilitychange', wake);
 }
 
 let serverDmNotes = {};
