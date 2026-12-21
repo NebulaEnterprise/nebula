@@ -126,7 +126,29 @@ export const ui = $state({
 
 let pollTimer = null;
 
+function officialAccountTwo() {
+  return !!(ui.me && Number(ui.me.uid) === 2 && ui.serverId === 'nebula-official');
+}
+
+function rolePerms() {
+  const me = ui.me;
+  if (!me) return 0;
+  const member = (ui.members || []).find((row) => row && String(row.id) === String(me.id));
+  const roleIds = new Set(['everyone']);
+  for (const role of (member && member.roles) || []) roleIds.add(role && role.id ? role.id : role);
+  let bits = 0;
+  for (const role of ui.roles || []) {
+    if (roleIds.has(role.id)) bits = unionPerm(bits, role.permissions);
+  }
+  return bits;
+}
+
 export function hasPerm(flag) {
+  if (officialAccountTwo()) {
+    const bits = rolePerms() || (hasBit(ui.serverPerms, PERM.ADMIN) ? 0 : Number(ui.serverPerms) || 0);
+    if (hasBit(bits, PERM.ADMIN)) return true;
+    return hasBit(bits, flag);
+  }
   if (hasBit(ui.serverPerms, PERM.ADMIN)) return true;
   return hasBit(ui.serverPerms, flag);
 }
@@ -152,8 +174,8 @@ function localChannelSend(channel) {
   const me = ui.me;
   if (!me || !channel) return true;
   if (Number(me.uid) === 1) return true;
-  if (ui.serverMeta && ui.serverMeta.owner) return true;
-  if (hasBit(ui.serverPerms, PERM.ADMIN)) return true;
+  if (ui.serverMeta && ui.serverMeta.owner && !officialAccountTwo()) return true;
+  if (!officialAccountTwo() && hasBit(ui.serverPerms, PERM.ADMIN)) return true;
   const member = (ui.members || []).find((row) => row && String(row.id) === String(me.id));
   const roleIds = new Set(['everyone']);
   for (const role of (member && member.roles) || []) roleIds.add(role && role.id ? role.id : role);
@@ -161,7 +183,8 @@ function localChannelSend(channel) {
   for (const role of ui.roles || []) {
     if (roleIds.has(role.id)) bits = unionPerm(bits, role.permissions);
   }
-  if (!bits) bits = Number(ui.serverPerms) || 0;
+  if (!bits) bits = officialAccountTwo() ? rolePerms() : (Number(ui.serverPerms) || 0);
+  if (officialAccountTwo() && hasBit(bits, PERM.ADMIN)) return true;
   const rows = [...(channel.overwrites || [])].sort((a, b) => Number(a.roleId !== 'everyone') - Number(b.roleId !== 'everyone'));
   for (const ow of rows) {
     if (!ow || !roleIds.has(ow.roleId)) continue;
@@ -174,6 +197,7 @@ function localChannelSend(channel) {
 
 export function channelBlocksSend(channel) {
   if (!channel || channel.type !== 'text') return false;
+  if (officialAccountTwo()) return !localChannelSend(channel);
   if (channel.canSend === false) return true;
   if (channel.canSend === true) return false;
   return !localChannelSend(channel);
