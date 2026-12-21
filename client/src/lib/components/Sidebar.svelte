@@ -307,6 +307,7 @@
         {@const cat = section.fixed ? { id: '' } : section}
         {@const texts = section.fixed === 'voice' ? [] : channelsIn(cat, 'text')}
         {@const voices = section.fixed === 'text' ? [] : channelsIn(cat, 'voice')}
+        {#if !section.fixed || texts.length || voices.length}
         <div class="cat-block" class:drop-before={dropId === 'before:' + section.id} class:drop-after={dropId === 'after:' + section.id} class:dragging={dragCat === section.id} ondragover={(e) => dragCatOver(e, section)} ondrop={(e) => dragCatDrop(e, section)}>
           <div class="cat" draggable={canChannels} ondragstart={(e) => dragCatStart(e, section)} ondragend={() => { dragCat = ''; dropId = ''; }} oncontextmenu={(e) => openChannelMenu(e, { categoryId: section.id, fixed: section.fixed })}>
             <span>{section.fixed === 'text' ? t('text channels') : section.fixed === 'voice' ? t('voice channels') : section.name}</span>
@@ -386,6 +387,7 @@
               {/if}
             {/each}
         </div>
+        {/if}
       {/each}
     </div>
   {:else}

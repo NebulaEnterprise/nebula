@@ -1488,6 +1488,85 @@ function officialChannels() {
   ];
 }
 
+const OFFICIAL_LAYOUT = [
+  { id: 'cat-getting-started', name: 'GETTING STARTED', channels: [
+    { id: 'welcome', name: 'welcome', type: 'text', topic: 'Start here' },
+    { id: 'rules', name: 'rules', type: 'text', topic: 'Server rules' },
+    { id: 'announcements', name: 'announcements', type: 'text', topic: 'Official news' },
+    { id: 'introductions', name: 'introductions', type: 'text', topic: 'Introduce yourself' },
+  ] },
+  { id: 'cat-nebula', name: 'NEBULA', channels: [
+    { id: 'updates', name: 'updates', type: 'text', topic: 'Nebula updates' },
+    { id: 'changelog', name: 'changelog', type: 'text', topic: 'What changed' },
+    { id: 'sneak-peeks', name: 'sneak-peeks', type: 'text', topic: 'Coming soon' },
+    { id: 'known-issues', name: 'known-issues', type: 'text', topic: 'Known issues' },
+  ] },
+  { id: 'cat-community', name: 'COMMUNITY', channels: [
+    { id: 'general', name: 'general', type: 'text', topic: 'Welcome to Nebula Official' },
+    { id: 'media', name: 'media', type: 'text', topic: 'Photos and videos' },
+    { id: 'showcase', name: 'showcase', type: 'text', topic: 'Show off your stuff' },
+    { id: 'off-topic', name: 'off-topic', type: 'text', topic: 'Anything else' },
+  ] },
+  { id: 'cat-help', name: 'HELP & FEEDBACK', channels: [
+    { id: 'help', name: 'help', type: 'text', topic: 'Ask for help' },
+    { id: 'bug-reports', name: 'bug-reports', type: 'text', topic: 'Report a bug' },
+    { id: 'suggestions', name: 'suggestions', type: 'text', topic: 'Suggest an improvement' },
+  ] },
+  { id: 'cat-voice', name: 'VOICE CHANNELS', channels: [
+    { id: 'voice-lobby', name: 'Lobby', type: 'voice', topic: '' },
+    { id: 'voice-gaming', name: 'Gaming', type: 'voice', topic: '' },
+    { id: 'voice-music', name: 'Music', type: 'voice', topic: '' },
+    { id: 'voice-afk', name: 'AFK', type: 'voice', topic: '' },
+  ] },
+];
+
+function channelKey(name) {
+  return String(name || '').trim().toLowerCase().replace(/\s+/g, '-');
+}
+
+function applyOfficialLayout(g) {
+  if (!g || g.id !== OFFICIAL_ID || Number(g.layoutRev) >= 1) return false;
+  if (!Array.isArray(g.categories)) g.categories = [];
+  if (!Array.isArray(g.channels)) g.channels = [];
+  const used = new Set();
+  const ordered = [];
+  const catIds = [];
+  for (const group of OFFICIAL_LAYOUT) {
+    const want = group.name.toLowerCase();
+    let cat = g.categories.find((row) => row && String(row.name || '').trim().toLowerCase() === want);
+    if (!cat) {
+      const id = g.categories.some((row) => row && row.id === group.id) ? uuidv4() : group.id;
+      cat = { id, name: group.name };
+      g.categories.push(cat);
+    }
+    catIds.push(cat.id);
+    for (const spec of group.channels) {
+      let channel = g.channels.find((row) => row && !used.has(row.id) && row.type === spec.type && channelKey(row.name) === channelKey(spec.name));
+      if (!channel) {
+        const id = g.channels.some((row) => row && row.id === spec.id) ? uuidv4() : spec.id;
+        channel = { id, name: spec.name, type: spec.type, topic: spec.topic || '', overwrites: [], categoryId: cat.id };
+        g.channels.push(channel);
+      }
+      channel.categoryId = cat.id;
+      used.add(channel.id);
+      ordered.push(channel);
+    }
+  }
+  const community = g.categories.find((row) => row && catIds.includes(row.id) && String(row.name || '').trim().toLowerCase() === 'community');
+  const voice = g.categories.find((row) => row && catIds.includes(row.id) && String(row.name || '').trim().toLowerCase() === 'voice channels');
+  for (const channel of g.channels) {
+    if (!channel || used.has(channel.id)) continue;
+    if (!channel.categoryId && channel.type === 'text' && community) channel.categoryId = community.id;
+    if (!channel.categoryId && channel.type === 'voice' && voice) channel.categoryId = voice.id;
+    ordered.push(channel);
+  }
+  g.channels = ordered;
+  const rest = (Array.isArray(g.categoryOrder) ? g.categoryOrder : []).filter((id) => id && id !== 'text' && id !== 'voice' && !catIds.includes(id));
+  g.categoryOrder = catIds.concat(rest);
+  g.layoutRev = 1;
+  return true;
+}
+
 function everyoneRole() {
   return { id: 'everyone', name: '@everyone', color: '#99aab5', permissions: PERM.VIEW | PERM.SEND | PERM.INVITE, position: 0 };
 }
@@ -1624,6 +1703,7 @@ function ensureGuilds() {
     return u && Number(u.uid) === 1;
   });
   for (const srv of Object.values(guilds.servers)) hydrateGuild(srv);
+  if (applyOfficialLayout(g)) touchProfiles();
   for (const role of g.roles) {
     if (role.id !== 'everyone' && role.id !== 'here') continue;
     role.mentionBy = Array.isArray(role.mentionBy) ? role.mentionBy : [];
