@@ -314,12 +314,7 @@
               <button class="cat-add" title="Create channel" onclick={() => (ui.dialog = section.fixed === 'voice' ? { kind: 'channel', voice: true } : section.fixed === 'text' ? { kind: 'channel', voice: false } : { kind: 'channel', categoryId: section.id })}><Plus size={16} /></button>
             {/if}
           </div>
-        {#if texts.length || (!section.fixed && voices.length === 0)}
-            {#if !section.fixed}
-            <div class="cat" oncontextmenu={(e) => openChannelMenu(e, { categoryId: section.id })}>
-              <span>{t('text')}</span>
-            </div>
-            {/if}
+        {#if texts.length}
             {#each texts as ch}
               {@const note = ui.activity.channels[ch.id]}
               <div class="channel" class:on={ui.channelId === ch.id} class:unread={!!note && ui.channelId !== ch.id} class:drop-target={dropId === ch.id} class:dragging={dragId === ch.id} draggable={canServer} ondragstart={(e) => dragStart(e, ch)} ondragover={(e) => dragOver(e, ch)} ondrop={(e) => dragDrop(e, ch)} ondragend={dragEnd} oncontextmenu={(e) => openChannelMenu(e, { channel: ch })}>
@@ -340,11 +335,6 @@
                 {/if}
               </div>
             {/each}
-          {/if}
-          {#if voices.length && !section.fixed}
-            <div class="cat" oncontextmenu={(e) => openChannelMenu(e, { categoryId: section.id })}>
-              <span>{t('voice')}</span>
-            </div>
           {/if}
             {#each voices as ch}
               {@const roomPeople = ui.voiceRooms[ch.id] || []}
