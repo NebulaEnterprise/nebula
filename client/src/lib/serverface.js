@@ -1,6 +1,6 @@
 import { look, myAccent } from './look.svelte.js';
 
-const LOOK_ART = ['./look/sky.jpg', './look/planet.jpg', './look/planets.jpg', './look/cat.jpg', './look/moon.png'];
+const LOOK_ART = ['./sky.jpg', './planet.jpg', './planets.jpg', './cat.jpg', './moon.jpg'];
 let lookQueued = false;
 
 export function preloadLook() {

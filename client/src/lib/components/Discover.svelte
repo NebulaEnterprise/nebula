@@ -81,7 +81,7 @@
       </label>
     </header>
     <button type="button" class="feature" onclick={openFirst}>
-      <img src="./look/cat.jpg" alt="" decoding="async" fetchpriority="high" />
+      <img src="./cat.jpg" alt="" decoding="async" fetchpriority="high" />
       <span>
         <em><Star size={14} /> Featured</em>
         <strong>Join the Nebula community</strong>
@@ -148,7 +148,7 @@
       {/if}
     </div>
     <div class="make">
-      <img src="./look/planet.jpg" alt="" decoding="async" />
+      <img src="./planet.jpg" alt="" decoding="async" />
       <strong><Star size={14} /> Create your own server</strong>
       <p>Build a community, chat, and grow together.</p>
       <button type="button" class="hub-create" onclick={add}><Plus size={16} /> Create server</button>

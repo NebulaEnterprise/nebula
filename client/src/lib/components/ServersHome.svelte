@@ -54,7 +54,7 @@
             {@const face = serverFace(server)}
             <button type="button" class="hub-card" onclick={() => openServer(server.id)}>
               <span class="hub-banner">
-                <img src="./look/sky.jpg" alt="" decoding="async" />
+                <img src="./sky.jpg" alt="" decoding="async" />
                 <span class="hub-face" style="--srv:{face.color}">
                   {#if face.image}<Photo url={face.image} fill />{:else}{face.mark}{/if}
                 </span>
@@ -94,14 +94,14 @@
       <div class="hub-label">Discover servers <button type="button" class="hub-see" onclick={showDiscover}>See all</button></div>
       <div class="hub-promos">
         <button type="button" class="hub-promo" onclick={showDiscover}>
-          <img src="./look/planets.jpg" alt="" decoding="async" />
+          <img src="./planets.jpg" alt="" decoding="async" />
           <span>
             <strong>Explore new communities</strong>
             <em>Browse Discover</em>
           </span>
         </button>
         <button type="button" class="hub-promo" onclick={showDiscover}>
-          <img src="./look/cat.jpg" alt="" decoding="async" />
+          <img src="./cat.jpg" alt="" decoding="async" />
           <span>
             <strong>Find your people on Nebula</strong>
             <em>Explore now</em>
@@ -111,7 +111,7 @@
     </section>
   </div>
   <aside class="hub-aside">
-    <img class="hub-moon" src="./look/moon.png" alt="" decoding="async" />
+    <img class="hub-moon" src="./moon.jpg" alt="" decoding="async" />
     <h2>Create your own server</h2>
     <p>Build a community, chat, and grow together.</p>
     <button type="button" class="hub-create" onclick={add}><Users size={16} /> Create a Server</button>
