@@ -3,9 +3,21 @@
 </script>
 
 <script>
+  import { BadgeCheck, ChevronRight, Compass, Gamepad2, GraduationCap, Hash, LogIn, MessageSquare, Music, Plus, Star, Users } from '@lucide/svelte';
   import { api } from '../api.js';
   import { openServer, toast } from '../state.svelte.js';
+  import { cleanDiscoverTags, discoverTagLabel } from '../format.js';
   import Photo from './Photo.svelte';
+
+  const CHIP_ICONS = {
+    chat: MessageSquare,
+    gaming: Gamepad2,
+    anime: Star,
+    music: Music,
+    tech: Compass,
+    social: Users,
+    education: GraduationCap,
+  };
 
   let { slug = '' } = $props();
   let card = $state(null);
@@ -33,6 +45,17 @@
     return () => { stop = true; };
   });
 
+  const blurb = $derived(String(card?.about || card?.tagline || '').replace(/\s+/g, ' ').trim());
+  const chips = $derived.by(() => {
+    const tags = cleanDiscoverTags(card?.tags);
+    const rows = [{ id: 'chat', label: 'Chat', icon: MessageSquare }];
+    for (const tag of tags) {
+      if (rows.length >= 3) break;
+      rows.push({ id: tag, label: discoverTagLabel(tag), icon: CHIP_ICONS[tag] || Hash });
+    }
+    return { rows, more: tags.length > 2 };
+  });
+
   async function join() {
     if (!card || joining) return;
     if (card.joined && card.serverId) {
@@ -45,6 +68,7 @@
       if (data.pending) toast('Request sent. An owner has to accept you.');
       else if (data.server) {
         card = { ...card, joined: true, serverId: data.server.id, members: Math.max(card.members, 1) };
+        loaded.set(String(slug || '').toLowerCase(), Promise.resolve(card));
         await openServer(data.server.id);
       }
     } catch (err) {
@@ -57,23 +81,44 @@
 
 {#if card}
   <article class="invite-card">
-    <div class="invite-banner" style="background:{card.color || '#5865f2'}">
-      {#if card.bannerUrl}<Photo url={card.bannerUrl} fill />{/if}
+    <div class="invite-hero" style="background:{card.color || '#7c4dff'}">
+      {#if card.bannerUrl}
+        <Photo url={card.bannerUrl} fill />
+      {:else}
+        <img src="./planet.jpg" alt="" />
+      {/if}
     </div>
-    <div class="invite-face" style="background:{card.color || '#5865f2'}">
-      {#if card.iconUrl}<Photo url={card.iconUrl} />{:else}{card.icon || '?'}{/if}
+    <div class="invite-body">
+      <div class="invite-head">
+        <span class="invite-face" style="background:{card.color || '#7c4dff'}">
+          {#if card.iconUrl}<Photo url={card.iconUrl} fill />{:else}{card.icon || '?'}{/if}
+        </span>
+        <div class="invite-names">
+          <strong>
+            {card.name}
+            {#if card.official}<BadgeCheck size={16} />{/if}
+          </strong>
+          {#if blurb}<p class="invite-about">{blurb}</p>{/if}
+        </div>
+      </div>
+      <div class="invite-stats">
+        <span><i class:on={card.online > 0}></i> {card.online} Online</span>
+        <em></em>
+        <span><Users size={14} /> {card.members} {card.members === 1 ? 'Member' : 'Members'}</span>
+      </div>
+      <div class="invite-chips">
+        {#each chips.rows as chip (chip.id)}
+          {@const Icon = chip.icon}
+          <span><Icon size={13} strokeWidth={2.2} /> {chip.label}</span>
+        {/each}
+        {#if chips.more}<span><Plus size={13} strokeWidth={2.2} /> More</span>{/if}
+      </div>
+      <button type="button" class="invite-join" disabled={joining} onclick={join}>
+        <LogIn size={16} />
+        <b>{joining ? 'Joining…' : card.joined ? 'Open' : 'Join Server'}</b>
+        <ChevronRight size={16} />
+      </button>
     </div>
-    <div class="invite-copy">
-      <strong>{card.name}</strong>
-      <p>
-        <i class:on={card.online > 0}></i>
-        <span>{card.online} Online</span>
-        <span>{card.members} {card.members === 1 ? 'Member' : 'Members'}</span>
-      </p>
-    </div>
-    <button type="button" class="invite-join" disabled={joining} onclick={join}>
-      {joining ? 'Joining…' : card.joined ? 'Open' : 'Join'}
-    </button>
   </article>
 {:else if missing}
   <p class="invite-missing">Invite expired</p>
