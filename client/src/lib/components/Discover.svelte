@@ -1,13 +1,25 @@
 <script>
-  import { ChevronLeft, Compass, Flame, Gamepad2, GraduationCap, LayoutGrid, Music, Plus, Search, Star, Users } from '@lucide/svelte';
+  import { ArrowRight, ArrowUp, BadgeCheck, ChevronLeft, Compass, Flame, LayoutGrid, Pin, Search } from '@lucide/svelte';
   import { ui, openServer } from '../state.svelte.js';
-  import { memberLine, serverFace } from '../serverface.js';
-  import { DISCOVER_PRESET_IDS, cleanDiscoverTags, discoverTagLabel } from '../format.js';
+  import {
+    isPinnedServer,
+    memberCountOf,
+    memberLine,
+    pinnedServerIds,
+    serverBlurb,
+    serverFace,
+    togglePinnedServer,
+  } from '../serverface.js';
   import { api, primeMedia } from '../api.js';
   import Photo from './Photo.svelte';
 
   let listed = $state([]);
   let ready = $state(false);
+  let q = $state('');
+  let grid = $state(false);
+  let pinTick = $state(0);
+  let scroller = $state(null);
+  let showTop = $state(false);
 
   $effect(() => {
     let stop = false;
@@ -15,10 +27,39 @@
     api('/api/discover').then((data) => {
       if (stop) return;
       listed = (data.servers || []).filter((server) => server && server.discover !== false);
-      primeMedia(listed.map((server) => server.iconUrl).filter(Boolean));
+      primeMedia(listed.flatMap((server) => [server.iconUrl, server.bannerUrl]).filter(Boolean));
       ready = true;
     }).catch(() => { if (!stop) ready = true; });
     return () => { stop = true; };
+  });
+
+  function blob(server) {
+    return ((server.name || '') + ' ' + (server.tagline || '') + ' ' + (server.about || '') + ' ' + (server.topic || '') + ' ' + (Array.isArray(server.tags) ? server.tags.join(' ') : '')).toLowerCase();
+  }
+
+  const filtered = $derived.by(() => {
+    const query = q.trim().toLowerCase();
+    const rows = listed.slice().sort((a, b) => memberCountOf(b) - memberCountOf(a) || String(a.name || '').localeCompare(String(b.name || '')));
+    if (!query) return rows;
+    return rows.filter((server) => blob(server).includes(query) || (server.name || '').toLowerCase().includes(query));
+  });
+
+  const pinned = $derived.by(() => {
+    pinTick;
+    const rows = filtered;
+    const pins = pinnedServerIds();
+    if (pins) {
+      const byId = new Map(rows.map((server) => [String(server.id), server]));
+      return pins.map((id) => byId.get(id)).filter(Boolean);
+    }
+    const official = rows.filter((server) => server.official);
+    const rest = rows.filter((server) => !server.official);
+    return [...official, ...rest].slice(0, 4);
+  });
+
+  const rest = $derived.by(() => {
+    const ids = new Set(pinned.map((server) => String(server.id)));
+    return filtered.filter((server) => !ids.has(String(server.id)));
   });
 
   async function joinListed(server) {
@@ -29,145 +70,140 @@
     await openServer(server.id);
   }
 
-  let q = $state('');
-  let cat = $state('all');
-  const cats = [
-    ['all', 'All', LayoutGrid],
-    ['gaming', 'Gaming', Gamepad2],
-    ['anime', 'Anime', Star],
-    ['music', 'Music', Music],
-    ['tech', 'Tech', Compass],
-    ['social', 'Social', Users],
-    ['education', 'Education', GraduationCap],
-    ['other', 'Other', Plus],
-  ];
-  function blob(server) {
-    return ((server.name || '') + ' ' + (server.tagline || '') + ' ' + (server.about || '') + ' ' + (server.topic || '')).toLowerCase();
+  function pin(server, event) {
+    event.stopPropagation();
+    event.preventDefault();
+    const seed = pinnedServerIds();
+    if (!seed) {
+      const current = pinned.map((row) => String(row.id));
+      localStorage.setItem('nebula-pinned-servers', JSON.stringify(current));
+    }
+    togglePinnedServer(server.id);
+    pinTick += 1;
   }
 
-  function tagsOf(server) {
-    return cleanDiscoverTags(server?.tags);
+  function onScroll(event) {
+    showTop = event.currentTarget.scrollTop > 180;
   }
 
-  function blurb(server) {
-    return String(server?.about || server?.tagline || '').replace(/\s+/g, ' ').trim();
+  function toTop() {
+    scroller?.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  const list = $derived.by(() => {
-    const query = q.trim().toLowerCase();
-    return listed.filter((server) => {
-      const tags = tagsOf(server);
-      const text = blob(server) + ' ' + tags.join(' ');
-      if (query && !text.includes(query) && !(server.name || '').toLowerCase().includes(query)) return false;
-      if (cat === 'all') return true;
-      if (cat === 'other') return !tags.some((tag) => DISCOVER_PRESET_IDS.has(tag));
-      return tags.includes(cat);
-    });
-  });
-
-  function add() {
-    ui.dialog = { kind: 'add-server' };
-  }
-
-  function openFirst() {
-    if (list[0]) openServer(list[0].id);
-    else add();
+  function mine(server) {
+    return (ui.servers || []).some((row) => row.id === server.id);
   }
 </script>
 
 <div class="hub discover">
-  <div class="hub-main">
+  <div class="hub-main" bind:this={scroller} onscroll={onScroll}>
     <header class="hub-top">
       <button type="button" class="phone-back" title="Back" onclick={() => (ui.phone = 'browse')}><ChevronLeft size={22} /></button>
       <div>
         <h1><Compass size={22} /> Discover</h1>
-        <p>Find communities you already belong to, and start a new one.</p>
+        <p>Your communities, all in one place.</p>
       </div>
-      <label class="hub-search slim">
+    </header>
+    <div class="disc-search">
+      <label class="hub-search">
         <Search size={16} />
         <input placeholder="Search servers..." bind:value={q} />
       </label>
-    </header>
-    <button type="button" class="feature" onclick={openFirst}>
-      <img src="./cat.jpg" alt="" decoding="async" fetchpriority="high" />
-      <span>
-        <em><Star size={14} /> Featured</em>
-        <strong>Join the Nebula community</strong>
-        <small>Open a server you are in, or create one of your own.</small>
-        <b>Explore now</b>
-      </span>
-    </button>
-    <div class="cat-row">
-      {#each cats as [id, label, Icon]}
-        <button type="button" class:on={cat === id} onclick={() => (cat = id)}><Icon size={14} /> {label}</button>
-      {/each}
+      <button type="button" class="disc-grid" class:on={grid} title={grid ? 'List view' : 'Grid view'} onclick={() => (grid = !grid)}>
+        <LayoutGrid size={18} />
+      </button>
     </div>
+
+    {#if pinned.length}
+      <section>
+        <div class="hub-label"><Pin size={15} /> Pinned Servers</div>
+        <div class="disc-pins">
+          {#each pinned as server (server.id)}
+            {@const face = serverFace(server)}
+            <button type="button" class="disc-pin" onclick={() => joinListed(server)}>
+              <span class="disc-pin-art" style="background:{face.color}">
+                {#if server.bannerUrl}<Photo url={server.bannerUrl} fill />{/if}
+              </span>
+              <span class="disc-pin-shade"></span>
+              <span
+                class="disc-pin-star"
+                class:on={isPinnedServer(server.id, pinnedServerIds() || pinned.map((row) => String(row.id)))}
+                title="Unpin"
+                onclick={(event) => pin(server, event)}
+              ><Pin size={14} /></span>
+              <span class="disc-pin-meta">
+                <span class="hub-mini" style="--srv:{face.color}">
+                  {#if face.image}<Photo url={face.image} fill />{:else}{face.mark}{/if}
+                </span>
+                <span>
+                  <strong>{server.name}{#if server.official} <BadgeCheck size={14} />{/if}</strong>
+                  <small><i style="background:{face.color}"></i> {memberLine(server) || 'A community on Nebula'}</small>
+                </span>
+              </span>
+            </button>
+          {/each}
+        </div>
+      </section>
+    {/if}
+
     <section>
-      <div class="hub-label"><Flame size={15} /> Popular servers <button type="button" class="hub-see" onclick={() => (q = '', cat = 'all')}>See all</button></div>
+      <div class="hub-label"><Flame size={15} /> All Servers</div>
       {#if !ready}
         <div class="hub-empty">
           <strong>Loading servers…</strong>
           <p>Public servers will show up here.</p>
         </div>
-      {:else if list.length}
-        <div class="pop-grid">
-          {#each list as server (server.id)}
-            {@const face = serverFace(server)}
-            <article>
-              <span class="hub-mini lg" style="--srv:{face.color}">
-                {#if face.image}<Photo url={face.image} fill />{:else}{face.mark}{/if}
-              </span>
-              <strong>{server.name}</strong>
-              {#if blurb(server)}<p class="pop-about">{blurb(server)}</p>{/if}
-              {#if tagsOf(server).length}
-                <div class="pop-tags">
-                  {#each tagsOf(server).slice(0, 4) as tag}
-                    <em>{discoverTagLabel(tag)}</em>
-                  {/each}
-                </div>
+      {:else if rest.length || pinned.length}
+        {#if rest.length}
+          <div class={grid ? 'disc-pins' : 'disc-all'}>
+            {#each rest as server (server.id)}
+              {@const face = serverFace(server)}
+              {#if grid}
+                <button type="button" class="disc-pin" onclick={() => joinListed(server)}>
+                  <span class="disc-pin-art" style="background:{face.color}">
+                    {#if server.bannerUrl}<Photo url={server.bannerUrl} fill />{/if}
+                  </span>
+                  <span class="disc-pin-shade"></span>
+                  <span class="disc-pin-star" title="Pin" onclick={(event) => pin(server, event)}><Pin size={14} /></span>
+                  <span class="disc-pin-meta">
+                    <span class="hub-mini" style="--srv:{face.color}">
+                      {#if face.image}<Photo url={face.image} fill />{:else}{face.mark}{/if}
+                    </span>
+                    <span>
+                      <strong>{server.name}{#if server.official} <BadgeCheck size={14} />{/if}</strong>
+                      <small><i style="background:{face.color}"></i> {memberLine(server) || 'A community on Nebula'}</small>
+                    </span>
+                  </span>
+                </button>
+              {:else}
+                <button type="button" class="disc-row" onclick={() => joinListed(server)}>
+                  <span class="disc-thumb" style="background:{face.color}">
+                    {#if server.bannerUrl}<Photo url={server.bannerUrl} fill />{:else if face.image}<Photo url={face.image} fill />{/if}
+                  </span>
+                  <span>
+                    <strong>{server.name}{#if server.official} <BadgeCheck size={14} />{/if}</strong>
+                    <small><i style="background:{face.color}"></i> {memberLine(server) || (mine(server) ? 'Your server' : 'A community on Nebula')}</small>
+                  </span>
+                  <em class="disc-go" title={mine(server) ? 'Open' : 'Join'}><ArrowRight size={16} /></em>
+                </button>
               {/if}
-              <small>{memberLine(server) || 'A server you are in'}</small>
-              <button type="button" onclick={() => joinListed(server)}>{(ui.servers || []).some((row) => row.id === server.id) ? 'Open' : 'Join'}</button>
-            </article>
-          {/each}
-        </div>
+            {/each}
+          </div>
+        {:else}
+          <div class="hub-empty">
+            <strong>{q ? 'Nothing matches that search' : 'Pinned servers are above'}</strong>
+            <p>{q ? 'Try a different name or tag.' : 'Unpin a server to move it back here.'}</p>
+          </div>
+        {/if}
       {:else}
         <div class="hub-empty">
-          <strong>{q || cat !== 'all' ? 'Nothing in this category' : 'No servers to show yet'}</strong>
-          <p>Servers with discovery turned on show up here. You can also create one.</p>
-          <button type="button" class="hub-create" onclick={add}>Create a server</button>
+          <strong>{q ? 'Nothing matches that search' : 'No servers to show yet'}</strong>
+          <p>{q ? 'Try a different name or tag.' : 'Servers with discovery turned on show up here.'}</p>
         </div>
       {/if}
     </section>
   </div>
-  <aside class="hub-aside discover-side">
-    <div class="trend">
-      <div class="hub-label"><Flame size={15} /> Trending servers</div>
-      {#if !ready}
-        <p class="hint">Loading servers…</p>
-      {:else}
-      {#each list.slice(0, 5) as server, i (server.id)}
-        {@const face = serverFace(server)}
-        <button type="button" onclick={() => joinListed(server)}>
-          <span class="hub-mini" style="--srv:{face.color}">
-            {#if face.image}<Photo url={face.image} fill />{:else}{face.mark}{/if}
-          </span>
-          <span>
-            <strong>{server.name}</strong>
-            <small>{memberLine(server) || 'Your server'}</small>
-          </span>
-          <em>{i + 1}</em>
-        </button>
-      {:else}
-        <p class="hint">Join a server and it will be listed here.</p>
-      {/each}
-      {/if}
-    </div>
-    <div class="make">
-      <img src="./planet.jpg" alt="" decoding="async" />
-      <strong><Star size={14} /> Create your own server</strong>
-      <p>Build a community, chat, and grow together.</p>
-      <button type="button" class="hub-create" onclick={add}><Plus size={16} /> Create server</button>
-    </div>
-  </aside>
+  {#if showTop}
+    <button type="button" class="hub-top-btn" title="Back to top" onclick={toTop}><ArrowUp size={18} /></button>
+  {/if}
 </div>

@@ -247,7 +247,7 @@ const pages = {
   ),
   'communities/overview': doc(
     'Overview',
-    'Each server you join stays on the Servers page and on the icon strip beside it.',
+    'Each server you join stays on the Servers page.',
     [
       p('Text channels are for messages. Voice channels are for talking. A stage has speakers and an audience. Threads hang off a text channel when a conversation splits off. Roles decide what you can do. A server can also have a tag you show next to your name.'),
       p('The official Nebula server is always in your list. Other servers come from an invite or from Discover.'),
@@ -257,8 +257,8 @@ const pages = {
     'Community Discovery',
     'Discover lists servers that turned discovery on.',
     [
-      p('Open Discover on the left rail. Search by name or description, or filter by All, Gaming, Anime, Music, Tech, Social, Education, or Other. Join adds you to a server you are not in. Open takes you into one you already belong to.'),
-      p('A server appears here only when its owner turns discovery on. Owners pick tags in server settings. Gaming, Anime, Music, Tech, Social, and Education use those tabs. A custom tag shows under Other and All. An invite still works for a server that is hidden from Discover.'),
+      p('Open Discover on the left rail. Search by name, description, or tag. Pinned servers sit at the top. Everything else is in All Servers. The pin on a card keeps that server in Pinned. The arrow at the bottom right jumps back to the top.'),
+      p('A server appears here only when its owner turns discovery on. Owners pick tags in server settings. Search still matches those tags. An invite still works for a server that is hidden from Discover. If you are in a call, a timer and mute controls stay at the top of Discover.'),
     ],
   ),
   'communities/join': doc(
@@ -280,12 +280,12 @@ const pages = {
     'Switch communities',
     'Click a server icon on the strip, or open it from the Servers page.',
     [
-      p('The Servers page lists your servers and the ones you visited recently. Ctrl+K can jump to a server by name. Opening a server shows its channel sidebar.'),
+      p('The Servers page lists the communities you joined. Filter by All, Favorites, Online, or Most Active. Star a server to keep it in Favorites. Recent activity sits on the right. Ctrl+K can jump to a server by name. Opening a server shows its channel sidebar.'),
     ],
   ),
   'communities/favorites': doc(
     'Favorite communities',
-    'Servers you belong to stay on the icon strip. The Servers page also keeps a Recently visited list.',
+    'Star a server on the Servers page to keep it in Favorites.',
     [
       p('Click an icon to go back. Search servers on that page when the list is long. There is a separate star for GIFs in the GIF picker, and that star is only for GIFs.'),
     ],

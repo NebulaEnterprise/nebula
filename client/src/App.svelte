@@ -17,6 +17,7 @@
   import Friends from './lib/components/Friends.svelte';
   import ServersHome from './lib/components/ServersHome.svelte';
   import Discover from './lib/components/Discover.svelte';
+  import CallBar from './lib/components/CallBar.svelte';
   import Popout from './lib/components/Popout.svelte';
   import UserSettings from './lib/components/UserSettings.svelte';
   import ServerSettings from './lib/components/ServerSettings.svelte';
@@ -483,6 +484,9 @@
       <Members />
     {/if}
   </div>
+  {#if ui.voice && (ui.mode === 'discover' || ui.mode === 'servers' || ui.mode === 'friends' || ui.mode === 'add' || ui.mode === 'messages')}
+    <CallBar />
+  {/if}
   <Quick />
   {#if ui.switcher}<Switcher />{/if}
   {#if ui.popout}<Popout />{/if}

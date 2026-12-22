@@ -1746,6 +1746,14 @@ function memberCount(g) {
   return Object.keys((g && g.members) || {}).length;
 }
 
+function guildOnlineCount(g) {
+  let n = 0;
+  for (const id of Object.keys((g && g.members) || {})) {
+    if (countsAsOnline(users[id])) n += 1;
+  }
+  return n;
+}
+
 function canCustomize(g) {
   return !!g && (g.id === OFFICIAL_ID || memberCount(g) >= 5);
 }
@@ -1978,6 +1986,7 @@ function publicServer(g, user) {
     slug: serverSlug(g),
     roomKey: listed ? (g.roomKey || '') : '',
     memberCount: memberCount(g),
+    onlineCount: guildOnlineCount(g),
   };
 }
 

@@ -1,119 +1,268 @@
 <script>
-  import { ChevronLeft, Plus, Search, Users } from '@lucide/svelte';
-  import { ui, openServer, showDiscover } from '../state.svelte.js';
-  import { memberLine, recentServerIds, serverFace } from '../serverface.js';
+  import { Activity, ChevronLeft, Clock, Crown, LayoutList, LogOut, MoreVertical, Plus, Search, Settings, Star } from '@lucide/svelte';
+  import { hasBit, PERM } from '../format.js';
+  import { ui, openServer, openServerSettings, showDiscover } from '../state.svelte.js';
+  import {
+    favoriteServerIds,
+    isFavoriteServer,
+    memberLine,
+    onlineCountOf,
+    onlineLine,
+    recentServerIds,
+    serverBlurb,
+    serverFace,
+    toggleFavoriteServer,
+  } from '../serverface.js';
   import Photo from './Photo.svelte';
 
   let q = $state('');
+  let filter = $state('all');
+  let moreId = $state('');
+  let favTick = $state(0);
+
+  $effect(() => {
+    if (!moreId) return;
+    const close = () => { moreId = ''; };
+    window.addEventListener('click', close);
+    return () => window.removeEventListener('click', close);
+  });
+
   const query = $derived(q.trim().toLowerCase());
-  const yours = $derived((ui.servers || []).filter((server) => !query || (server.name || '').toLowerCase().includes(query)));
+
+  function matches(server) {
+    if (!query) return true;
+    const text = ((server.name || '') + ' ' + (server.about || '') + ' ' + (server.tagline || '')).toLowerCase();
+    return text.includes(query);
+  }
+
+  const yours = $derived.by(() => {
+    favTick;
+    let rows = (ui.servers || []).filter(matches);
+    if (filter === 'favorites') {
+      const favs = new Set(favoriteServerIds());
+      rows = rows.filter((server) => favs.has(String(server.id)));
+    } else if (filter === 'online') {
+      rows = rows.filter((server) => onlineCountOf(server) > 0);
+    } else if (filter === 'active') {
+      rows = rows.slice().sort((a, b) => {
+        const noteA = ui.activity.servers[a.id];
+        const noteB = ui.activity.servers[b.id];
+        const score = (note) => (Number(note?.mentions) || 0) * 10 + (Number(note?.unread) || 0);
+        return score(noteB) - score(noteA) || onlineCountOf(b) - onlineCountOf(a);
+      });
+    }
+    return rows;
+  });
+
   const recent = $derived.by(() => {
     const byId = new Map((ui.servers || []).map((server) => [String(server.id), server]));
-    return recentServerIds().map((id) => byId.get(id)).filter(Boolean).filter((server) => !query || (server.name || '').toLowerCase().includes(query)).slice(0, 6);
+    return recentServerIds().map((id) => byId.get(id)).filter(Boolean).slice(0, 6);
   });
+
+  const activity = $derived.by(() => {
+    const rows = [];
+    const seen = new Set();
+    for (const row of ui.mentions || []) {
+      const id = String(row.serverId || row.serverName || row.id);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      rows.push({
+        id: 'm-' + (row.id || id),
+        serverId: row.serverId,
+        name: row.serverName || 'Server',
+        iconUrl: (ui.servers || []).find((server) => String(server.id) === String(row.serverId))?.iconUrl || '',
+        color: (ui.servers || []).find((server) => String(server.id) === String(row.serverId))?.color || '#7c6af7',
+        line: mentionLine(row),
+      });
+      if (rows.length >= 3) break;
+    }
+    if (rows.length < 3) {
+      for (const [id, note] of Object.entries(ui.activity.channels || {})) {
+        const key = String(note.serverId || id);
+        if (seen.has(key) || !(note.unread || note.mentions)) continue;
+        seen.add(key);
+        const server = (ui.servers || []).find((item) => item.id === note.serverId);
+        rows.push({
+          id: 'u-' + id,
+          serverId: note.serverId,
+          name: server?.name || 'Server',
+          iconUrl: server?.iconUrl || '',
+          color: server?.color || '#7c6af7',
+          line: note.mentions ? 'Mentioned you' : 'New messages',
+        });
+        if (rows.length >= 3) break;
+      }
+    }
+    if (rows.length < 3) {
+      for (const server of recent) {
+        if (seen.has(String(server.id))) continue;
+        seen.add(String(server.id));
+        rows.push({
+          id: 'r-' + server.id,
+          serverId: server.id,
+          name: server.name,
+          iconUrl: server.iconUrl || '',
+          color: server.color || '#7c6af7',
+          line: 'Recently visited',
+        });
+        if (rows.length >= 3) break;
+      }
+    }
+    return rows;
+  });
+
+  function mentionLine(row) {
+    const value = String(row?.content || '').trim();
+    const who = row?.author?.displayName || row?.author?.username || 'someone';
+    if (!value || value.startsWith('NEB2.')) return who + ': mentioned you';
+    return who + ': ' + value.slice(0, 48);
+  }
 
   function add() {
     ui.dialog = { kind: 'add-server' };
   }
+
+  function star(server, event) {
+    event.stopPropagation();
+    toggleFavoriteServer(server.id);
+    favTick += 1;
+  }
+
+  function canManage(server) {
+    return !!(server?.owner || hasBit(server?.permissions, PERM.ADMIN) || hasBit(server?.permissions, PERM.MANAGE_SERVER));
+  }
+
+  async function openMenu(server, act) {
+    moreId = '';
+    if (act === 'open') return openServer(server.id);
+    if (act === 'favorite') {
+      toggleFavoriteServer(server.id);
+      favTick += 1;
+      return;
+    }
+    if (act === 'settings') {
+      await openServer(server.id);
+      openServerSettings('overview');
+      return;
+    }
+    if (act === 'leave') {
+      await openServer(server.id);
+      ui.dialog = { kind: 'leave-server' };
+    }
+  }
+
+  function premium() {
+    ui.userPage = 'theme';
+    ui.userSettings = true;
+  }
 </script>
 
-<div class="hub">
-  <aside class="hub-strip">
-    <button type="button" class="hub-plus" title="Add a server" onclick={add}><Plus size={18} /></button>
-    {#each ui.servers as server (server.id)}
-      {@const face = serverFace(server)}
-      {@const note = ui.activity.servers[server.id]}
-      <button
-        type="button"
-        class="hub-ico"
-        class:on={ui.serverId === server.id}
-        title={server.name}
-        style="--srv:{face.color}"
-        onclick={() => openServer(server.id)}
-      >
-        {#if face.image}<Photo url={face.image} fill />{:else}{face.mark}{/if}
-        {#if note?.mentions}<em>{note.mentions > 99 ? '99+' : note.mentions}</em>{/if}
-      </button>
-    {/each}
-  </aside>
+<div class="hub servers">
   <div class="hub-main">
     <header class="hub-top">
       <button type="button" class="phone-back" title="Back" onclick={() => (ui.phone = 'browse')}><ChevronLeft size={22} /></button>
-      <h1>Servers</h1>
+      <div>
+        <h1><LayoutList size={22} /> Servers</h1>
+        <p>Manage your servers, check unread messages and more.</p>
+      </div>
       <button type="button" class="hub-create" onclick={add}><Plus size={16} /> Create a Server</button>
     </header>
-    <label class="hub-search">
-      <Search size={16} />
-      <input placeholder="Search servers..." bind:value={q} />
-    </label>
+    <div class="srv-toolbar">
+      <label class="hub-search">
+        <Search size={16} />
+        <input placeholder="Search servers..." bind:value={q} />
+      </label>
+      <div class="srv-filters">
+        <button type="button" class:on={filter === 'all'} onclick={() => (filter = 'all')}><Plus size={14} /> All</button>
+        <button type="button" class:on={filter === 'favorites'} onclick={() => (filter = 'favorites')}><Star size={14} /> Favorites</button>
+        <button type="button" class:on={filter === 'online'} onclick={() => (filter = 'online')}><i class="srv-dot"></i> Online</button>
+        <button type="button" class:on={filter === 'active'} onclick={() => (filter = 'active')}><Activity size={14} /> Most Active</button>
+      </div>
+    </div>
     <section>
-      <div class="hub-label"><Users size={15} /> Your Servers <em>{yours.length}</em></div>
+      <div class="hub-label"><Star size={15} /> Your Servers</div>
       {#if yours.length}
-        <div class="hub-cards">
+        <div class="srv-list">
           {#each yours as server (server.id)}
             {@const face = serverFace(server)}
-            <button type="button" class="hub-card" onclick={() => openServer(server.id)}>
-              <span class="hub-banner">
-                <img src="./sky.jpg" alt="" decoding="async" />
-                <span class="hub-face" style="--srv:{face.color}">
+            {@const note = ui.activity.servers[server.id]}
+            <div class="srv-row" class:on={ui.serverId === server.id}>
+              <button type="button" class="srv-open" onclick={() => openServer(server.id)}>
+                <span class="hub-mini lg" style="--srv:{face.color}">
                   {#if face.image}<Photo url={face.image} fill />{:else}{face.mark}{/if}
                 </span>
-              </span>
-              <strong>{server.name}</strong>
-              {#if memberLine(server)}<small>{memberLine(server)}</small>{:else}<small>Your server</small>{/if}
-            </button>
+                <span class="srv-copy">
+                  <strong>{server.name}</strong>
+                  <small>{serverBlurb(server) || (server.official ? 'Official Nebula Server' : 'A community on Nebula.')}</small>
+                </span>
+                <span class="srv-stats">
+                  {#if onlineLine(server)}<em><i class="srv-dot"></i> {onlineLine(server)}</em>{/if}
+                  <em>{memberLine(server) || 'Your server'}</em>
+                  {#if note?.mentions}<b>{note.mentions > 99 ? '99+' : note.mentions}</b>{/if}
+                </span>
+              </button>
+              <button type="button" class="srv-fav" class:on={isFavoriteServer(server.id)} title={isFavoriteServer(server.id) ? 'Unfavorite' : 'Favorite'} onclick={(event) => star(server, event)}>
+                <Star size={16} />
+              </button>
+              <div class="srv-more">
+                <button type="button" class="srv-dots" title="More" onclick={(event) => { event.stopPropagation(); moreId = moreId === server.id ? '' : server.id; }}>
+                  <MoreVertical size={16} />
+                </button>
+                {#if moreId === server.id}
+                  <div class="menu srv-menu" onclick={(event) => event.stopPropagation()}>
+                    <button type="button" onclick={() => openMenu(server, 'open')}>Open</button>
+                    <button type="button" onclick={() => openMenu(server, 'favorite')}>{isFavoriteServer(server.id) ? 'Remove favorite' : 'Favorite'}</button>
+                    {#if canManage(server)}
+                      <button type="button" onclick={() => openMenu(server, 'settings')}><Settings size={14} /> Server settings</button>
+                    {/if}
+                    {#if !server.official && String(server.id) !== 'nebula-official'}
+                      <button type="button" class="danger" onclick={() => openMenu(server, 'leave')}><LogOut size={14} /> Leave server</button>
+                    {/if}
+                  </div>
+                {/if}
+              </div>
+            </div>
           {/each}
         </div>
       {:else}
         <div class="hub-empty">
-          <strong>{query ? 'No servers match that' : 'You have not joined a server yet'}</strong>
-          <p>{query ? 'Try a different name.' : 'Create one, or join with an invite.'}</p>
+          <strong>{query || filter !== 'all' ? 'No servers match that' : 'You have not joined a server yet'}</strong>
+          <p>{query || filter !== 'all' ? 'Try a different name or filter.' : 'Create one, or join with an invite.'}</p>
+          {#if !query && filter === 'all'}
+            <button type="button" class="hub-create" onclick={add}>Create a server</button>
+          {/if}
         </div>
       {/if}
     </section>
-    {#if recent.length}
-      <section>
-        <div class="hub-label">Recently visited</div>
-        <div class="hub-rows">
-          {#each recent as server (server.id)}
-            {@const face = serverFace(server)}
-            <button type="button" class="hub-row" onclick={() => openServer(server.id)}>
-              <span class="hub-mini" style="--srv:{face.color}">
-                {#if face.image}<Photo url={face.image} fill />{:else}{face.mark}{/if}
-              </span>
-              <span>
-                <strong>{server.name}</strong>
-                <small>{memberLine(server) || 'Open server'}</small>
-              </span>
-            </button>
-          {/each}
-        </div>
-      </section>
-    {/if}
-    <section>
-      <div class="hub-label">Discover servers <button type="button" class="hub-see" onclick={showDiscover}>See all</button></div>
-      <div class="hub-promos">
-        <button type="button" class="hub-promo" onclick={showDiscover}>
-          <img src="./planets.jpg" alt="" decoding="async" />
-          <span>
-            <strong>Explore new communities</strong>
-            <em>Browse Discover</em>
-          </span>
-        </button>
-        <button type="button" class="hub-promo" onclick={showDiscover}>
-          <img src="./cat.jpg" alt="" decoding="async" />
-          <span>
-            <strong>Find your people on Nebula</strong>
-            <em>Explore now</em>
-          </span>
-        </button>
-      </div>
-    </section>
   </div>
-  <aside class="hub-aside">
-    <img class="hub-moon" src="./moon.jpg" alt="" decoding="async" />
-    <h2>Create your own server</h2>
-    <p>Build a community, chat, and grow together.</p>
-    <button type="button" class="hub-create" onclick={add}><Users size={16} /> Create a Server</button>
+  <aside class="hub-aside srv-side">
+    <div class="srv-activity">
+      <div class="hub-label"><Clock size={15} /> Recent Activity</div>
+      {#if activity.length}
+        {#each activity as row (row.id)}
+          {@const face = serverFace({ iconUrl: row.iconUrl, color: row.color, name: row.name })}
+          <button type="button" class="srv-act" onclick={() => row.serverId ? openServer(row.serverId) : showDiscover()}>
+            <span class="hub-mini" style="--srv:{face.color}">
+              {#if face.image}<Photo url={face.image} fill />{:else}{face.mark}{/if}
+            </span>
+            <span>
+              <strong>{row.name}</strong>
+              <small>{row.line}</small>
+            </span>
+          </button>
+        {/each}
+      {:else}
+        <p class="hint">Mentions, unreads, and servers you just opened show up here.</p>
+      {/if}
+    </div>
+    <button type="button" class="srv-premium" onclick={premium}>
+      <span class="srv-premium-copy">
+        <em><Crown size={14} /> </em>
+        <strong>Get Nebula Premium</strong>
+        <small>Unlock more features, custom profile items and more!</small>
+        <b>Upgrade →</b>
+      </span>
+      <img src="./premium.jpg" alt="" decoding="async" />
+    </button>
   </aside>
 </div>
