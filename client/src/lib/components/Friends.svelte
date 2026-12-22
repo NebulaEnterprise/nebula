@@ -128,7 +128,6 @@
     </div>
     <button type="button" class="hub-create" onclick={showAddFriend}><UserPlus size={16} /> {t('Add friend')}</button>
   </header>
-  <div class="pal-body">
 <div class="pal-main">
   {#if adding}
     <div class="add-box pal-add">
@@ -369,5 +368,4 @@
     </div>
   </aside>
 {/if}
-  </div>
 </div>
