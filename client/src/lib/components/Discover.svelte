@@ -108,7 +108,7 @@
             {@const face = serverFace(server)}
             <button type="button" class="disc-pin" onclick={() => joinListed(server)}>
               <span class="disc-pin-art" style="background:{face.color}">
-                {#if server.bannerUrl}<Photo url={server.bannerUrl} fill />{:else if face.image}<Photo url={face.image} fill />{/if}
+                {#if server.bannerUrl}<Photo url={server.bannerUrl} fill />{/if}
               </span>
               <span class="disc-pin-shade"></span>
               <span class="disc-hover-pin on" onclick={(event) => pin(server, event)}><Pin size={13} /> Unpin</span>
@@ -142,7 +142,7 @@
             {#if grid}
               <button type="button" class="disc-pin" onclick={() => joinListed(server)}>
                 <span class="disc-pin-art" style="background:{face.color}">
-                  {#if server.bannerUrl}<Photo url={server.bannerUrl} fill />{:else if face.image}<Photo url={face.image} fill />{/if}
+                  {#if server.bannerUrl}<Photo url={server.bannerUrl} fill />{/if}
                 </span>
                 <span class="disc-pin-shade"></span>
                 <span class="disc-hover-pin" class:on={pinnedOn} onclick={(event) => pin(server, event)}>

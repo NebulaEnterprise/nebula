@@ -175,6 +175,7 @@
         <button type="button" class:on={filter === 'active'} onclick={() => (filter = 'active')}><Activity size={14} /> Most Active</button>
       </div>
     </div>
+    <div class="srv-body">
     <section>
       <div class="hub-label"><Star size={15} /> Your Servers</div>
       {#if yours.length}
@@ -191,12 +192,12 @@
                   <strong>{server.name}</strong>
                   <small>{serverBlurb(server) || (server.official ? 'Official Nebula Server' : 'A community on Nebula.')}</small>
                 </span>
-                <span class="srv-stats">
-                  <em><i class="srv-dot"></i> {onlineLine(server)}</em>
-                  <em>{memberLine(server) || 'Your server'}</em>
-                  {#if note?.mentions}<b>{note.mentions > 99 ? '99+' : note.mentions}</b>{/if}
-                </span>
               </button>
+              <span class="srv-stats">
+                <em><i class="srv-dot"></i> {onlineLine(server)}</em>
+                <em>{memberLine(server) || 'Your server'}</em>
+                {#if note?.mentions}<b>{note.mentions > 99 ? '99+' : note.mentions}</b>{/if}
+              </span>
               <button type="button" class="srv-dots" title="Server options" onclick={() => (moreId = server.id)}>
                 <MoreVertical size={16} />
               </button>
@@ -213,8 +214,7 @@
         </div>
       {/if}
     </section>
-  </div>
-  <aside class="hub-aside srv-side">
+    <aside class="hub-aside srv-side">
     <div class="srv-activity">
       <div class="hub-label"><Clock size={15} /> Recent Activity</div>
       {#if activity.length}
@@ -243,7 +243,9 @@
       </span>
       <img src="./premium.jpg" alt="" decoding="async" />
     </button>
-  </aside>
+    </aside>
+    </div>
+  </div>
   {#if moreServer}
     {@const face = serverFace(moreServer)}
     <div class="srv-pop-back" role="presentation" onclick={() => (moreId = '')}>
