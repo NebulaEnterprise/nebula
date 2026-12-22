@@ -204,13 +204,89 @@ export function gifUrls(text) {
   return out;
 }
 
+function hold(list, value) {
+  list.push(value);
+  return '\u0000' + list.tag + (list.length - 1) + '\u0000';
+}
+
+function markList(tag) {
+  const list = [];
+  list.tag = tag;
+  return list;
+}
+
+function httpHref(value) {
+  try {
+    const parsed = new URL(String(value || ''));
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+    return parsed.href;
+  } catch (_) {
+    return '';
+  }
+}
+
+function formatInline(html) {
+  html = html.replace(/\|\|([\s\S]+?)\|\|/g, (_, inner) => '<span class="md-spoiler" role="button" tabindex="0">' + formatInline(inner.replace(/\|\|/g, '')) + '</span>');
+  html = html.replace(/~~([^~\n][\s\S]*?[^~\n]|[^~\n])~~/g, '<del>$1</del>');
+  html = html.replace(/__([^_\n][\s\S]*?[^_\n]|[^_\n])__/g, '<u>$1</u>');
+  html = html.replace(/\*\*\*([^*\n][\s\S]*?[^*\n]|[^*\n])\*\*\*/g, '<strong><em>$1</em></strong>');
+  html = html.replace(/\*\*([^*\n][\s\S]*?[^*\n]|[^*\n])\*\*/g, '<strong>$1</strong>');
+  html = html.replace(/(^|[^\w*])\*([^*\s](?:[^*\n]*[^*\s])?)\*(?![*\w])/g, '$1<em>$2</em>');
+  html = html.replace(/(^|[^\w_])_([^_\s](?:[^_\n]*[^_\s])?)_(?![_\w])/g, '$1<em>$2</em>');
+  return html;
+}
+
+function formatBlocks(html) {
+  return html.split('\n').map((line) => {
+    if (/^\u0000(?:PRE|INL|MSK|GIF|MEN|URL)\d+\u0000$/.test(line.trim())) return line;
+    const heading = line.match(/^(#{1,3}) (.+)$/);
+    if (heading) return '<span class="md-h' + heading[1].length + '">' + heading[2] + '</span>';
+    const quote = line.match(/^&gt; (.+)$/);
+    if (quote) return '<span class="md-quote">' + quote[1] + '</span>';
+    const bullets = line.match(/^[-*] (.+)$/);
+    if (bullets) return '<span class="md-li">• ' + bullets[1] + '</span>';
+    const numbered = line.match(/^(\d+)\. (.+)$/);
+    if (numbered) return '<span class="md-li">' + numbered[1] + '. ' + numbered[2] + '</span>';
+    return line;
+  }).join('\n');
+}
+
+function bindSpoilers() {
+  if (typeof document === 'undefined' || bindSpoilers.done) return;
+  bindSpoilers.done = true;
+  document.addEventListener('click', (event) => {
+    const el = event.target.closest && event.target.closest('.md-spoiler');
+    if (!el) return;
+    if (el.classList.contains('on') && event.target.closest('a')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    el.classList.toggle('on');
+  }, true);
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const el = event.target.closest && event.target.closest('.md-spoiler');
+    if (!el) return;
+    event.preventDefault();
+    el.classList.toggle('on');
+  });
+}
+
 export function formatContent(text, emoji, stickers, namesList, opts) {
   if (opts && opts.plain) return escapeHtml(String(text || ''));
-  const gifs = [];
-  let raw = String(text || '').replace(/\[\[gif:(https:\/\/[^\]\s]{8,1000})\]\]/g, (_, url) => {
-    gifs.push(url);
-    return '\u0000GIF' + (gifs.length - 1) + '\u0000';
+  bindSpoilers();
+  const gifs = markList('GIF');
+  const pres = markList('PRE');
+  const inls = markList('INL');
+  const masks = markList('MSK');
+  let raw = String(text || '');
+  raw = raw.replace(/```(?:([a-z0-9_+-]{0,20})\n)?([\s\S]*?)```/gi, (match, lang, body) => hold(pres, { lang: String(lang || ''), body: String(body || '').replace(/\n$/, '') }));
+  raw = raw.replace(/`([^`\n]+)`/g, (match, body) => hold(inls, body));
+  raw = raw.replace(/\[([^\]]{1,200})\]\((https?:\/\/[^)\s]{8,1000})\)/gi, (match, label, url) => {
+    const href = httpHref(url);
+    if (!href) return match;
+    return hold(masks, { label, href });
   });
+  raw = raw.replace(/\[\[gif:(https:\/\/[^\]\s]{8,1000})\]\]/g, (_, url) => hold(gifs, url));
   const mentions = [];
   const names = [...(namesList || [])]
     .map((name) => String(name || '').trim())
@@ -235,25 +311,21 @@ export function formatContent(text, emoji, stickers, namesList, opts) {
       });
     } catch (_) {}
   }
-  const links = [];
+  const links = markList('URL');
   raw = raw.replace(/https?:\/\/[^\s\u0000]+/gi, (url) => {
     let body = url.replace(/[.,!?;:'"]+$/g, '');
     const extra = (body.match(/\)/g) || []).length - (body.match(/\(/g) || []).length;
     if (extra > 0) body = body.slice(0, -extra);
     if (body.length < 8) return url;
-    let href = '';
-    try {
-      const parsed = new URL(body);
-      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return url;
-      href = parsed.href;
-    } catch (_) {
-      return url;
-    }
+    const href = httpHref(body);
+    if (!href) return url;
     const code = inviteCodeFromUrl(href);
     links.push(code ? inviteLink(code) : href);
     return '\u0000URL' + (links.length - 1) + '\u0000' + url.slice(body.length);
   });
   let html = escapeHtml(raw);
+  html = formatBlocks(html);
+  html = formatInline(html);
   html = html.replace(/\u0000MEN(\d+)\u0000/g, (_, index) => {
     return '<span class="mention">@' + escapeHtml(mentions[Number(index)] || '') + '</span>';
   });
@@ -261,6 +333,18 @@ export function formatContent(text, emoji, stickers, namesList, opts) {
     const url = gifs[Number(index)] || '';
     if (opts && opts.stillGifs) return '<button type="button" class="gif-still" data-src="' + escapeHtml(url) + '">Play GIF</button>';
     return '<img class="gif" alt="" src="' + escapeHtml(url) + '">';
+  });
+  html = html.replace(/\u0000PRE(\d+)\u0000/g, (_, index) => {
+    const block = pres[Number(index)] || { body: '' };
+    return '<pre class="md-pre"><code>' + escapeHtml(block.body) + '</code></pre>';
+  });
+  html = html.replace(/\u0000INL(\d+)\u0000/g, (_, index) => {
+    return '<code class="md-code">' + escapeHtml(inls[Number(index)] || '') + '</code>';
+  });
+  html = html.replace(/\u0000MSK(\d+)\u0000/g, (_, index) => {
+    const row = masks[Number(index)] || { label: '', href: '' };
+    const safe = escapeHtml(row.href);
+    return '<a class="msg-link" href="' + safe + '" rel="noopener noreferrer">' + escapeHtml(row.label) + '</a>';
   });
   for (const e of stickers || []) {
     if (!e?.name || !e?.url) continue;

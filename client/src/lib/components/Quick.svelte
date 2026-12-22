@@ -490,7 +490,7 @@
             {@const text = textOf(msg)}
             <div class="qbubble" class:mine class:theirs={!mine} class:notice={msg.kind === 'clyde'}>
               {#if msg.kind === 'call'}<div class="quick-text">{msg.callMissed ? 'Missed call' : msg.callDeclined ? 'Call declined' : 'Call'}</div>
-              {:else if text}<div class="quick-text" class:jumbo={emojiScale(text) === 'jumbo'} class:jumbo-mid={emojiScale(text) === 'jumbo-mid'} class:jumbo-sm={emojiScale(text) === 'jumbo-sm'}>{@html formatContent(text, emoji, stickers, names)}</div>{/if}
+              {:else if text}<div class="quick-text" class:jumbo={emojiScale(text) === 'jumbo'} class:jumbo-mid={emojiScale(text) === 'jumbo-mid'} class:jumbo-sm={emojiScale(text) === 'jumbo-sm'}>{@html formatContent(text, emoji, stickers, names, { plain: !prefs.messageFormatting, stillGifs: !prefs.autoplayGifs })}</div>{/if}
               {#if msg.files?.length}
                 <div class="quick-files">
                   {#each msg.files as file}

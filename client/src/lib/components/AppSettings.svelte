@@ -255,7 +255,7 @@
       ['autoplayGifs', 'Autoplay GIFs', 'Off: a GIF stays as a button until you play it.'],
       ['emojiSuggestions', 'Emoji suggestions', 'Show the emoji, sticker, and GIF button in the message box.'],
       ['spellcheck', 'Spell check', 'Let the browser underline misspellings while you type.'],
-      ['messageFormatting', 'Message formatting', 'Render mentions, emoji, and links. Off shows the plain text.'],
+      ['messageFormatting', 'Message formatting', 'Render markdown, mentions, emoji, and links. Off shows the plain text.'],
       ['mediaAutoplay', 'Media autoplay', 'Start videos you attach as soon as they are staged.'],
     ] as [id, title, text]}
       <div class="row">

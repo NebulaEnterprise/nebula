@@ -1460,6 +1460,31 @@ html[data-theme="amoled"] .menu { background: rgb(0 0 0 / 0.88); backdrop-filter
   background: rgba(0, 0, 0, 0.55); color: #fff;
 }
 .msg-content { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; line-height: 1.5; color: #e6e7ee; font-size: var(--msg-size, 16px); }
+.md-h1, .md-h2, .md-h3 { display: block; font-weight: 700; line-height: 1.25; margin: 4px 0; }
+.md-h1 { font-size: 1.5em; }
+.md-h2 { font-size: 1.25em; }
+.md-h3 { font-size: 1.1em; }
+.md-quote { display: block; border-left: 3px solid #4e5058; padding: 0 0 0 10px; color: #b5bac1; }
+.md-li { display: block; padding-left: 2px; }
+.md-code, .md-pre {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85em;
+  background: #1e1f22;
+  border-radius: 4px;
+}
+.md-code { padding: 0.12em 0.35em; }
+.md-pre {
+  display: block; margin: 6px 0; padding: 8px 10px; border-radius: 8px;
+  overflow-x: auto; white-space: pre; line-height: 1.4;
+}
+.md-pre code { font: inherit; background: none; padding: 0; }
+.md-spoiler {
+  background: #111214; color: transparent; border-radius: 4px;
+  cursor: pointer; user-select: none;
+}
+.md-spoiler:not(.on) * { visibility: hidden; }
+.md-spoiler.on { background: rgba(0, 0, 0, 0.32); color: inherit; user-select: text; }
+.md-spoiler.on * { visibility: visible; }
 .gif-still { border: 0; border-radius: 12px; padding: 8px 12px; background: #2b2d31; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
 html.pref-contrast { --text: #fff; --muted: #eee; }
 html.pref-contrast button, html.pref-contrast input, html.pref-contrast .member { outline: 1px solid rgba(255,255,255,0.28); }

@@ -423,7 +423,7 @@
 
   function onMessageClick(event, msg) {
     if (heldMenu) { heldMenu = false; return; }
-    if (event.target.closest('button, a, input, textarea, label, video, img, .file-card, .poll-card, .msg-tools, .reacts')) return;
+    if (event.target.closest('button, a, input, textarea, label, video, img, .file-card, .poll-card, .msg-tools, .reacts, .md-spoiler')) return;
     const selected = window.getSelection();
     if (selected && String(selected).trim()) return;
     beginReply(msg);
