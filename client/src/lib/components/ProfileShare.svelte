@@ -114,7 +114,7 @@
 </script>
 
 <div class="share">
-  <header class="top">
+  <header class="bar">
     <button class="brand" type="button" onclick={goHome}>
       <img src="./logo.webp?v=3" alt="" />
       <strong>Nebula</strong>
@@ -170,8 +170,8 @@
     background: #05010d;
     font-family: Outfit, Segoe UI, sans-serif;
   }
-  .top, .stage, .foot { position: relative; z-index: 1; }
-  .top {
+  .bar, .stage, .foot { position: relative; z-index: 1; }
+  .bar {
     display: flex;
     align-items: center;
     justify-content: flex-end;
