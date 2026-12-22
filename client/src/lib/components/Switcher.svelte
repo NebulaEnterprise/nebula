@@ -1,6 +1,6 @@
 <script>
   import { onMount } from 'svelte';
-  import { ui, openDm, openGroup, openServer, pickChannel, showFriends, logout, loadGroups } from '../state.svelte.js';
+  import { ui, openDm, openGroup, openServer, pickChannel, showFriends, showAddFriend, logout, loadGroups } from '../state.svelte.js';
 
   onMount(() => { loadGroups(); });
 
@@ -31,7 +31,7 @@
     }
     const actions = [
       { kind: 'Action', label: 'Friends', run: () => showFriends('online') },
-      { kind: 'Action', label: 'Find people', run: () => showFriends('find') },
+      { kind: 'Action', label: 'Find people', run: () => showAddFriend() },
       { kind: 'Action', label: 'Create a group', run: () => (ui.dialog = { kind: 'group' }) },
       { kind: 'Action', label: 'Create a server', run: () => (ui.dialog = { kind: 'add-server' }) },
       { kind: 'Action', label: 'Log out', run: () => logout() },

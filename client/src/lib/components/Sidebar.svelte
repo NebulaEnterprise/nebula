@@ -8,7 +8,7 @@
   import Name from './Name.svelte';
   import Photo from './Photo.svelte';
   import { joinVoice, partnerInCall } from '../voice.js';
-  import { ui, hasPerm, serverMuted, showFriends, openDm, openGroup, warmDm, warmChannel, pickChannel, openServerSettings, toast, chatClosed, closeConversation, openIdMenu, openMemberMenu, pinnedChats, phoneChat, placeChannel, placeChannelIn, openVoiceRoom, isVoiceRoom, guildAction, reloadSettings, orderedSections } from '../state.svelte.js';
+  import { ui, hasPerm, serverMuted, showFriends, showAddFriend, openDm, openGroup, warmDm, warmChannel, pickChannel, openServerSettings, toast, chatClosed, closeConversation, openIdMenu, openMemberMenu, pinnedChats, phoneChat, placeChannel, placeChannelIn, openVoiceRoom, isVoiceRoom, guildAction, reloadSettings, orderedSections } from '../state.svelte.js';
   import { PERM } from '../format.js';
   import { t } from '../i18n.svelte.js';
 
@@ -439,7 +439,7 @@
           <span class="empty-mark"><MessageSquare size={22} /></span>
           <strong>No DMs yet</strong>
           <p>{ui.friends.length ? 'Start a chat from Friends.' : 'Add a friend, then say hi.'}</p>
-          <button class="btn brand empty-act" type="button" onclick={() => { showFriends(ui.friends.length ? 'online' : 'find'); phoneChat(); }}>{ui.friends.length ? 'Friends' : 'Find friends'}</button>
+          <button class="btn brand empty-act" type="button" onclick={() => { ui.friends.length ? showFriends('online') : showAddFriend(); phoneChat(); }}>{ui.friends.length ? 'Friends' : 'Find friends'}</button>
         </div>
       {/if}
     </div>

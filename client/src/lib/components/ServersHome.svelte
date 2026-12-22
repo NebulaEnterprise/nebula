@@ -175,9 +175,9 @@
         <button type="button" class:on={filter === 'active'} onclick={() => (filter = 'active')}><Activity size={14} /> Most Active</button>
       </div>
     </div>
+    <div class="hub-label"><Star size={15} /> Your Servers</div>
     <div class="srv-body">
     <section>
-      <div class="hub-label"><Star size={15} /> Your Servers</div>
       {#if yours.length}
         <div class="srv-list">
           {#each yours as server (server.id)}

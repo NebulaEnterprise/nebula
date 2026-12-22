@@ -2,7 +2,7 @@
   import { Inbox, X, Check } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
-  import { ui, markAllRead, openMention, openServer, pickChannel, friendAct, showFriends } from '../state.svelte.js';
+  import { ui, markAllRead, openMention, openServer, pickChannel, friendAct, showFriends, showAddFriend } from '../state.svelte.js';
 
   let { embedded = false, panel = false } = $props();
   let tab = $state('you');
@@ -103,7 +103,7 @@
         <div class="empty-note">
           <strong>You're all caught up</strong>
           <p>Friend requests and missed calls show up here.</p>
-          <button class="btn brand empty-act" type="button" onclick={() => { closeInbox(); showFriends('find'); }}>Find friends</button>
+          <button class="btn brand empty-act" type="button" onclick={() => { closeInbox(); showAddFriend(); }}>Find friends</button>
         </div>
       {/if}
     {:else if tab === 'mentions'}

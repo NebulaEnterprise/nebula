@@ -2055,7 +2055,7 @@ function listMember(g, u, viewer) {
     bannerUrl: mediaUrl(u, 'banner'),
     avatarColor: u.avatarColor || '#7c5cff',
     accentColor: u.accentColor || '#7c5cff',
-    bio: String(u.bio || '').replace(/\s+/g, ' ').trim().slice(0, 29),
+    bio: String(u.bio || '').replace(/\s+/g, ' ').trim().slice(0, 100),
     status: seen.status,
     lastSeen: seen.lastSeen,
     seen: seen.seen,
@@ -3528,6 +3528,20 @@ function cleanTimezone(value) {
   }
 }
 
+function mutualStats(viewer, user) {
+  if (!viewer || !user || String(viewer.id) === String(user.id)) return { mutualServers: 0, mutualFriends: 0 };
+  let servers = 0;
+  for (const g of Object.values(guilds.servers || {})) {
+    if (g && g.members && g.members[viewer.id] && g.members[user.id]) servers += 1;
+  }
+  const mine = new Set(ensureFriendNode(viewer.id).friends.map(String));
+  let friends = 0;
+  for (const id of ensureFriendNode(user.id).friends) {
+    if (mine.has(String(id))) friends += 1;
+  }
+  return { mutualServers: servers, mutualFriends: friends };
+}
+
 function publicUser(u, viewer) {
   if (!u) return null;
   const seen = seenFor(u, viewer || u);
@@ -3539,7 +3553,7 @@ function publicUser(u, viewer) {
     displayName: u.displayName || u.username,
     email: self && isPlainEmail(u.email) ? String(u.email) : '',
     emailSeal: self ? String(u.emailSeal || '') : '',
-    bio: String(u.bio || '').replace(/\s+/g, ' ').trim().slice(0, 29),
+    bio: String(u.bio || '').replace(/\s+/g, ' ').trim().slice(0, 100),
     aboutMe: u.aboutMe || '',
     pronouns: u.pronouns || '',
     birthday: cleanBirthday(u.birthday),
@@ -5469,7 +5483,7 @@ app.patch('/api/me', auth, (req, res) => {
   if (aliases !== undefined) req.user.aliases = cleanAliases(aliases);
 
   if (displayName !== undefined) req.user.displayName = String(displayName).slice(0, 32);
-  if (bio !== undefined) req.user.bio = String(bio).replace(/\s+/g, ' ').trim().slice(0, 29);
+  if (bio !== undefined) req.user.bio = String(bio).replace(/\s+/g, ' ').trim().slice(0, 100);
   if (aboutMe !== undefined) {
     req.user.aboutMe = String(aboutMe).replace(/\r\n/g, '\n').replace(/\r/g, '\n').slice(0, 190);
   }
@@ -7639,6 +7653,9 @@ app.get('/api/users/:id', auth, (req, res) => {
   delete pub.passkeyCount;
   delete pub.sessionCount;
   delete pub.canAdmin;
+  const stats = mutualStats(req.user, user);
+  pub.mutualServers = stats.mutualServers;
+  pub.mutualFriends = stats.mutualFriends;
   res.json({ ok: true, user: pub });
 });
 
@@ -9297,7 +9314,7 @@ app.get('/api/public/profile/:name', (req, res) => {
       displayName: user.displayName || user.username || name,
       avatarUrl: publishedMedia(user, 'avatar') || '',
       avatarColor: user.avatarColor || '#7c5cff',
-      bio: String(user.bio || '').replace(/\s+/g, ' ').trim().slice(0, 29),
+      bio: String(user.bio || '').replace(/\s+/g, ' ').trim().slice(0, 100),
       customStatus: String(user.customStatus || '').slice(0, 128),
       bot: !!user.bot,
     },

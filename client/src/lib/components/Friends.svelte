@@ -1,17 +1,27 @@
 <script>
-  import { ChevronLeft, MessageSquare, Check, X, MoreHorizontal, UserPlus, Users, Search, Gamepad2 } from '@lucide/svelte';
+  import { Ban, ChevronLeft, Clock, Gamepad2, MessageSquare, MoreHorizontal, Search, Server, User, UserPlus, Users, Check, X } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
-  import { ui, nowClock, showFriends, showAddFriend, openDm, openPopout, peekProfile, friendAct, toast } from '../state.svelte.js';
-  import { seenPhrase, countsAsOnline } from '../seen.js';
-  import { playingName } from '../format.js';
+  import NameExtras from './NameExtras.svelte';
+  import Photo from './Photo.svelte';
+  import MoonBadge from './MoonBadge.svelte';
+  import StaffBadge from './StaffBadge.svelte';
+  import DevBadge from './DevBadge.svelte';
+  import SongButton from './SongButton.svelte';
+  import ProfileEffect from './ProfileEffect.svelte';
+  import { ui, nowClock, showFriends, showAddFriend, openDm, openPopout, peekProfile, friendAct, toast, relation } from '../state.svelte.js';
+  import { seenPhrase, countsAsOnline, presenceDot, profileSeen } from '../seen.js';
+  import { playingName, shortBio, visibleBadges, bannerFocus } from '../format.js';
   import { api } from '../api.js';
   import { t } from '../i18n.svelte.js';
+
   let q = $state('');
   let name = $state('');
   let people = $state([]);
   let finding = $state(false);
   let moreId = $state('');
+  let pickId = $state('');
+  let card = $state(null);
 
   $effect(() => {
     if (!moreId) return;
@@ -20,17 +30,39 @@
     return () => window.removeEventListener('click', close);
   });
 
-  const onlineFriends = $derived((ui.friends || []).filter((u) => countsAsOnline(u, nowClock.t)));
-  const offlineFriends = $derived((ui.friends || []).filter((u) => !countsAsOnline(u, nowClock.t)));
-  const showSide = $derived(ui.mode === 'friends' && (ui.friendsTab === 'all' || ui.friendsTab === 'online' || ui.friendsTab === 'suggested'));
-
+  const adding = $derived(ui.mode === 'add');
   const list = $derived.by(() => {
     let rows = ui.friendsTab === 'blocked' ? ui.blocked : ui.friendsTab === 'suggested' ? ui.suggested : ui.friends;
     if (ui.friendsTab === 'online') rows = rows.filter((u) => countsAsOnline(u, nowClock.t));
     const query = q.trim().toLowerCase();
-    if (query && ui.friendsTab !== 'find') rows = rows.filter((u) => ((u.username || '') + ' ' + (u.displayName || '')).toLowerCase().includes(query));
+    if (query && !adding) rows = rows.filter((u) => ((u.username || '') + ' ' + (u.displayName || '')).toLowerCase().includes(query));
     return rows;
   });
+
+  const picked = $derived.by(() => {
+    if (adding) return null;
+    const rows = list || [];
+    return rows.find((u) => String(u.id) === String(pickId)) || rows[0] || null;
+  });
+
+  $effect(() => {
+    const person = picked;
+    if (!person) {
+      card = null;
+      return;
+    }
+    card = person;
+    peekProfile(person).then((fresh) => {
+      if (fresh && String(fresh.id) === String(person.id)) card = { ...person, ...fresh };
+    });
+  });
+
+  const showSide = $derived(!adding);
+  const shades = $derived(Array.isArray(card?.profileColors) && card.profileColors.length >= 2 ? card.profileColors : ['#7c3aed', '#c084fc']);
+  const skin = $derived(['solid', 'glow', 'rainbow'].includes(card?.profileStyle) ? card.profileStyle : 'gradient');
+  const rel = $derived(card ? relation(card.id) : 'none');
+  const statusName = { online: 'Online', idle: 'Idle', dnd: 'Do not disturb', offline: 'Offline' };
+  const statusColor = { online: '#3ecf8e', idle: '#f0b429', dnd: '#f06a6a', offline: '#8b8e98' };
 
   async function add() {
     const raw = name.trim();
@@ -39,12 +71,13 @@
       const body = raw.startsWith('#') ? { uid: raw.slice(1) } : { username: raw };
       await friendAct('request', body);
       name = '';
+      people = [];
       toast('Friend request sent');
     } catch (err) { toast(err.message); }
   }
 
   async function findPeople() {
-    const query = q.trim();
+    const query = (adding ? name : q).trim();
     if (query.length < 1) {
       people = [];
       return;
@@ -66,176 +99,266 @@
       toast('Friend request sent');
     } catch (err) { toast(err.message); }
   }
+
+  function pick(user) {
+    pickId = user.id;
+  }
+
+  function lineFor(u) {
+    if (playingName(u)) return '';
+    if (ui.friendsTab === 'suggested') return 'You share a server';
+    if (ui.friendsTab === 'blocked') return 'Blocked';
+    return u.customStatus || seenPhrase(u, nowClock.t);
+  }
 </script>
 
-<div class="pal">
-<div class="pal-main">
+<div class="pal" class:add-only={adding}>
   <header class="pal-top">
     <button type="button" class="phone-back" title="Back" onclick={() => (ui.phone = 'browse')}><ChevronLeft size={22} /></button>
     <div>
       <h1><Users size={22} /> {t('Friends')}</h1>
-      <p>Manage your friends and see what they are up to.</p>
+      <p>Stay connected with your friends on Nebula.</p>
     </div>
     <button type="button" class="hub-create" onclick={showAddFriend}><UserPlus size={16} /> {t('Add friend')}</button>
   </header>
-  <div class="pal-pills">
-    <button type="button" class:on={ui.mode === 'friends' && ui.friendsTab === 'all'} onclick={() => showFriends('all')}><Users size={14} /> {t('All friends')}</button>
-    <button type="button" class:on={ui.mode === 'friends' && ui.friendsTab === 'online'} onclick={() => showFriends('online')}>{t('Online')}</button>
-    <button type="button" class:on={ui.mode === 'friends' && ui.friendsTab === 'pending'} onclick={() => showFriends('pending')}>
-      {t('Pending')}
-      {#if ui.incoming.length}<em>{ui.incoming.length > 99 ? '99+' : ui.incoming.length}</em>{/if}
-    </button>
-    <button type="button" class:on={ui.mode === 'friends' && ui.friendsTab === 'blocked'} onclick={() => showFriends('blocked')}>{t('Blocked')}</button>
-    <button type="button" class:on={ui.mode === 'friends' && ui.friendsTab === 'suggested'} onclick={() => showFriends('suggested')}>{t('Suggested')}</button>
-    <button type="button" class:on={ui.friendsTab === 'find' && ui.mode === 'friends'} onclick={() => showFriends('find')}>{t('Find')}</button>
-  </div>
-  {#if ui.mode === 'friends' && ui.friendsTab !== 'pending'}
+  <div class="pal-body">
+<div class="pal-main">
+  {#if adding}
+    <div class="add-box pal-add">
+      <h2>{t('Add friend')}</h2>
+      <p>Add someone with their username or a user id like #1.</p>
+      <form class="add-row" onsubmit={(e) => { e.preventDefault(); add(); }}>
+        <Search size={16} />
+        <input bind:value={name} maxlength="32" placeholder="Username or #id" oninput={findPeople} />
+        <button class="btn brand" style="width:auto" type="submit" disabled={!name.trim()}>Send Request</button>
+      </form>
+      {#if finding}<p class="hint">Searching…</p>{/if}
+      {#each people as u (u.id)}
+        <button type="button" class="pal-row" onclick={() => requestUser(u)}>
+          <i class="pal-dot {presenceDot(u, nowClock.t)}"></i>
+          <Avatar user={u} size={44} dot={false} />
+          <span class="pal-copy">
+            <strong><Name user={u} /> <NameExtras user={u} /></strong>
+            <small>@{u.username}</small>
+          </span>
+          <span class="pal-tools">
+            <em>Add friend</em>
+          </span>
+        </button>
+      {/each}
+      {#if !finding && name.trim() && !people.length}<p class="hint">No one with that name.</p>{/if}
+    </div>
+  {:else}
     <label class="hub-search">
       <Search size={16} />
-      <input placeholder={ui.friendsTab === 'find' ? 'Find a username' : 'Search friends...'} bind:value={q} oninput={() => { if (ui.friendsTab === 'find') findPeople(); }} />
+      <input placeholder="Search friends..." bind:value={q} />
     </label>
-  {/if}
-<div class="friends-body">
-  {#if ui.mode === 'add'}
-    <div class="add-box">
-      <h2>{t('Add friend')}</h2>
-      <p>Use their username, or a user id like #1.</p>
-      <form class="add-row" onsubmit={(e) => { e.preventDefault(); add(); }}>
-        <input bind:value={name} maxlength="32" placeholder="Username or #id" />
-        <button class="btn brand" style="width:auto" type="submit">Send request</button>
-      </form>
+    <div class="pal-pills">
+      <button type="button" class:on={ui.friendsTab === 'all'} onclick={() => showFriends('all')}><Users size={14} /> All</button>
+      <button type="button" class:on={ui.friendsTab === 'online'} onclick={() => showFriends('online')}><i class="srv-dot"></i> {t('Online')}</button>
+      <button type="button" class:on={ui.friendsTab === 'pending'} onclick={() => showFriends('pending')}>
+        <Clock size={14} /> {t('Pending')}
+        {#if ui.incoming.length}<em>{ui.incoming.length > 99 ? '99+' : ui.incoming.length}</em>{/if}
+      </button>
+      <button type="button" class:on={ui.friendsTab === 'blocked'} onclick={() => showFriends('blocked')}><Ban size={14} /> {t('Blocked')}</button>
+      <button type="button" class:on={ui.friendsTab === 'suggested'} onclick={() => showFriends('suggested')}>{t('Suggested')}</button>
     </div>
-  {:else if ui.friendsTab === 'find'}
-    <div class="cat">Find people</div>
-    {#if finding}<p class="hint">Searching…</p>{/if}
-    {#each people as u (u.id)}
-      <div class="friend">
-        <Avatar user={u} size={40} />
-        <div class="meta">
-          <strong><Name user={u} /></strong>
-          <span>@{u.username}</span>
-        </div>
-        <button class="btn sm" onclick={() => requestUser(u)}>Add friend</button>
-        <button class="btn icon" title="Message" onclick={() => openDm(u)}><MessageSquare size={16} /></button>
-      </div>
-    {/each}
-    {#if !finding && q.trim() && !people.length}<p class="hint">No one with that name.</p>{/if}
-    {#if !q.trim()}<p class="hint">Type a username to find someone.</p>{/if}
-  {:else if ui.friendsTab === 'blocked'}
-    <div class="cat">Blocked — {list.length}</div>
-    {#each list as u (u.id)}
-      <div class="friend">
-        <Avatar user={u} size={40} />
-        <div class="meta"><strong><Name user={u} /></strong><span>Blocked</span></div>
-        <button class="btn sm" onclick={() => friendAct('unblock', { userId: u.id })}>Unblock</button>
-      </div>
-    {/each}
-    {#if !list.length}<p class="hint">You have not blocked anyone.</p>{/if}
-  {:else if ui.friendsTab === 'suggested'}
-    <div class="cat">Suggested — {list.length}</div>
-    {#each list as u (u.id)}
-      <div class="friend">
-        <Avatar user={u} size={40} />
-        <div class="meta"><strong><Name user={u} /></strong><span>You share a server</span></div>
-        <button class="btn sm" onclick={() => requestUser(u)}>Add friend</button>
-        <button class="btn icon" title="Message" onclick={() => openDm(u)}><MessageSquare size={16} /></button>
-      </div>
-    {/each}
-    {#if !list.length}<p class="hint">No suggestions yet. People you share a server with show up here.</p>{/if}
-  {:else if ui.friendsTab === 'pending'}
-    <div class="cat">Incoming — {ui.incoming.length}</div>
-    {#each ui.incoming as u (u.id)}
-      <div class="friend friend-hit" role="button" tabindex="0" onclick={() => openPopout(u)} onkeydown={(e) => { if (e.key === 'Enter') openPopout(u); }}>
-        <Avatar user={u} size={36} />
-        <div class="meta"><strong><Name user={u} /></strong><span>Incoming request</span></div>
-        <button class="btn icon" title="Accept" onclick={(e) => { e.stopPropagation(); friendAct('accept', { userId: u.id }); }}><Check size={16} /></button>
-        <button class="btn icon" title="Ignore" onclick={(e) => { e.stopPropagation(); friendAct('decline', { userId: u.id }); }}><X size={16} /></button>
-      </div>
-    {/each}
-    <div class="cat">Outgoing — {ui.outgoing.length}</div>
-    {#each ui.outgoing as u (u.id)}
-      <div class="friend friend-hit" role="button" tabindex="0" onclick={() => openPopout(u)} onkeydown={(e) => { if (e.key === 'Enter') openPopout(u); }}>
-        <Avatar user={u} size={36} />
-        <div class="meta"><strong><Name user={u} /></strong><span>Request sent</span></div>
-        <button class="btn sm" onclick={(e) => { e.stopPropagation(); friendAct('cancel', { userId: u.id }); }}>Cancel</button>
-      </div>
-    {/each}
-    {#if !ui.incoming.length && !ui.outgoing.length}
-      <div class="empty-note">
-        <strong>No pending requests</strong>
-        <p>Friend requests you send or get show up here.</p>
-        <button class="btn brand empty-act" type="button" onclick={showAddFriend}>Add friend</button>
-      </div>
-    {/if}
-  {:else}
-    <div class="cat">{ui.friendsTab === 'online' ? 'Online' : 'All friends'} — {list.length}</div>
-    {#each list as u}
-      <div class="friend" onpointerenter={() => peekProfile(u)}>
-        <button type="button" class="friend-name" title="Profile" onclick={() => openPopout(u)}><Avatar user={u} size={40} /></button>
-        <div class="meta">
-          <button type="button" class="friend-name" onclick={() => openPopout(u)}><strong><Name user={u} /></strong></button>
-          {#if playingName(u)}
-            <span class="playing"><Gamepad2 size={12} /> Playing {playingName(u)}</span>
-          {:else}
-            <span>{u.customStatus || seenPhrase(u, nowClock.t)}</span>
-          {/if}
-        </div>
-        <button class="btn icon" title="Message" onclick={() => openDm(u)}><MessageSquare size={16} /></button>
-        <button class="btn icon" title="More" onclick={(event) => { event.stopPropagation(); moreId = moreId === u.id ? '' : u.id; }}><MoreHorizontal size={16} /></button>
-        {#if moreId === u.id}
-          <div class="friend-menu" onclick={(event) => event.stopPropagation()}>
-            <button type="button" onclick={() => { moreId = ''; openPopout(u); }}>Profile</button>
-            <button type="button" class="danger" onclick={() => { moreId = ''; friendAct('remove', { userId: u.id }); }}>Remove friend</button>
-            <button type="button" class="danger" onclick={() => { moreId = ''; friendAct('block', { userId: u.id }); }}>Block</button>
+    <div class="friends-body pal-list">
+      {#if ui.friendsTab === 'blocked'}
+        {#each list as u (u.id)}
+          <div class="pal-row" class:on={picked?.id === u.id}>
+            <button type="button" class="pal-open" onclick={() => pick(u)}>
+              <i class="pal-dot offline"></i>
+              <Avatar user={u} size={44} dot={false} />
+              <span class="pal-copy">
+                <strong><Name user={u} /> <NameExtras user={u} /></strong>
+                <small>Blocked</small>
+              </span>
+            </button>
+            <span class="pal-tools">
+              <button type="button" class="btn sm" onclick={() => friendAct('unblock', { userId: u.id })}>Unblock</button>
+            </span>
+          </div>
+        {/each}
+        {#if !list.length}
+          <div class="empty-note">
+            <strong>You have not blocked anyone</strong>
+            <p>Blocked people cannot message you or send friend requests.</p>
           </div>
         {/if}
-      </div>
-    {/each}
-    {#if !list.length}
-      <div class="empty-note">
-        {#if ui.friendsTab === 'online' && ui.friends.length}
-          <strong>Nobody's online right now</strong>
-          <p>Your friends are taking a break. Say hi and they'll see it later.</p>
-        {:else}
-          <strong>No friends yet</strong>
-          <p>Add a friend, then say hi.</p>
+      {:else if ui.friendsTab === 'suggested'}
+        {#each list as u (u.id)}
+          <div class="pal-row" class:on={picked?.id === u.id}>
+            <button type="button" class="pal-open" onclick={() => pick(u)}>
+              <i class="pal-dot {presenceDot(u, nowClock.t)}"></i>
+              <Avatar user={u} size={44} dot={false} />
+              <span class="pal-copy">
+                <strong><Name user={u} /> <NameExtras user={u} /></strong>
+                <small>You share a server</small>
+              </span>
+            </button>
+            <span class="pal-tools">
+              <button type="button" class="btn icon" title="Message" onclick={() => openDm(u)}><MessageSquare size={16} /></button>
+              <button type="button" class="btn sm" onclick={() => requestUser(u)}>Add friend</button>
+            </span>
+          </div>
+        {/each}
+        {#if !list.length}
+          <div class="empty-note">
+            <strong>No suggestions yet</strong>
+            <p>People you share a server with show up here.</p>
+          </div>
         {/if}
-        <button class="btn brand empty-act" type="button" onclick={showAddFriend}>Add friend</button>
-      </div>
-    {/if}
+      {:else if ui.friendsTab === 'pending'}
+        {#each ui.incoming as u (u.id)}
+          <div class="pal-row">
+            <button type="button" class="pal-open" onclick={() => openPopout(u)}>
+              <i class="pal-dot {presenceDot(u, nowClock.t)}"></i>
+              <Avatar user={u} size={44} dot={false} />
+              <span class="pal-copy">
+                <strong><Name user={u} /> <NameExtras user={u} /></strong>
+                <small>Incoming request</small>
+              </span>
+            </button>
+            <span class="pal-tools">
+              <button class="btn icon" title="Accept" onclick={() => friendAct('accept', { userId: u.id })}><Check size={16} /></button>
+              <button class="btn icon" title="Ignore" onclick={() => friendAct('decline', { userId: u.id })}><X size={16} /></button>
+            </span>
+          </div>
+        {/each}
+        {#each ui.outgoing as u (u.id)}
+          <div class="pal-row">
+            <button type="button" class="pal-open" onclick={() => openPopout(u)}>
+              <i class="pal-dot {presenceDot(u, nowClock.t)}"></i>
+              <Avatar user={u} size={44} dot={false} />
+              <span class="pal-copy">
+                <strong><Name user={u} /> <NameExtras user={u} /></strong>
+                <small>Request sent</small>
+              </span>
+            </button>
+            <span class="pal-tools">
+              <button class="btn sm" onclick={() => friendAct('cancel', { userId: u.id })}>Cancel</button>
+            </span>
+          </div>
+        {/each}
+        {#if !ui.incoming.length && !ui.outgoing.length}
+          <div class="empty-note">
+            <strong>No pending requests</strong>
+            <p>Friend requests you send or get show up here.</p>
+            <button class="btn brand empty-act" type="button" onclick={showAddFriend}>Add friend</button>
+          </div>
+        {/if}
+      {:else}
+        {#each list as u (u.id)}
+          <div class="pal-row" class:on={picked?.id === u.id}>
+            <button type="button" class="pal-open" onclick={() => pick(u)}>
+              <i class="pal-dot {presenceDot(u, nowClock.t)}"></i>
+              <Avatar user={u} size={44} dot={false} />
+              <span class="pal-copy">
+                <strong><Name user={u} /> <NameExtras user={u} /></strong>
+                {#if playingName(u)}
+                  <small class="playing"><Gamepad2 size={12} /> Playing {playingName(u)}</small>
+                {:else}
+                  <small>{lineFor(u)}</small>
+                {/if}
+              </span>
+            </button>
+            <span class="pal-tools">
+              <button class="btn icon" title="Message" onclick={() => openDm(u)}><MessageSquare size={16} /></button>
+              <button class="btn icon" title="More" onclick={(event) => { event.stopPropagation(); moreId = moreId === u.id ? '' : u.id; }}><MoreHorizontal size={16} /></button>
+            </span>
+            {#if moreId === u.id}
+              <div class="friend-menu" onclick={(event) => event.stopPropagation()}>
+                <button type="button" onclick={() => { moreId = ''; openPopout(u); }}>Profile</button>
+                <button type="button" class="danger" onclick={() => { moreId = ''; friendAct('remove', { userId: u.id }); }}>Remove friend</button>
+                <button type="button" class="danger" onclick={() => { moreId = ''; friendAct('block', { userId: u.id }); }}>Block</button>
+              </div>
+            {/if}
+          </div>
+        {/each}
+        {#if !list.length}
+          <div class="empty-note">
+            {#if ui.friendsTab === 'online' && ui.friends.length}
+              <strong>Nobody's online right now</strong>
+              <p>Your friends are taking a break. Say hi and they'll see it later.</p>
+            {:else}
+              <strong>No friends yet</strong>
+              <p>Add a friend, then say hi.</p>
+            {/if}
+            <button class="btn brand empty-act" type="button" onclick={showAddFriend}>Add friend</button>
+          </div>
+        {/if}
+      {/if}
+    </div>
   {/if}
-</div>
 </div>
 {#if showSide}
   <aside class="pal-side">
-    <div class="pal-block">
-      <h2><i class="on"></i> Online — {onlineFriends.length}</h2>
-        {#each onlineFriends.slice(0, 8) as u (u.id)}
-          <button type="button" class="pal-person" onclick={() => openDm(u)}>
-            <Avatar user={u} size={36} />
-            <span><strong><Name user={u} /></strong><small>{seenPhrase(u, nowClock.t)}</small></span>
-          </button>
-        {:else}
-          <p class="hint">Nobody is online.</p>
-        {/each}
+    {#if card}
+      {@const person = card}
+      <div class="pal-card profile-card skin-{skin}" style="--shade-a:{shades[0]};--shade-b:{shades[1]}">
+        {#if person.profileEffect}<ProfileEffect kind={person.profileEffect} />{/if}
+        <div class="pop-banner" style="background:{person.bannerColor || person.accentColor || shades[0]}">
+          {#if person.bannerUrl}
+            <Photo url={person.bannerUrl} fill pan focus={bannerFocus(person)} />
+          {/if}
+        </div>
+        <div class="pop-body">
+          <div class="profile-hero">
+            <div class="profile-face">
+              <div class="song-av">
+                <div class="pop-av profile-av" style="background:{person.avatarColor || shades[0]}">
+                  {#if person.avatarUrl}<Photo url={person.avatarUrl} />{:else}{(person.displayName || person.username || '?').charAt(0).toUpperCase()}{/if}
+                </div>
+                <SongButton file={person.songFile} start={person.songStart} />
+              </div>
+              <i class="profile-dot" style="background:{statusColor[presenceDot(person, nowClock.t)] || statusColor.offline}"></i>
+              {#if playingName(person)}
+                <div class="bio-bubble"><span>Playing {playingName(person)}</span></div>
+              {:else if shortBio(person.bio)}
+                <div class="bio-bubble"><span>{shortBio(person.bio)}</span></div>
+              {/if}
+            </div>
+            <h3><Name user={person} />{#if person.bot}<span class="bot-tag">BOT</span>{/if}</h3>
+            <div class="profile-idline">
+              <p class="handle"><span>@{person.username}</span></p>
+              <span class="profile-badges">
+                {#if visibleBadges(person).includes('early')}<MoonBadge />{/if}
+                {#if visibleBadges(person).includes('staff')}<StaffBadge rank={person.staff} />{/if}
+                {#if visibleBadges(person).includes('developer')}<DevBadge on={true} />{/if}
+              </span>
+            </div>
+            {#if playingName(person)}
+              <p class="profile-status playing"><Gamepad2 size={14} /> Playing {playingName(person)}</p>
+            {:else}
+              <p class="profile-status">{person.customStatus || statusName[presenceDot(person, nowClock.t)] || profileSeen(person, nowClock.t)}</p>
+            {/if}
+          </div>
+          <section class="profile-panel">
+            <div class="profile-row"><span><Server size={14} /> Mutual Servers</span><strong>{person.mutualServers ?? '—'}</strong></div>
+            <div class="profile-row"><span><Users size={14} /> Mutual Friends</span><strong>{person.mutualFriends ?? '—'}</strong></div>
+          </section>
+        </div>
+        <div class="pal-acts">
+          {#if rel === 'friends' || rel === 'none' || rel === 'outgoing'}
+            <button type="button" class="pal-act" onclick={() => openDm(person)}><MessageSquare size={16} /> Send Message</button>
+          {/if}
+          <button type="button" class="pal-act ghost" onclick={() => openPopout(person)}><User size={16} /> View Profile</button>
+          {#if rel === 'friends'}
+            <button type="button" class="pal-act danger" onclick={() => friendAct('block', { userId: person.id })}><Ban size={16} /> Block</button>
+          {:else if rel === 'blocked'}
+            <button type="button" class="pal-act" onclick={() => friendAct('unblock', { userId: person.id })}>Unblock</button>
+          {:else if rel === 'none'}
+            <button type="button" class="pal-act" onclick={() => requestUser(person)}>Add friend</button>
+          {/if}
+        </div>
       </div>
-    <div class="pal-block">
-      <h2><i></i> Offline — {offlineFriends.length}</h2>
-      {#each offlineFriends.slice(0, 6) as u (u.id)}
-        <button type="button" class="pal-person" onclick={() => openDm(u)}>
-          <Avatar user={u} size={36} />
-          <span><strong><Name user={u} /></strong><small>{seenPhrase(u, nowClock.t)}</small></span>
-        </button>
-      {:else}
-        <p class="hint">No one offline.</p>
-      {/each}
-    </div>
-    <div class="pal-invite">
-      <img src="./planet.jpg" alt="" decoding="async" />
-      <strong>Add more friends</strong>
-      <p>Grow your community on Nebula.</p>
-      <button type="button" onclick={() => showFriends('find')}>Invite friends</button>
-    </div>
+    {:else}
+      <div class="pal-card pal-card-empty">
+        <p class="hint">Pick a friend to see their profile.</p>
+      </div>
+    {/if}
   </aside>
 {/if}
+  </div>
 </div>
