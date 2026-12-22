@@ -170,7 +170,7 @@ img { max-width: 100%; }
 .btn { transition: background-color var(--fast) var(--ease), filter var(--fast) var(--ease), transform var(--fast) var(--ease), border-color var(--fast) var(--ease); }
 .btn:hover { background: #2a2c37; }
 .btn:active, .rail-btn:active, .srv:active { transform: scale(0.97); }
-.btn.brand { background: var(--brand); border-color: transparent; color: white; width: 100%; }
+.btn.brand { background: var(--btn-primary, var(--brand)); border-color: transparent; color: white; width: 100%; }
 .btn.brand:hover { filter: brightness(1.08); }
 .btn.ghost { background: transparent; }
 .btn.danger, .danger { color: var(--danger); }
@@ -2287,6 +2287,8 @@ html.paint-primary .srv-filters button.on,
 html.paint-primary .pal-pills button.on,
 html.paint-primary .disc-sort button.on,
 html.paint-primary .disc-grid.on,
+html.paint-primary .disc-hover-pin.on,
+html.paint-primary .disc-pin-star.on,
 html.paint-primary .srv-premium-copy b { background: var(--btn-primary) !important; }
 html.paint-secondary .btn:not(.brand):not(.danger):not(.danger-fill):not(.icon):not(.ghost) {
   background: var(--btn-secondary) !important; color: #fff; border-color: transparent;
@@ -4399,7 +4401,7 @@ html.paint-mention .mention {
   display: grid; place-items: center; color: #fff;
   background: rgba(12, 6, 24, 0.45); border: 1px solid rgba(255, 255, 255, 0.18);
 }
-.disc-pin-star.on { background: rgba(124, 77, 255, 0.7); }
+.disc-pin-star.on { background: color-mix(in srgb, var(--btn-primary, var(--brand)) 70%, transparent); }
 .disc-pin-meta {
   position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 1;
   display: flex; align-items: center; gap: 10px;
@@ -4450,7 +4452,10 @@ html.paint-mention .mention {
 @media (hover: none) {
   .disc-hover-pin { opacity: 1; pointer-events: auto; }
 }
-.disc-hover-pin.on { background: rgba(124, 77, 255, 0.72); }
+.disc-hover-pin.on {
+  background: color-mix(in srgb, var(--btn-primary, var(--brand)) 82%, transparent);
+  border-color: color-mix(in srgb, var(--btn-primary, var(--brand)) 40%, transparent);
+}
 .disc-pin .disc-hover-pin {
   position: absolute; top: 10px; right: 10px; z-index: 3;
 }
@@ -4713,8 +4718,9 @@ html.desktop-frame .hub-call { top: auto; bottom: 16px; }
   margin-top: 108px;
 }
 .pal-card .pop-banner {
-  height: 112px; min-height: 112px; max-height: 112px;
+  height: 152px; min-height: 152px; max-height: 152px;
 }
+.pal-card .pop-body { padding-bottom: 28px; }
 .pal-add { max-width: 720px; padding: 8px 4px 28px; }
 .pal-add .add-row { align-items: center; padding-left: 14px; color: #9a8eae; }
 .pal-add .pal-row { margin-top: 10px; width: 100%; }

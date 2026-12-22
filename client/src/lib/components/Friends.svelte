@@ -1,8 +1,7 @@
 <script>
-  import { AtSign, Ban, ChevronLeft, Circle, Clock, Gamepad2, MessageSquare, MoreHorizontal, Search, Smile, Tags, User, UserPlus, Users, Check, X } from '@lucide/svelte';
+  import { AtSign, Ban, ChevronLeft, Circle, Clock, Gamepad2, MessageSquare, MoreHorizontal, Phone, Search, Smile, Tags, User, UserPlus, Users, Check, X } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
-  import NameExtras from './NameExtras.svelte';
   import Photo from './Photo.svelte';
   import MoonBadge from './MoonBadge.svelte';
   import StaffBadge from './StaffBadge.svelte';
@@ -11,6 +10,7 @@
   import ProfileEffect from './ProfileEffect.svelte';
   import ProfileFacts from './ProfileFacts.svelte';
   import { ui, nowClock, showFriends, showAddFriend, openDm, openPopout, peekProfile, friendAct, toast, relation } from '../state.svelte.js';
+  import { startCall } from '../voice.js';
   import { seenPhrase, countsAsOnline, presenceDot, profileSeen } from '../seen.js';
   import { playingName, shortBio, visibleBadges, bannerFocus } from '../format.js';
   import { api } from '../api.js';
@@ -111,6 +111,16 @@
     pickId = user.id;
   }
 
+  async function callFriend(person) {
+    if (!person) return;
+    try {
+      await openDm(person);
+      await startCall(person);
+    } catch (err) {
+      toast(err.message || 'Could not start the call');
+    }
+  }
+
   function lineFor(u) {
     if (playingName(u)) return '';
     if (ui.friendsTab === 'suggested') return 'You share a server';
@@ -144,7 +154,7 @@
           <i class="pal-dot {presenceDot(u, nowClock.t)}"></i>
           <Avatar user={u} size={44} dot={false} />
           <span class="pal-copy">
-            <strong><Name user={u} /> <NameExtras user={u} /></strong>
+            <strong><Name user={u} /></strong>
             <small>@{u.username}</small>
           </span>
           <span class="pal-tools">
@@ -177,7 +187,7 @@
               <i class="pal-dot offline"></i>
               <Avatar user={u} size={44} dot={false} />
               <span class="pal-copy">
-                <strong><Name user={u} /> <NameExtras user={u} /></strong>
+                <strong><Name user={u} /></strong>
                 <small>Blocked</small>
               </span>
             </button>
@@ -199,7 +209,7 @@
               <i class="pal-dot {presenceDot(u, nowClock.t)}"></i>
               <Avatar user={u} size={44} dot={false} />
               <span class="pal-copy">
-                <strong><Name user={u} /> <NameExtras user={u} /></strong>
+                <strong><Name user={u} /></strong>
                 <small>You share a server</small>
               </span>
             </button>
@@ -222,7 +232,7 @@
               <i class="pal-dot {presenceDot(u, nowClock.t)}"></i>
               <Avatar user={u} size={44} dot={false} />
               <span class="pal-copy">
-                <strong><Name user={u} /> <NameExtras user={u} /></strong>
+                <strong><Name user={u} /></strong>
                 <small>Incoming request</small>
               </span>
             </button>
@@ -238,7 +248,7 @@
               <i class="pal-dot {presenceDot(u, nowClock.t)}"></i>
               <Avatar user={u} size={44} dot={false} />
               <span class="pal-copy">
-                <strong><Name user={u} /> <NameExtras user={u} /></strong>
+                <strong><Name user={u} /></strong>
                 <small>Request sent</small>
               </span>
             </button>
@@ -261,7 +271,7 @@
               <i class="pal-dot {presenceDot(u, nowClock.t)}"></i>
               <Avatar user={u} size={44} dot={false} />
               <span class="pal-copy">
-                <strong><Name user={u} /> <NameExtras user={u} /></strong>
+                <strong><Name user={u} /></strong>
                 {#if playingName(u)}
                   <small class="playing"><Gamepad2 size={12} /> Playing {playingName(u)}</small>
                 {:else}
@@ -310,7 +320,7 @@
         {#if rel !== 'self'}
           <div class="pop-actions">
             <button class="pop-msg" title="Message" onclick={() => openDm(person)}><MessageSquare size={16} /></button>
-            <button class="pop-more" title="More" onclick={() => openPopout(person)}><MoreHorizontal size={14} /></button>
+            <button class="pop-msg" title="Call" onclick={() => callFriend(person)}><Phone size={16} /></button>
           </div>
         {/if}
       </div>
