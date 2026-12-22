@@ -444,7 +444,7 @@
   });
 </script>
 
-<DesktopChrome />
+<DesktopChrome web={!!ui.me && !ui.booting && !siteGuide && !siteLegal && !siteProfile} />
 {#if ui.booting}
   <div class="boot" role="status" aria-label="Nebula">
     <div>

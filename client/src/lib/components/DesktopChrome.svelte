@@ -1,6 +1,8 @@
 <script>
   import { onMount } from 'svelte';
 
+  let { web = false } = $props();
+
   const chrome = typeof window !== 'undefined' ? window.nebulaDesktop : null;
   const overlay = !!(chrome && chrome.overlayTitle);
   const mac = chrome?.platform === 'darwin';
@@ -15,7 +17,7 @@
   });
 </script>
 
-{#if overlay && !fullscreen}
+{#if (overlay && !fullscreen) || (!chrome && web)}
   <header class="desk-title" class:mac class:web={!overlay}>
     {#if mac}
       <div class="desk-wins">
