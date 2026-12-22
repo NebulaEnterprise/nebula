@@ -417,7 +417,35 @@ export const TAG_ICONS = ['⚡', '💜', '💎', '🔥', '🌸', '💧', '💙',
 
 export const SITE_ORIGIN = 'https://nebulaapp.space';
 
-const INVITE_SKIP = new Set(['api', 'assets', 'files', 'uploads', 'index', 'index.html', 'sw', 'sw.js', 'look', 'theme', 'invite', 'favicon.png', 'favicon.svg', 'icons.svg', 'logo.webp', 'space.jpg', 'space.png', 'voice.js', 'server.js', '404.html', 'developers', 'sdk', 'terms', 'privacy', 'guidelines', 'login', 'register', 'docs']);
+const INVITE_SKIP = new Set(['api', 'assets', 'files', 'uploads', 'index', 'index.html', 'sw', 'sw.js', 'look', 'theme', 'invite', 'favicon.png', 'favicon.svg', 'icons.svg', 'logo.webp', 'space.jpg', 'space.png', 'voice.js', 'server.js', '404.html', 'developers', 'sdk', 'terms', 'privacy', 'guidelines', 'login', 'register', 'docs', 'preview', 'desktop', 'client', 'badges', 'fx', 'home']);
+
+const FILE_TAIL = /\.(png|jpe?g|gif|webp|svg|js|css|html|json|md|txt|ico|map)$/i;
+
+export function profileNameFromPath(pathname) {
+  const parts = String(pathname || '').replace(/\/+$/, '').split('/').filter(Boolean);
+  if (parts.length !== 1) return '';
+  const raw = parts[0].replace(/^@+/, '');
+  if (FILE_TAIL.test(raw) || !/^[A-Za-z0-9._]{1,32}$/.test(raw)) return '';
+  const name = raw.toLowerCase();
+  if (!name || INVITE_SKIP.has(name)) return '';
+  return name;
+}
+
+const PROFILE_ACT = 'nebula-profile-act';
+
+export function saveProfileAct(row) {
+  try { sessionStorage.setItem(PROFILE_ACT, JSON.stringify(row || {})); } catch (_) {}
+}
+
+export function takeProfileAct() {
+  try {
+    const raw = sessionStorage.getItem(PROFILE_ACT);
+    sessionStorage.removeItem(PROFILE_ACT);
+    return raw ? JSON.parse(raw) : null;
+  } catch (_) {
+    return null;
+  }
+}
 
 function inviteHost(hostname) {
   const host = String(hostname || '').toLowerCase().replace(/\.$/, '');

@@ -670,7 +670,7 @@ const pages = {
     'Overview',
     'Open Settings, then Profile. Identity, Looks, About, and Privacy are the four parts. Save changes writes them.',
     [
-      p('Picture changes apply when you pick the image. The preview on the right shows the profile as you edit it.'),
+      p('Picture changes apply when you pick the image. The preview on the right shows the profile as you edit it. Anyone can open nebulaapp.space/yourusername to send you a message or open Nebula in the browser.'),
     ],
   ),
   'profile/edit': doc(

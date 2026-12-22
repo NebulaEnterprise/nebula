@@ -3,7 +3,7 @@ import { primeRoomFiles } from './opened.js';
 import { connectGateway, disconnectGateway, gatewayReady, gatewayStale, onGateway, reconnectGateway, subscribeGateway } from './gateway.js';
 import { getPasskey } from './webauthn.js';
 import { fileKind } from './media.js';
-import { PERM, hasBit, inviteCodeFromUrl, inviteLink, shortBio, stripInviteText } from './format.js';
+import { PERM, hasBit, inviteCodeFromUrl, inviteLink, profileNameFromPath, shortBio, stripInviteText, takeProfileAct } from './format.js';
 import { deviceZone, followsDevice } from './seen.js';
 import { rememberServer } from './serverface.js';
 import { playEvent, unlockAudio, notifySounds } from './sounds.js';
@@ -125,6 +125,7 @@ export const ui = $state({
   quickOpen: false,
   quickUser: null,
   link: '',
+  profilePassed: false,
 });
 
 let pollTimer = null;
@@ -376,6 +377,7 @@ async function enterApp() {
     openServer(ui.serverId || 'nebula-official'),
   ]);
     await consumeInvite();
+  await consumeProfileLink();
   await openSharedLink();
   wirePlaying();
   wireToastGo();
@@ -880,10 +882,39 @@ export function markUnread(message) {
   toast('Marked as unread');
 }
 
+export async function consumeProfileLink() {
+  const act = takeProfileAct();
+  if (!act || !ui.me) return;
+  ui.profilePassed = true;
+  const person = {
+    id: act.id,
+    username: act.username || '',
+    displayName: act.displayName || act.username || 'User',
+    avatarUrl: act.avatarUrl || '',
+    avatarColor: act.avatarColor || '#7c5cff',
+  };
+  if (act.act === 'dm' && person.id && String(person.id) !== String(ui.me.id)) {
+    await openDm(person);
+    return;
+  }
+  if (act.act === 'web' && person.id && String(person.id) !== String(ui.me.id)) {
+    peekProfile(person).catch(() => {});
+  }
+}
+
 export async function consumeInvite() {
   const slug = pendingInvite();
   const secret = keyInLink(window.location.href);
   if (!slug || !ui.me) return;
+  if (profileNameFromPath('/' + slug)) {
+    try {
+      const res = await fetch(getApiBase() + '/api/public/profile/' + encodeURIComponent(slug), {
+        headers: { 'ngrok-skip-browser-warning': 'true', 'bypass-tunnel-reminder': 'true' },
+        cache: 'no-store',
+      });
+      if (res.ok) return;
+    } catch (_) {}
+  }
   try {
     const data = await api('/api/invites/' + encodeURIComponent(slug) + '/join', { method: 'POST', body: {} });
     if (secret && data.server) keepServerKey(data.server.id, secret);

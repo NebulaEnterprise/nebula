@@ -9221,6 +9221,27 @@ app.get('/api/online', (req, res) => {
   res.json({ online });
 });
 
+app.get('/api/public/profile/:name', (req, res) => {
+  const name = usernameKey(req.params.name);
+  res.set('Cache-Control', 'no-store');
+  if (!name) return res.status(404).json({ error: 'User not found' });
+  const user = Object.values(users).find((row) => row && !row.deleted && !row.disabled && !row.globalBan && usernameKey(row.username) === name);
+  if (!user) return res.status(404).json({ error: 'User not found' });
+  res.json({
+    ok: true,
+    user: {
+      id: user.id,
+      username: user.username || name,
+      displayName: user.displayName || user.username || name,
+      avatarUrl: publishedMedia(user, 'avatar') || '',
+      avatarColor: user.avatarColor || '#7c5cff',
+      bio: String(user.bio || '').replace(/\s+/g, ' ').trim().slice(0, 29),
+      customStatus: String(user.customStatus || '').slice(0, 128),
+      bot: !!user.bot,
+    },
+  });
+});
+
 app.get('/api/health', (req, res) => {
   res.json({ ok: true, users: Object.keys(users).length, service: 'nebula' });
 });

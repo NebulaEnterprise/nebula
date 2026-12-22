@@ -9,13 +9,16 @@
   import Legal from './Legal.svelte';
   import { legalPageFromPath } from '../legal.js';
   import { guideIdFromPath } from '../guide.js';
+  import { profileNameFromPath } from '../format.js';
   import { openAuthPage, openLegalLink, plainClick, goPath } from '../site.js';
   import { DESKTOP_VERSION } from '../desktopVersion.js';
+  import ProfileShare from './ProfileShare.svelte';
 
   let theme = $state(localStorage.getItem('nebula-home-theme') === 'light' ? 'light' : 'dark');
   let docs = $state(false);
   let guide = $state('');
   let legal = $state('');
+  let profileName = $state('');
   let online = $state(null);
   let onlineState = $state('loading');
 
@@ -50,9 +53,11 @@
     const path = location.pathname.replace(/\/+$/, '');
     const nextGuide = guideIdFromPath(path);
     const nextDocs = !nextGuide && (new URLSearchParams(location.search).get('docs') === '1' || path.endsWith('/developers'));
+    const nextProfile = !nextGuide && !nextDocs ? profileNameFromPath(path) : '';
     guide = nextGuide;
     docs = nextDocs;
-    legal = nextGuide || nextDocs ? '' : legalPageFromPath(path);
+    profileName = nextProfile;
+    legal = nextGuide || nextDocs || nextProfile ? '' : legalPageFromPath(path);
   }
 
   if (typeof location !== 'undefined') readPath();
@@ -61,6 +66,7 @@
     docs = false;
     guide = '';
     legal = '';
+    profileName = '';
     const path = location.pathname.replace(/\/+$/, '');
     if (path && path !== '/') {
       history.pushState({}, '', '/');
@@ -129,7 +135,10 @@
   });
 </script>
 
-<div class="home" class:light={theme === 'light'}>
+<div class="home" class:light={theme === 'light' && !profileName}>
+  {#if profileName}
+    <ProfileShare name={profileName} />
+  {:else}
   <div class="sky" aria-hidden="true"></div>
   <header class="bar">
     <button class="logo" type="button" onclick={goHome}>
@@ -273,6 +282,7 @@
     <a href="/guidelines" onclick={(event) => openLegal(event, 'guidelines')}>Community Guidelines</a>
     <a href="/privacy" onclick={(event) => openLegal(event, 'privacy')}>Privacy</a>
   </footer>
+  {/if}
 </div>
 
 <style>

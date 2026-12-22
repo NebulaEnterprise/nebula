@@ -26,6 +26,7 @@
   import DesktopChrome from './lib/components/DesktopChrome.svelte';
   import { legalPageFromPath } from './lib/legal.js';
   import { guideIdFromPath } from './lib/guide.js';
+  import { profileNameFromPath } from './lib/format.js';
   import { authPageFromPath, claimDirectLink } from './lib/site.js';
 
   claimDirectLink();
@@ -39,6 +40,8 @@
 
   let siteGuide = $state(typeof location !== 'undefined' && !!guideIdFromPath(location.pathname));
   let siteLegal = $state(typeof location !== 'undefined' && !guideIdFromPath(location.pathname) && !!legalPageFromPath(location.pathname));
+  let siteProfile = $state(typeof location !== 'undefined' && !!profileNameFromPath(location.pathname));
+  let lastProfile = typeof location !== 'undefined' ? profileNameFromPath(location.pathname) : '';
 
   $effect(() => {
     ui.activity;
@@ -218,6 +221,12 @@
       siteGuide = !!guideIdFromPath(location.pathname);
       const legal = !siteGuide && !!legalPageFromPath(location.pathname);
       siteLegal = legal;
+      const profile = !siteGuide && !legal ? profileNameFromPath(location.pathname) : '';
+      if (profile !== lastProfile) {
+        lastProfile = profile;
+        ui.profilePassed = false;
+      }
+      siteProfile = !!profile && !ui.profilePassed;
       if (ui.addingAccount) return;
       const auth = authPageFromPath(location.pathname);
       if (auth && !ui.me) {
@@ -444,8 +453,8 @@
       <i></i>
     </div>
   </div>
-{:else if siteGuide || siteLegal || !ui.me}
-  {#if !siteGuide && !siteLegal && (ui.addingAccount || ui.authGate)}
+{:else if siteGuide || siteLegal || siteProfile || !ui.me}
+  {#if !siteGuide && !siteLegal && !siteProfile && (ui.addingAccount || ui.authGate)}
     <Auth />
   {:else}
     <Home />

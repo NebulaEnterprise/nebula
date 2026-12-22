@@ -1,4 +1,5 @@
 import { ui } from './state.svelte.js';
+import { takeProfileAct } from './format.js';
 
 export const AUTH_PAGES = ['login', 'register'];
 
@@ -49,6 +50,7 @@ export function leaveAuthPage() {
   ui.mfa = null;
   ui.pending = null;
   ui.authGate = false;
+  takeProfileAct();
   if (!ui.addingAccount) goPath('/');
 }
 
