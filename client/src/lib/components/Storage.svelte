@@ -1,5 +1,5 @@
 <script>
-  import { HardDrive, Play, Square, Trash2, Upload } from '@lucide/svelte';
+  import { Eye, HardDrive, Square, Trash2, Upload } from '@lucide/svelte';
   import { onMount } from 'svelte';
   import { t } from '../i18n.svelte.js';
   import { DESKTOP_VERSION } from '../desktopVersion.js';
@@ -89,7 +89,7 @@
       const blob = new Blob([bytes], { type: row.mime || 'application/octet-stream' });
       playUrl = URL.createObjectURL(blob);
       playing = { id, title: row.title, kind: row.kind, mime: row.mime };
-      status = t('Playing inside the app. Stop or leave Storage and the temporary copy is wiped.');
+      status = t('Viewing inside the app. Stop or leave Storage and the temporary copy is wiped.');
     } catch (err) {
       status = t(err.message || 'Could not open that file.');
     } finally {
@@ -139,6 +139,7 @@
     return () => {
       revokePlay();
       if (desk && typeof desk.storageStop === 'function') desk.storageStop();
+      if (desk && typeof desk.storageLock === 'function') desk.storageLock();
     };
   });
 </script>
@@ -156,7 +157,7 @@
     <p class="storage-help">{t('Upload adds videos, pictures, or audio from your computer. Delete wipes a saved file.')}</p>
     <div class="storage-actions">
       <button type="button" class="btn brand" disabled={busy} onclick={upload}><Upload size={16} /> {t('Upload')}</button>
-      <button type="button" class="btn" disabled={busy} onclick={playSelected}><Play size={16} /> {t('Play')}</button>
+      <button type="button" class="btn" disabled={busy} onclick={playSelected}><Eye size={16} /> {t('View')}</button>
       <button type="button" class="btn" disabled={busy} onclick={askDelete}><Trash2 size={16} /> {t('Delete')}</button>
       <button type="button" class="btn" disabled={busy} onclick={stopPlay}><Square size={16} /> {t('Stop')}</button>
     </div>
@@ -198,7 +199,7 @@
             <video src={playUrl} controls autoplay playsinline></video>
           {/if}
         {:else}
-          <p>{t('Select a file, then press Play.')}</p>
+          <p>{t('Select a file, then press View.')}</p>
         {/if}
       </div>
     </div>

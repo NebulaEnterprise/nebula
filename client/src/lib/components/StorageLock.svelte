@@ -24,10 +24,6 @@
     desk.storageStatus().then((row) => {
       if (stop) return;
       hasPassword = !!row?.hasPassword;
-      if (row?.ready && !announced) {
-        announced = true;
-        onready?.(row);
-      }
       ready = true;
     }).catch(() => { if (!stop) ready = true; });
     return () => { stop = true; };
