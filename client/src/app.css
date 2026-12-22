@@ -2256,7 +2256,8 @@ html.paint-outline .srv-activity,
 html.paint-outline .srv-premium,
 html.paint-outline .hub-call,
 html.paint-outline .hub-top-btn,
-html.paint-outline .disc-grid { border-color: var(--outline) !important; }
+html.paint-outline .disc-grid,
+html.paint-outline .disc-sort button { border-color: var(--outline) !important; }
 html.paint-voice .voice-play { background: var(--voice) !important; }
 html.paint-voice .voice-note {
   background: color-mix(in srgb, var(--voice) 28%, rgba(12, 6, 24, 0.88));
@@ -4291,6 +4292,18 @@ html.paint-mention .mention {
   display: flex; align-items: center; gap: 10px; margin-bottom: 18px;
 }
 .disc-search .hub-search { flex: 1; margin: 0; }
+.disc-head { flex-wrap: wrap; gap: 10px 12px; }
+.disc-sort {
+  margin-left: auto;
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+}
+.disc-sort button {
+  display: inline-flex; align-items: center; height: 32px; padding: 0 12px;
+  border-radius: 999px; font-weight: 700; font-size: 13px; color: #efeaf8;
+  background: rgb(18 8 36 / var(--panel-alpha, 0.55));
+  border: 1px solid rgba(198, 146, 255, 0.18);
+}
+.disc-sort button.on { background: #7c4dff; border-color: transparent; }
 .disc-grid, .hub-top-btn {
   width: 42px; height: 42px; flex-shrink: 0; border-radius: 14px;
   display: grid; place-items: center; color: #efeaf8;
@@ -5039,6 +5052,10 @@ button.portal-card:hover, a.portal-card:hover { background: #35373c; }
   .disc-all { grid-template-columns: 1fr; }
   .disc-search { width: 100%; }
   .disc-search .hub-search { width: auto; flex: 1; margin: 0; }
+  .disc-sort {
+    margin-left: 0; width: 100%; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px;
+  }
+  .disc-sort button { flex-shrink: 0; }
   .srv-toolbar { flex-direction: column; align-items: stretch; }
   .srv-toolbar .hub-search { flex: 1 1 auto; width: 100%; max-width: 100%; }
   .hub-call { max-width: calc(100vw - 20px); }

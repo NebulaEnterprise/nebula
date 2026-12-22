@@ -9,12 +9,16 @@
     serverFace,
     togglePinnedServer,
   } from '../serverface.js';
+  import { DISCOVER_PRESETS, DISCOVER_PRESET_IDS, cleanDiscoverTags } from '../format.js';
   import { api, primeMedia } from '../api.js';
   import Photo from './Photo.svelte';
+
+  const SORT_TAGS = [...DISCOVER_PRESETS, { id: 'other', label: 'Other' }];
 
   let listed = $state([]);
   let ready = $state(false);
   let q = $state('');
+  let tag = $state('');
   let grid = $state(false);
   let pinTick = $state(0);
   let scroller = $state(null);
@@ -42,6 +46,15 @@
     if (!query) return rows;
     return rows.filter((server) => blob(server).includes(query) || (server.name || '').toLowerCase().includes(query));
   });
+
+  function hasSortTag(server, id) {
+    const tags = cleanDiscoverTags(server?.tags);
+    if (id === 'other') return tags.some((item) => !DISCOVER_PRESET_IDS.has(item));
+    return tags.includes(id);
+  }
+
+  const shown = $derived(tag ? filtered.filter((server) => hasSortTag(server, tag)) : filtered);
+  const tagLabel = $derived(SORT_TAGS.find((row) => row.id === tag)?.label || '');
 
   const pins = $derived.by(() => {
     pinTick;
@@ -128,15 +141,22 @@
     {/if}
 
     <section>
-      <div class="hub-label"><Flame size={15} /> All Servers</div>
+      <div class="hub-label disc-head">
+        <Flame size={15} /> All Servers
+        <div class="disc-sort">
+          {#each SORT_TAGS as row (row.id)}
+            <button type="button" class:on={tag === row.id} onclick={() => (tag = tag === row.id ? '' : row.id)}>{row.label}</button>
+          {/each}
+        </div>
+      </div>
       {#if !ready}
         <div class="hub-empty">
           <strong>Loading servers…</strong>
           <p>Public servers will show up here.</p>
         </div>
-      {:else if filtered.length}
+      {:else if shown.length}
         <div class={grid ? 'disc-pins' : 'disc-all'}>
-          {#each filtered as server (server.id)}
+          {#each shown as server (server.id)}
             {@const face = serverFace(server)}
             {@const pinnedOn = isPinnedServer(server.id, pins)}
             {#if grid}
@@ -177,8 +197,8 @@
         </div>
       {:else}
         <div class="hub-empty">
-          <strong>{q ? 'Nothing matches that search' : 'No servers to show yet'}</strong>
-          <p>{q ? 'Try a different name or tag.' : 'Servers with discovery turned on show up here.'}</p>
+          <strong>{q ? 'Nothing matches that search' : tag ? 'No ' + tagLabel + ' servers' : 'No servers to show yet'}</strong>
+          <p>{q || tag ? 'Try a different name or tag.' : 'Servers with discovery turned on show up here.'}</p>
         </div>
       {/if}
     </section>
