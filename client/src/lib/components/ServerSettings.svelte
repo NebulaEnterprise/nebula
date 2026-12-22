@@ -6,9 +6,8 @@
   } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Select from './Select.svelte';
-  import { ui, guildAction, reloadSettings, toast, loadMembers, keepServerKey, serverInvite, openServer, hasPerm, placeChannel, placeChannelIn, orderedSections } from '../state.svelte.js';
+  import { ui, guildAction, reloadSettings, toast, loadMembers, keepServerKey, ensureServerRoomKey, serverInvite, openServer, hasPerm, placeChannel, placeChannelIn, orderedSections } from '../state.svelte.js';
   import Events from './Events.svelte';
-  import { newRoomKey, loadVault } from '../vault.js';
   import { PERM, PERM_GROUPS, TAG_ICONS, hasBit, setBit, initial } from '../format.js';
   import { readSmallImage } from '../image.js';
   import { api, webhookUrl } from '../api.js';
@@ -384,10 +383,12 @@
     const previous = discover;
     discover = next;
     const ok = await run(async () => {
-      let roomKey = (ui.me?.id && loadVault(ui.me.id)?.servers?.[ui.serverId]) || '';
-      if (discover && !roomKey) roomKey = newRoomKey();
-      if (discover && roomKey) keepServerKey(ui.serverId, roomKey);
-      await guildAction({ type: 'settings', discover });
+      let roomKey = '';
+      if (discover) {
+        roomKey = await ensureServerRoomKey(ui.serverId);
+        if (roomKey) keepServerKey(ui.serverId, roomKey);
+      }
+      await guildAction({ type: 'settings', discover, roomKey: roomKey || undefined });
     });
     discover = ok ? ui.settings?.discover === true : previous;
   }

@@ -8230,14 +8230,16 @@ app.post('/api/servers/:id/action', auth, (req, res) => {
     }
     if (b.hideMembers != null) g.hideMembers = !!b.hideMembers;
     if (b.discover != null) {
-      g.discover = !!b.discover;
-      if (g.discover) {
+      const listed = !!b.discover;
+      if (listed) {
         const roomKey = String(b.roomKey || g.roomKey || '');
         if (!/^[A-Za-z0-9+/]{40,80}={0,2}$/.test(roomKey)) {
           return res.status(400).json({ error: 'Open this server on a device that already has the key, then list it' });
         }
+        g.discover = true;
         g.roomKey = roomKey;
       } else {
+        g.discover = false;
         g.roomKey = '';
       }
     }

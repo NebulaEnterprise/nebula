@@ -367,7 +367,7 @@ async function enterApp() {
     ui.channels = ch.channels || [];
     ui.servers = ch.servers || [];
     primeMedia(ui.servers.map((server) => server.iconUrl).filter(Boolean));
-    shareHeldServerKeys(ui.servers);
+    await shareHeldServerKeys(ui.servers);
   } catch (_) {}
   await Promise.all([
     loadFriends(),
@@ -1591,8 +1591,8 @@ export async function openServer(id, opts = {}) {
   const data = await api('/api/channels?serverId=' + encodeURIComponent(ui.serverId));
   ui.channels = data.channels || [];
   if (data.servers) ui.servers = data.servers;
-  shareHeldServerKeys(data.servers);
-  if (data.server) shareHeldServerKeys([data.server]);
+  await shareHeldServerKeys(data.servers);
+  if (data.server) await shareHeldServerKeys([data.server]);
   ui.serverPerms = data.permissions || 0;
   ui.roles = data.roles || [];
   ui.categories = data.categories || [];
@@ -3033,13 +3033,26 @@ export function keepServerKey(serverId, roomKey) {
   publishServerWraps(serverId, roomKey).catch(() => {});
 }
 
-function shareHeldServerKeys(servers) {
+export async function ensureServerRoomKey(serverId) {
+  const id = serverId || ui.serverId;
+  if (!id) return '';
+  let key = liveVault()?.servers?.[id] || '';
+  if (key) return key;
+  try { key = await syncRoomKey('server', id); } catch (_) {}
+  if (key) return key;
+  key = newRoomKey();
+  keepServerKey(id, key);
+  return key;
+}
+
+async function shareHeldServerKeys(servers) {
   const vault = liveVault();
   if (!vault) return;
+  const jobs = [];
   for (const server of servers || []) {
     if (!server?.id) continue;
     if (server.keyPending) {
-      syncRoomKey('server', server.id).catch(() => {});
+      jobs.push(syncRoomKey('server', server.id).catch(() => {}));
       continue;
     }
     const saved = vault.servers[server.id];
@@ -3048,9 +3061,10 @@ function shareHeldServerKeys(servers) {
       continue;
     }
     if (server.keyWrap || server.prevWrap) {
-      syncRoomKey('server', server.id).catch(() => {});
+      jobs.push(syncRoomKey('server', server.id).catch(() => {}));
     }
   }
+  if (jobs.length) await Promise.all(jobs);
 }
 
 async function rotationRoster(kind, id) {
