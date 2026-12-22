@@ -121,7 +121,7 @@
     readPath();
     window.addEventListener('popstate', readPath);
     loadOnline();
-    const timer = setInterval(loadOnline, 60000);
+    const timer = setInterval(loadOnline, 15000);
     return () => {
       clearInterval(timer);
       window.removeEventListener('popstate', readPath);

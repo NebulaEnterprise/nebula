@@ -3040,8 +3040,10 @@ function userOwnsBadge(u, id) {
 }
 
 const liveUsers = new Set();
+const livePulse = new Map();
 const briefOnline = new Map();
 const presenceRefresh = new Map();
+const LIVE_HOLD_MS = 90 * 1000;
 
 function privacyMode(u) {
   if (!u) return 'everyone';
@@ -3274,6 +3276,7 @@ function effectiveStatus(u) {
 }
 
 function countsAsOnline(user) {
+  if (!user || user.bot || user.deleted || user.disabled || user.globalBan) return false;
   return effectiveStatus(user) === 'online';
 }
 
@@ -3317,9 +3320,11 @@ function setLive(user, online) {
   const was = liveUsers.has(id);
   if (online) {
     liveUsers.add(id);
+    livePulse.set(id, Date.now());
     if (was) return;
   } else if (was) {
     liveUsers.delete(id);
+    livePulse.delete(id);
     presenceRefresh.delete(id);
   } else return;
   user.lastSeen = Date.now();
@@ -3330,6 +3335,7 @@ function setLive(user, online) {
 function touchLive(user) {
   if (!user) return;
   const id = String(user.id);
+  livePulse.set(id, Date.now());
   if (!liveUsers.has(id)) {
     setLive(user, true);
     return;
@@ -3339,6 +3345,22 @@ function touchLive(user) {
   presenceRefresh.set(id, now);
   pushPresence(user);
 }
+
+function expireLive() {
+  const now = Date.now();
+  for (const id of [...liveUsers]) {
+    if (now - (livePulse.get(id) || 0) <= LIVE_HOLD_MS) continue;
+    const user = users[id];
+    if (user) setLive(user, false);
+    else {
+      liveUsers.delete(id);
+      livePulse.delete(id);
+      presenceRefresh.delete(id);
+    }
+  }
+}
+
+setInterval(expireLive, 15000);
 
 function noteBrief(user, peerIds) {
   if (!user) return;
@@ -5006,6 +5028,8 @@ function auth(req, res, next) {
   if (!req.user.vault || !req.user.vault.check) {
     return res.status(401).json({ error: 'Sign in with your recovery code or passphrase' });
   }
+  if (req.session) req.session.lastSeen = Date.now();
+  touchLive(req.user);
   next();
 }
 
@@ -9187,6 +9211,7 @@ app.post('/api/staff/reports/:id', auth, (req, res) => {
 });
 
 app.get('/api/online', (req, res) => {
+  expireLive();
   let online = 0;
   for (const user of Object.values(users)) {
     if (countsAsOnline(user)) online += 1;

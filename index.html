@@ -19,8 +19,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Caveat:wght@600&family=Fraunces:opsz,wght@9..144,650&family=JetBrains+Mono:wght@650&family=Nunito:wght@750&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <title>Nebula</title>
-    <script type="module" crossorigin src="./assets/index-DYQNle8h.js?v=388"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BC7FIHsq.css?v=388">
+    <script type="module" crossorigin src="./assets/index-BiIZpCHT.js?v=389"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BC7FIHsq.css?v=389">
   </head>
   <body>
     <div id="app"></div>
@@ -28,8 +28,7 @@
       (function () {
         var KEY = 'nebula-blank';
         function alive() {
-          var app = document.getElementById('app');
-          return !!(app && app.firstElementChild);
+          return !!document.querySelector('.shell, .home, .auth, .guide, .boot');
         }
         function showGiveUp() {
           var app = document.getElementById('app');
@@ -42,6 +41,15 @@
           };
         }
         function hardReload() {
+          var desk = window.nebulaDesktop;
+          if (desk && typeof desk.reloadSite === 'function') {
+            desk.reloadSite();
+            return;
+          }
+          if (desk && typeof desk.retry === 'function') {
+            desk.retry();
+            return;
+          }
           var jobs = [];
           var script = document.querySelector('script[src*="assets/index-"], script[src*="/src/main.js"]');
           var css = document.querySelector('link[href*="assets/index-"]');
@@ -59,20 +67,24 @@
           };
           Promise.all(jobs).then(done, done);
         }
-        setTimeout(function () {
+        var lastOk = Date.now();
+        setInterval(function () {
           if (alive()) {
+            lastOk = Date.now();
             try { sessionStorage.removeItem(KEY); } catch (err) {}
             return;
           }
+          if (Date.now() - lastOk < 6000) return;
+          lastOk = Date.now();
           var tries = 0;
           try { tries = Number(sessionStorage.getItem(KEY) || '0'); } catch (err) {}
-          if (tries < 1) {
-            try { sessionStorage.setItem(KEY, '1'); } catch (err) {}
+          if (tries < 3) {
+            try { sessionStorage.setItem(KEY, String(tries + 1)); } catch (err) {}
             hardReload();
             return;
           }
           showGiveUp();
-        }, 12000);
+        }, 2000);
       })();
     </script>
   </body>
