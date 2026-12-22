@@ -3166,6 +3166,11 @@ html.paint-mention .mention {
 }
 .profile-roles { justify-content: center; }
 .profile-status { margin: 4px 0 0; color: color-mix(in srgb, var(--shade-b) 72%, white); font-size: 14px; }
+.profile-status:not(.playing), .ig-bio {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
 .skin-solid { background: color-mix(in srgb, var(--shade-a) 70%, #0c0614); }
 .skin-gradient { background: linear-gradient(180deg, color-mix(in srgb, var(--shade-a) 46%, #0c0614), color-mix(in srgb, var(--shade-b) 24%, #0c0614)); }
 .skin-glow {
@@ -3691,7 +3696,7 @@ html.paint-mention .mention {
 .ig-id strong { display: block; font-size: 16px; }
 .ig-id em { display: block; color: #b5b5b8; font-style: normal; font-size: 13px; }
 .ig-id p, .ig-bio { margin: 4px 0 0; color: #d6d6d8; font-size: 13px; }
-.ig-bio { text-align: left; }
+.ig-bio { text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ig-stories { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 2px; }
 .ig-story-wrap { position: relative; width: 72px; height: 72px; flex: 0 0 auto; }
 .ig-story-wrap .ig-x { z-index: 2; }

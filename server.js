@@ -5401,7 +5401,9 @@ app.patch('/api/me', auth, (req, res) => {
 
   if (displayName !== undefined) req.user.displayName = String(displayName).slice(0, 32);
   if (bio !== undefined) req.user.bio = String(bio).replace(/\s+/g, ' ').trim().slice(0, 29);
-  if (aboutMe !== undefined) req.user.aboutMe = String(aboutMe).slice(0, 190);
+  if (aboutMe !== undefined) {
+    req.user.aboutMe = String(aboutMe).replace(/\r\n/g, '\n').replace(/\r/g, '\n').slice(0, 190);
+  }
   if (pronouns !== undefined) req.user.pronouns = String(pronouns).slice(0, 40);
   const detailBody = req.body || {};
   let nextBirthday;
