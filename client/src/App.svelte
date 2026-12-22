@@ -17,7 +17,6 @@
   import Friends from './lib/components/Friends.svelte';
   import ServersHome from './lib/components/ServersHome.svelte';
   import Discover from './lib/components/Discover.svelte';
-  import Storage from './lib/components/Storage.svelte';
   import Popout from './lib/components/Popout.svelte';
   import UserSettings from './lib/components/UserSettings.svelte';
   import ServerSettings from './lib/components/ServerSettings.svelte';
@@ -452,7 +451,7 @@
     <Home />
   {/if}
 {:else}
-  <div class="shell" class:directory={ui.mode === 'friends' || ui.mode === 'add' || ui.mode === 'servers' || ui.mode === 'discover' || ui.mode === 'storage'} class:storage-open={ui.mode === 'storage'} class:phone-browse={ui.phone === 'browse'} class:phone-chat={ui.phone === 'chat'} class:phone-people={ui.phone === 'people'}>
+  <div class="shell" class:directory={ui.mode === 'friends' || ui.mode === 'add' || ui.mode === 'servers' || ui.mode === 'discover'} class:phone-browse={ui.phone === 'browse'} class:phone-chat={ui.phone === 'chat'} class:phone-people={ui.phone === 'people'}>
     <Rail />
     <Sidebar />
     <main class="main">
@@ -462,8 +461,6 @@
         <ServersHome />
       {:else if ui.mode === 'discover'}
         <Discover />
-      {:else if ui.mode === 'storage'}
-        <Storage />
       {:else if ui.mode === 'messages'}
         <div class="pick-chat">
           <strong>Pick a conversation</strong>

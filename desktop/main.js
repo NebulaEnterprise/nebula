@@ -1186,6 +1186,7 @@ ipcMain.handle('storage-save', (_event, payload) => {
   return vault.saveBytes(name, mime, bytes);
 });
 ipcMain.handle('storage-read', (_event, id) => vault.read(String(id || '')));
+ipcMain.handle('storage-rename', (_event, id, title) => vault.rename(String(id || ''), title));
 ipcMain.handle('storage-delete', (_event, id) => vault.remove(String(id || '')));
 ipcMain.handle('storage-stop', () => vault.stop());
 ipcMain.handle('storage-upload', async () => {

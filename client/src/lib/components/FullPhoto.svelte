@@ -56,14 +56,22 @@
     storing = true;
     try {
       const gate = await deskStore.storageStatus();
-      if (!gate?.hasPassword || gate?.locked) {
+      if (!gate?.hasPassword) {
         storeAsk = true;
         return;
       }
       const blob = fileBlob || await mediaBlob(url);
       if (!blob) throw new Error('Could not read that picture');
       fileBlob = blob;
-      await saveBlobToStorage(blob, fileLabel);
+      try {
+        await saveBlobToStorage(blob, fileLabel);
+      } catch (err) {
+        if (/unlock storage first/i.test(err.message || '')) {
+          storeAsk = true;
+          return;
+        }
+        throw err;
+      }
       toast('Saved to storage');
     } catch (err) {
       toast(err.message || 'Could not save into Storage.');

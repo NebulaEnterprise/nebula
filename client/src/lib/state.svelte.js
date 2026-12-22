@@ -1248,7 +1248,7 @@ export async function loadDms() {
 }
 
 function onDmSide() {
-  return ui.mode === 'friends' || ui.mode === 'add' || ui.mode === 'dm' || ui.mode === 'group' || ui.mode === 'messages' || ui.mode === 'servers' || ui.mode === 'discover' || ui.mode === 'storage' || !!ui.quickOpen;
+  return ui.mode === 'friends' || ui.mode === 'add' || ui.mode === 'dm' || ui.mode === 'group' || ui.mode === 'messages' || ui.mode === 'servers' || ui.mode === 'discover' || !!ui.quickOpen;
 }
 
 function refreshVoiceList() {
@@ -1306,19 +1306,6 @@ export function showDiscover() {
   leaveChat();
   ui.readHold = '';
   ui.mode = 'discover';
-  ui.dmUser = null;
-  ui.group = null;
-  ui.thread = null;
-  ui.dock = '';
-  ui.menuOpen = false;
-  applyTheme();
-  phoneChat();
-}
-
-export function showStorage() {
-  leaveChat();
-  ui.readHold = '';
-  ui.mode = 'storage';
   ui.dmUser = null;
   ui.group = null;
   ui.thread = null;

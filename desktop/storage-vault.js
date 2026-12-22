@@ -41,6 +41,10 @@ function keyPath() {
   return path.join(root, 'key');
 }
 
+function deviceKeyPath() {
+  return path.join(root, 'key.device');
+}
+
 function indexPath() {
   return path.join(root, 'index');
 }
@@ -138,6 +142,28 @@ function unwrapKey(raw, password) {
 
 function writeContentKey(key, password) {
   fs.writeFileSync(keyPath(), wrapKey(key, password), { mode: 0o600 });
+  writeDeviceKey(key);
+}
+
+function writeDeviceKey(key) {
+  if (!key || key.length !== 32) return;
+  try {
+    const { safeStorage } = require('electron');
+    if (!safeStorage.isEncryptionAvailable()) return;
+    fs.writeFileSync(deviceKeyPath(), safeStorage.encryptString(key.toString('hex')), { mode: 0o600 });
+  } catch (_) {}
+}
+
+function loadDeviceKey() {
+  try {
+    const { safeStorage } = require('electron');
+    if (!safeStorage.isEncryptionAvailable()) return null;
+    const hex = safeStorage.decryptString(fs.readFileSync(deviceKeyPath()));
+    const key = Buffer.from(String(hex || ''), 'hex');
+    return key.length === 32 ? key : null;
+  } catch (_) {
+    return null;
+  }
 }
 
 function loadContentKey(password) {
@@ -170,6 +196,13 @@ function storeIndex(key, idx) {
 function needUnlock() {
   if (!sessionKey) throw new Error('Unlock Storage first.');
   return sessionKey;
+}
+
+function writeKey() {
+  if (sessionKey) return sessionKey;
+  const device = loadDeviceKey();
+  if (device) return device;
+  throw new Error('Unlock Storage first.');
 }
 
 function playExt(name, mime) {
@@ -210,9 +243,15 @@ function mimeFor(ext) {
 }
 
 function cleanTitle(name) {
-  const base = path.basename(String(name || 'media')).replace(/\.[^.]+$/, '');
-  const title = base.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').trim() || 'media';
+  const base = path.basename(String(name || '')).replace(/\.[^.]+$/, '');
+  const title = base.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!title) return '';
   return title.length > 80 ? title.slice(0, 80) : title;
+}
+
+function genericName(name) {
+  const base = path.basename(String(name || '')).replace(/\.[^.]+$/, '').trim().toLowerCase();
+  return !base || /^(image|images|img|photo|picture|pic|video|media|audio|file|download|untitled|profile-picture|banner)(\s*[-_.]?\d+)*$/.test(base);
 }
 
 function randomId() {
@@ -282,12 +321,13 @@ function decryptToBuffer(key, src) {
 function publicItem(item) {
   return {
     id: item.id,
-    title: item.title,
+    title: item.title || '',
     ext: item.ext,
     bytes: item.bytes,
     added: item.added,
     kind: mediaKind(item.ext),
-    line: item.title + '    ' + formatBytes(item.bytes),
+    size: formatBytes(item.bytes),
+    line: formatBytes(item.bytes),
   };
 }
 
@@ -300,11 +340,11 @@ function formatBytes(n) {
 }
 
 function addItem(title, ext, size, destId) {
-  const key = needUnlock();
+  const key = writeKey();
   const idx = loadIndex(key);
   const item = {
     id: destId,
-    title: cleanTitle(title),
+    title: genericName(title) ? '' : cleanTitle(title),
     ext,
     bytes: size,
     added: Math.floor(Date.now() / 1000),
@@ -358,6 +398,7 @@ function unlock(userData, password) {
   if (!crypto.timingSafeEqual(want, got)) throw new Error('That password is wrong.');
   sessionPass = pass;
   sessionKey = ensureContentKey(pass);
+  writeDeviceKey(sessionKey);
   return status(userData);
 }
 
@@ -374,7 +415,7 @@ function listItems() {
 }
 
 function saveBytes(name, mime, bytes) {
-  const key = needUnlock();
+  const key = writeKey();
   const data = Buffer.from(bytes || []);
   if (!data.length) throw new Error('That file is empty.');
   if (data.length > MAX_BYTES) throw new Error('That file is too large for Storage.');
@@ -391,7 +432,7 @@ function saveBytes(name, mime, bytes) {
 }
 
 function savePath(filePath) {
-  const key = needUnlock();
+  const key = writeKey();
   const src = String(filePath || '');
   let st;
   try { st = fs.statSync(src); } catch (_) { throw new Error('Could not read that file.'); }
@@ -423,6 +464,17 @@ function readItem(id) {
     mime: mimeFor(item.ext),
     bytes,
   };
+}
+
+function renameItem(id, title) {
+  const key = needUnlock();
+  const idx = loadIndex(key);
+  const item = idx.items.find((row) => row.id === String(id || ''));
+  if (!item) throw new Error('That file is not in Storage.');
+  const next = cleanTitle(title);
+  item.title = genericName(next) ? '' : next;
+  storeIndex(key, idx);
+  return { ok: true, item: publicItem(item) };
 }
 
 function removeItem(id) {
@@ -458,6 +510,7 @@ module.exports = {
   saveBytes: (name, mime, bytes) => run(() => saveBytes(name, mime, bytes)).catch(fail),
   savePath: (filePath) => run(() => savePath(filePath)).catch(fail),
   read: (id) => run(() => readItem(id)).catch(fail),
+  rename: (id, title) => run(() => renameItem(id, title)).catch(fail),
   remove: (id) => run(() => removeItem(id)).catch(fail),
   stop: () => run(() => { shredTree(playDir()); return { ok: true }; }).catch(fail),
   clearSession,

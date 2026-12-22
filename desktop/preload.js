@@ -86,6 +86,9 @@ contextBridge.exposeInMainWorld('nebulaDesktop', {
   storageRead(id) {
     return ipcRenderer.invoke('storage-read', id);
   },
+  storageRename(id, title) {
+    return ipcRenderer.invoke('storage-rename', id, title);
+  },
   storageDelete(id) {
     return ipcRenderer.invoke('storage-delete', id);
   },

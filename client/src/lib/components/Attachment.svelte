@@ -183,12 +183,20 @@
     try {
       const gate = await deskStore.storageStatus();
       if (!gate?.ok && gate?.error) throw new Error(gate.error);
-      if (!gate?.hasPassword || gate?.locked) {
+      if (!gate?.hasPassword) {
         storeAsk = true;
         return;
       }
       const blob = await blobFromSrc(src);
-      await saveBlobToStorage(blob, name);
+      try {
+        await saveBlobToStorage(blob, name);
+      } catch (err) {
+        if (/unlock storage first/i.test(err.message || '')) {
+          storeAsk = true;
+          return;
+        }
+        throw err;
+      }
       toast('Saved to storage');
     } catch (err) {
       toast(err.message || 'Could not save into Storage.');

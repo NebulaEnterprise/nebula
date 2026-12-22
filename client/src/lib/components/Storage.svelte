@@ -1,5 +1,5 @@
 <script>
-  import { Eye, HardDrive, Square, Trash2, Upload } from '@lucide/svelte';
+  import { Eye, HardDrive, Pencil, Square, Trash2, Upload } from '@lucide/svelte';
   import { onMount } from 'svelte';
   import { t } from '../i18n.svelte.js';
   import { DESKTOP_VERSION } from '../desktopVersion.js';
@@ -9,6 +9,7 @@
   let { embedded = false } = $props();
 
   const desk = desktopStorage();
+  const GENERIC = /^(image|images|img|photo|picture|pic|video|media|audio|file|download|untitled|profile-picture|banner)(\s*[-_.]?\d+)*$/i;
   let unlocked = $state(false);
   let items = $state([]);
   let selected = $state('');
@@ -17,6 +18,25 @@
   let playing = $state(null);
   let playUrl = $state('');
   let confirmId = $state('');
+  let renameId = $state('');
+  let renameDraft = $state('');
+
+  function formatAdded(ts) {
+    const n = Number(ts) || 0;
+    const d = new Date(n > 1e12 ? n : n * 1000);
+    if (!Number.isFinite(d.getTime()) || d.getTime() <= 0) return t('Saved');
+    return d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  }
+
+  function itemLabel(item) {
+    const title = String(item?.title || '').trim();
+    if (title && !GENERIC.test(title)) return title;
+    return formatAdded(item?.added);
+  }
+
+  function itemSize(item) {
+    return item?.size || String(item?.line || '').replace(item?.title || '', '').trim();
+  }
 
   function revokePlay() {
     if (playUrl) URL.revokeObjectURL(playUrl);
@@ -88,7 +108,8 @@
       const bytes = row.bytes instanceof Uint8Array ? row.bytes : new Uint8Array(row.bytes || []);
       const blob = new Blob([bytes], { type: row.mime || 'application/octet-stream' });
       playUrl = URL.createObjectURL(blob);
-      playing = { id, title: row.title, kind: row.kind, mime: row.mime };
+      const item = items.find((row) => row.id === id);
+      playing = { id, title: itemLabel(item) || row.title, kind: row.kind, mime: row.mime };
       status = t('Viewing inside the app. Stop or leave Storage and the temporary copy is wiped.');
     } catch (err) {
       status = t(err.message || 'Could not open that file.');
@@ -103,12 +124,50 @@
     status = t('Stopped. The temporary copy is wiped.');
   }
 
+  function askRename() {
+    if (!selected) {
+      status = t('Select a file first.');
+      return;
+    }
+    const item = items.find((row) => row.id === selected);
+    renameId = selected;
+    renameDraft = String(item?.title || '').trim();
+    confirmId = '';
+  }
+
+  function cancelRename() {
+    renameId = '';
+    renameDraft = '';
+  }
+
+  async function saveRename() {
+    if (!desk || busy || !renameId) return;
+    const id = renameId;
+    busy = true;
+    status = t('Renaming…');
+    try {
+      const row = await desk.storageRename(id, renameDraft);
+      if (!row || !row.ok) {
+        status = t(row?.error || 'Could not rename that file.');
+        return;
+      }
+      cancelRename();
+      status = t('Renamed.');
+      await refresh();
+    } catch (err) {
+      status = t(err.message || 'Could not rename that file.');
+    } finally {
+      busy = false;
+    }
+  }
+
   function askDelete() {
     if (!selected) {
       status = t('Select a file first.');
       return;
     }
     confirmId = selected;
+    cancelRename();
   }
 
   async function wipeSelected() {
@@ -154,16 +213,27 @@
   {:else if !unlocked}
     <StorageLock onready={opened} />
   {:else}
-    <p class="storage-help">{t('Upload adds videos, pictures, or audio from your computer. Delete wipes a saved file.')}</p>
+    <p class="storage-help">{t('Upload adds videos, pictures, or audio from your computer. Files show the date and time they were saved unless you rename them. Delete wipes a saved file.')}</p>
     <div class="storage-actions">
       <button type="button" class="btn brand" disabled={busy} onclick={upload}><Upload size={16} /> {t('Upload')}</button>
       <button type="button" class="btn" disabled={busy} onclick={playSelected}><Eye size={16} /> {t('View')}</button>
+      <button type="button" class="btn" disabled={busy} onclick={askRename}><Pencil size={16} /> {t('Rename')}</button>
       <button type="button" class="btn" disabled={busy} onclick={askDelete}><Trash2 size={16} /> {t('Delete')}</button>
       <button type="button" class="btn" disabled={busy} onclick={stopPlay}><Square size={16} /> {t('Stop')}</button>
     </div>
+    {#if renameId}
+      <form class="storage-confirm storage-rename" onsubmit={(event) => { event.preventDefault(); saveRename(); }}>
+        <label>
+          <span>{t('Name')}</span>
+          <input bind:value={renameDraft} maxlength="80" placeholder={formatAdded(items.find((row) => row.id === renameId)?.added)} />
+        </label>
+        <button type="button" class="btn" onclick={cancelRename}>{t('Cancel')}</button>
+        <button type="submit" class="btn brand" disabled={busy}>{t('Save')}</button>
+      </form>
+    {/if}
     {#if confirmId}
       <div class="storage-confirm">
-        <p>{t('Delete')} {items.find((row) => row.id === confirmId)?.title || t('this file')} {t('from the app? It will be wiped.')}</p>
+        <p>{t('Delete')} {itemLabel(items.find((row) => row.id === confirmId)) || t('this file')} {t('from the app? It will be wiped.')}</p>
         <button type="button" class="btn" onclick={() => (confirmId = '')}>{t('Cancel')}</button>
         <button type="button" class="btn danger-fill" onclick={wipeSelected}>{t('Delete')}</button>
       </div>
@@ -181,8 +251,8 @@
               onclick={() => (selected = item.id)}
               ondblclick={playSelected}
             >
-              <strong>{item.title}</strong>
-              <em>{item.line.replace(item.title, '').trim()}</em>
+              <strong>{itemLabel(item)}</strong>
+              <em>{itemSize(item)}</em>
             </button>
           {/each}
         {:else}
