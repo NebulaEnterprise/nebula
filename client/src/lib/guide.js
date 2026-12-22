@@ -39,6 +39,7 @@ export const GUIDE_NAV = [
     label: 'Text channels',
     items: [
       { id: 'text/overview', label: 'Overview' },
+      { id: 'text/encryption', label: 'How encryption works' },
       { id: 'text/send', label: 'Send messages' },
       { id: 'text/format', label: 'Markdown formatting' },
       { id: 'text/edit', label: 'Edit and delete messages' },
@@ -67,6 +68,7 @@ export const GUIDE_NAV = [
     label: 'Direct messages',
     items: [
       { id: 'messages/overview', label: 'Overview' },
+      { id: 'messages/encryption', label: 'How encryption works' },
       { id: 'messages/start', label: 'Start a conversation' },
       { id: 'messages/groups', label: 'Group conversations' },
       { id: 'messages/manage', label: 'Manage conversations' },
@@ -146,7 +148,7 @@ const pages = {
     [
       list([
         { lead: 'Servers.', text: 'Text channels, voice channels, stages, and the people in that community.', id: 'communities' },
-        { lead: 'Chat.', text: 'Messages, replies, reactions, files, GIFs, and pins.', id: 'text' },
+        { lead: 'Chat.', text: 'Messages, replies, reactions, files, GIFs, and pins. Text and files are sealed on your device before upload.', id: 'text' },
         { lead: 'Voice.', text: 'Talk in a voice channel, on a stage, or in a call.', id: 'voice' },
         { lead: 'People.', text: 'Friends, direct messages, and group chats.', id: 'friends' },
         { lead: 'You.', text: 'Profile, badges, settings, and privacy.', id: 'profile' },
@@ -176,6 +178,9 @@ const pages = {
         { lead: 'Unlock secret.', text: 'A passphrase of at least 8 characters, or a recovery code you save somewhere safe. You enter it every time you sign in. Nebula does not store the secret itself.' },
       ]),
       p('If this server can send email, Nebula sends a 6-digit code. Enter it to finish. If it cannot send mail, the account opens right away. Creating an account means you agree to the Terms, the Community Guidelines, and the Privacy Policy.'),
+      list([
+        { lead: 'Encryption.', text: 'The unlock secret wraps your account vault with PBKDF2-SHA256 (150,000 rounds) and AES-256-GCM. That vault holds the keys that open your chats. The server stores the wrapped vault. It does not store the secret.', id: 'text/encryption' },
+      ]),
       p('Nebula will not ask you for your password or recovery secret in a chat.'),
     ],
   ),
@@ -196,7 +201,7 @@ const pages = {
     'The far left rail is how you move between the main areas.',
     [
       list([
-        { lead: 'Messages.', text: 'Direct messages and group chats.' },
+        { lead: 'Messages.', text: 'Direct messages and group chats. Those conversations are sealed on your device the same way as a text channel.', id: 'messages' },
         { lead: 'Friends.', text: 'Your friends, requests, blocked people, and suggestions.' },
         { lead: 'Servers.', text: 'The communities you have joined, plus a way to create one.' },
         { lead: 'Discover.', text: 'Servers that have turned discovery on.' },
@@ -330,15 +335,52 @@ const pages = {
   ),
   text: doc(
     'Text channels',
-    'A text channel is a shared chat. Messages show up as soon as they are sent.',
-    [],
+    'A text channel is a shared chat. Messages show up as soon as they are sent. The body and files are sealed on your device before upload.',
+    [
+      list([
+        { lead: 'Overview.', text: 'Pick a channel, type, reply, react, pin, and attach files.', id: 'text/overview' },
+        { lead: 'Encryption.', text: 'AES-256-GCM on your device. The server stores ciphertext. It does not hold the room key.', id: 'text/encryption' },
+        { lead: 'Files and images.', text: 'Photos, videos, and other files are sealed with the same room key.', id: 'text/files' },
+        { lead: 'Viewing media.', text: 'The viewer decrypts the picture on your device, then shows it.', id: 'text/images' },
+      ]),
+    ],
   ),
   'text/overview': doc(
     'Overview',
     'Pick a text channel in the sidebar. The history is in the middle. The box at the bottom is where you type.',
     [
       p('You can reply, react, pin, attach a file, send a GIF, start a thread, and forward a message. @name mentions a person. @everyone and @here reach the people that channel allows. @here includes people who are online or idle, and leaves out Do not disturb.'),
-      p('Message text and files are encrypted on your device before they are uploaded. People in that chat can read them after their app decrypts them. Nebula still holds the keys on the account so another device can open the same chats.'),
+      list([
+        { lead: 'Encryption.', text: 'Message text and files are sealed on your device with AES-256-GCM before they are uploaded. The server stores ciphertext. It does not hold the room key.', id: 'text/encryption' },
+      ]),
+    ],
+  ),
+  'text/encryption': doc(
+    'How encryption works',
+    'Chat text and files are encrypted on your device before they leave it. The server stores ciphertext. It cannot read the message.',
+    [
+      h2('What is sealed'),
+      p('The body of a message, and the bytes of a photo, video, or other file you send in chat, are sealed with AES-256-GCM. A random 12-byte nonce is used for each seal. The sealed payload is stored as NEB2 ciphertext. People in that chat decrypt it on their device.'),
+      p('The file’s name and type ride inside that same seal. A spoiler flag is metadata on the message, not extra encryption. Opening the picture decrypts it first, then shows it.'),
+      h2('Photos, videos, and files'),
+      p('A photo, video, voice clip, or other file you attach is sealed the same way as text: AES-256-GCM with that chat’s room key, then uploaded as NEB2 ciphertext. The server cannot open the file. People in the chat decrypt it on their device, then the viewer shows it.'),
+      p('A GIF from the picker is a short token inside the sealed message, not a file upload. The token (the GIF’s address) is encrypted with the rest of the message. The GIF file itself is fetched from the GIF source when someone opens it.'),
+      list([
+        { lead: 'Storage.', text: 'Profile pictures and banners are not sealed with a room key. Photos you copy into Storage on the desktop app are a separate vault on this computer.', id: 'storage' },
+      ]),
+      h2('The room key'),
+      p('Each server, channel thread, direct message, and group has a room key: 256 random bits. That key is what AES-256-GCM uses. It is not your account password, and it is not your recovery passphrase.'),
+      p('Every member of that chat gets their own wrapped copy of the room key. Wrapping uses ECDH on the P-256 curve: your app makes an ephemeral key pair, agrees a secret with that member’s public vault key, and seals the room key with AES-256-GCM. The server stores those wraps. It does not store the room key, and it does not store anyone’s private key.'),
+      h2('Your vault'),
+      p('Your account has a vault on the device: a master key and an ECDH P-256 key pair. The public half is published so other people can wrap a room key for you. The private half never goes to the server in the clear.'),
+      p('When you set a recovery code or passphrase, the vault is wrapped with it using PBKDF2-SHA256 (150,000 rounds) and AES-256-GCM, then uploaded. The server keeps that wrapped vault, a salt, and a check value. It does not keep the recovery secret. Another device opens the same chats after you enter that secret.'),
+      h2('When someone leaves'),
+      p('If someone leaves a server or group, or is kicked or banned, the remaining members make a new room key and wrap it for everyone who is still in. New messages use the new key. The person who left keeps the previous key, so they can still open history they already had. They cannot open messages sent after that.'),
+      h2('Invites'),
+      p('An invite copied on a device that already has the room key can put that key in the link fragment after #. The fragment stays in the browser. It is not sent to the server.'),
+      h2('What is not sealed'),
+      p('Who sent a message, which room it was in, the time, reactions, pins, and reply ids are visible to the server. Profile fields and server names are not inside the message seal. A reply preview of a sealed message is stored as “Encrypted message.”'),
+      p('A bot or webhook post is written by that bot. It is not sealed the same way. The bot API is given an empty body for a sealed member message, so the bot cannot read the chat.'),
     ],
   ),
   'text/send': doc(
@@ -411,6 +453,9 @@ const pages = {
     'Use the plus or the file button in the composer, or drop a file into the chat.',
     [
       p('You can rename the attachment, add a short description, and mark it as a spoiler before it sends. A spoiler stays hidden until someone chooses to look. Photos, videos, and other files all go through the same composer.'),
+      list([
+        { lead: 'Encryption.', text: 'The file is sealed on your device with AES-256-GCM using that chat’s room key before it is uploaded. The name and type are inside the seal. The server stores ciphertext. People in the chat decrypt it on their device.', id: 'text/encryption' },
+      ]),
       p('Who can send you files in a direct message is a privacy setting. Friends can send media unless you choose Nobody. Blocked people cannot.'),
     ],
   ),
@@ -418,8 +463,9 @@ const pages = {
     'View and save images',
     'Click a picture in the chat to open it.',
     [
-      p('The viewer can download the picture. Spoiler images stay covered until you reveal them. Profile pictures and banners open the same way when you click them.'),
+      p('The viewer decrypts the picture on your device, then shows it. Download saves that decrypted copy. Spoiler images stay covered until you reveal them. Profile pictures and banners open the same way when you click them. Those profile pictures are not sealed with a room key.'),
       list([
+        { lead: 'Encryption.', text: 'Chat photos and videos are AES-256-GCM ciphertext until your device opens them with the room key. The server cannot display the picture.', id: 'text/encryption' },
         { lead: 'Storage.', text: 'On the desktop app, the viewer has Storage in the top right. That copies the picture or video into the vault on this computer. Saving does not ask for a password. Opening Storage in settings does.', id: 'storage' },
       ]),
     ],
@@ -429,6 +475,7 @@ const pages = {
     'Open the emoji picker and choose the GIF tab. Search, then click a GIF to send it.',
     [
       p('The star on a GIF saves it to Favorites in that picker. Search Favorites to use it again. GIF search needs the picker to be able to reach its source. If search is unavailable, the picker says so.'),
+      p('The message that holds the GIF is sealed with AES-256-GCM like any other text, so the GIF’s address is ciphertext on the server. The GIF file itself is fetched from the GIF source when someone opens it.'),
     ],
   ),
   voice: doc(
@@ -460,6 +507,9 @@ const pages = {
       p('Open the voice channel and the call screen shows above the chat. Hide call and Show call fold that screen. Hide chat and Show chat fold the messages. Neither one leaves the call. The call controls sit inside the chat box.'),
       p('The call screen shows only while you are looking at that voice channel. Joining it hides the chat so the call fills the window. Show chat brings the messages back. Other channels and direct messages keep their own chat.'),
       p('A direct message call keeps the chat open and shows the people in the call in a panel above the messages.'),
+      list([
+        { lead: 'Encryption.', text: 'Chat in a voice channel is sealed the same way as a text channel: AES-256-GCM with that channel’s room key.', id: 'text/encryption' },
+      ]),
     ],
   ),
   'voice/calls': doc(
@@ -467,7 +517,7 @@ const pages = {
     'Open a direct message or a group and start a call. The other person gets a ring if your privacy and theirs allow it.',
     [
       p('Answer joins the call. The phone and video buttons on an open call join the same voice room. Who can call you is a privacy setting: everyone, people in your servers and friends, friends, or nobody. Friends can call unless you pick Nobody. Blocked people cannot.'),
-      p('A call needs the recovery secret to be set up, because the call is sealed with the account. If it is missing, Nebula asks you to set a recovery code first.'),
+      p('A call needs the recovery secret to be set up, because signalling for the call is sealed with AES-256-GCM using a key agreed over ECDH P-256 with the other person. If the recovery secret is missing, Nebula asks you to set a recovery code first. The voice and video themselves travel between the devices in the call. Nebula does not record the call.'),
     ],
   ),
   'voice/controls': doc(
@@ -493,14 +543,40 @@ const pages = {
   ),
   messages: doc(
     'Direct messages',
-    'Direct messages and group chats sit outside a server. They live under Messages on the left rail.',
-    [],
+    'Direct messages and group chats sit outside a server. They live under Messages on the left rail. They use the same seal as a text channel.',
+    [
+      list([
+        { lead: 'Overview.', text: 'One person, or a group of friends. Same composer as a channel.', id: 'messages/overview' },
+        { lead: 'Encryption.', text: 'Each conversation has its own room key. The server stores ciphertext. It cannot read the chat.', id: 'messages/encryption' },
+        { lead: 'Groups.', text: 'Adding or removing someone wraps or rotates that key.', id: 'messages/groups' },
+      ]),
+    ],
   ),
   'messages/overview': doc(
     'Overview',
     'A direct message is one person. A group is several friends. Both use the same composer as a text channel.',
     [
       p('The Messages sidebar lists open conversations. Search DMs filters that list. Privacy decides who can message you, add you to a group, or call you.'),
+      list([
+        { lead: 'Encryption.', text: 'Direct messages and groups use the same AES-256-GCM room-key seal as a text channel. Photos and files in those chats are sealed too. The server stores ciphertext.', id: 'messages/encryption' },
+      ]),
+    ],
+  ),
+  'messages/encryption': doc(
+    'How encryption works',
+    'A direct message and a group are sealed the same way as a text channel. The body and the files are encrypted on your device. The server cannot read them.',
+    [
+      h2('The room key'),
+      p('Each direct message and each group has its own 256-bit room key. Message text and file bytes are sealed with AES-256-GCM and that key. A random nonce is used every time. The sealed text is stored as NEB2 ciphertext.'),
+      p('A photo, video, or other file in a DM is sealed the same way: the bytes, the name, and the type go into AES-256-GCM with that conversation’s key. The viewer decrypts them on your device. A GIF from the picker is a token inside the sealed message; the GIF file is fetched from the GIF source when someone opens it.'),
+      p('In a one-to-one chat, the key is wrapped for you and for the other person. In a group, it is wrapped for every member. Wrapping uses ECDH on P-256 and AES-256-GCM. The server stores the wraps. It does not store the room key or anyone’s private key.'),
+      h2('Your vault'),
+      p('The same account vault used for servers holds DM and group keys. It is wrapped with your recovery code or passphrase (PBKDF2-SHA256, 150,000 rounds, then AES-256-GCM) so another device can open the same conversations after you enter that secret. The server never has the secret.'),
+      h2('When membership changes'),
+      p('If someone leaves a group, or is removed, the remaining members replace the room key. New messages use the new key. The person who left keeps the previous key, so they can still open history they already had. They cannot open messages sent after that. A one-to-one chat does not rotate that way unless the conversation is reset.'),
+      h2('What is not sealed'),
+      p('Who the conversation is with, the time of a message, reactions, and pins are visible to the server. A reply preview of a sealed message is stored as “Encrypted message.” Profile pictures are not sealed with the room key.'),
+      p('Voice and video in a DM call travel between the devices. Signalling is sealed. Nebula does not record the call. Chat encryption for servers is under Text channels.'),
     ],
   ),
   'messages/start': doc(
@@ -515,6 +591,9 @@ const pages = {
     'In Messages, choose New group. Pick friends, name the group, and create it.',
     [
       p('A group has its own chat, call, and member list. Someone can add you only when your group privacy allows it. With Nobody, no one can put you in a group, including friends. You can still make your own.'),
+      list([
+        { lead: 'Encryption.', text: 'The group has its own room key. When someone is added, the key is wrapped for them. When someone leaves or is removed, the remaining members get a new key.', id: 'messages/encryption' },
+      ]),
     ],
   ),
   'messages/manage': doc(
@@ -698,7 +777,7 @@ const pages = {
       list([
         { lead: 'Account.', text: 'Username, email, password, passphrase, signed-in sessions, and delete account.' },
         { lead: 'Profile.', text: 'Identity, looks, about, badges, and privacy.', id: 'profile' },
-        { lead: 'Media.', text: 'How pictures and files are handled.' },
+        { lead: 'Media.', text: 'How pictures and files are handled in the app. Chat photos and files are still sealed with the room key before upload.', id: 'text/encryption' },
         { lead: 'Theme.', text: 'App colors. Profile colors stay on the profile.' },
         { lead: 'Language.', text: 'The language of the app.' },
         { lead: 'Sounds.', text: 'Which events make a sound.' },
@@ -813,6 +892,9 @@ const pages = {
     'Open Profile, then Privacy. Each control saves on its own.',
     [
       p('You can limit messages, group invites, calls, links, files, and stories. Last seen can be shown to everyone or hidden. Blocking is stronger than those settings: a blocked person cannot message you, call you, or send files and links.'),
+      list([
+        { lead: 'Encryption.', text: 'The body of a message and the bytes of a chat file are sealed on your device. Who you talk to, and when, is still visible to the server.', id: 'text/encryption' },
+      ]),
       p('The legal Privacy Policy is a separate page at nebulaapp.space/privacy.'),
     ],
   ),
