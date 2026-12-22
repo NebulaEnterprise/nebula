@@ -5,7 +5,7 @@
 <script>
   import { BadgeCheck, ChevronRight, Compass, Gamepad2, GraduationCap, Hash, LogIn, MessageSquare, Music, Plus, Star, Users } from '@lucide/svelte';
   import { api } from '../api.js';
-  import { openServer, toast } from '../state.svelte.js';
+  import { openServer, toast, ui } from '../state.svelte.js';
   import { cleanDiscoverTags, discoverTagLabel } from '../format.js';
   import Photo from './Photo.svelte';
 
@@ -45,9 +45,20 @@
     return () => { stop = true; };
   });
 
-  const blurb = $derived(String(card?.about || card?.tagline || '').replace(/\s+/g, ' ').trim());
+  const extra = $derived.by(() => {
+    const servers = ui.servers || [];
+    const code = String(slug || '').toLowerCase();
+    return servers.find((server) =>
+      (card?.serverId && String(server.id) === String(card.serverId)) ||
+      (server.slug && String(server.slug).toLowerCase() === code) ||
+      (card?.name && server.name === card.name)
+    ) || null;
+  });
+  const bannerUrl = $derived(String(card?.bannerUrl || extra?.bannerUrl || '').trim());
+  const blurb = $derived(String(card?.about || extra?.about || card?.tagline || extra?.tagline || '').replace(/\s+/g, ' ').trim());
+  const official = $derived(!!(card?.official || extra?.official));
   const chips = $derived.by(() => {
-    const tags = cleanDiscoverTags(card?.tags);
+    const tags = cleanDiscoverTags(card?.tags?.length ? card.tags : extra?.tags);
     const rows = [{ id: 'chat', label: 'Chat', icon: MessageSquare }];
     for (const tag of tags) {
       if (rows.length >= 3) break;
@@ -81,24 +92,20 @@
 
 {#if card}
   <article class="invite-card">
-    <div class="invite-hero" style="background:{card.color || '#7c4dff'}">
-      {#if card.bannerUrl}
-        <Photo url={card.bannerUrl} fill />
-      {:else}
-        <img src="./planet.jpg" alt="" />
-      {/if}
+    <div class="invite-hero" style="background:{card.color || extra?.color || '#7c4dff'}">
+      {#if bannerUrl}<Photo url={bannerUrl} fill />{/if}
     </div>
     <div class="invite-body">
       <div class="invite-head">
-        <span class="invite-face" style="background:{card.color || '#7c4dff'}">
-          {#if card.iconUrl}<Photo url={card.iconUrl} fill />{:else}{card.icon || '?'}{/if}
+        <span class="invite-face" style="background:{card.color || extra?.color || '#7c4dff'}">
+          {#if card.iconUrl || extra?.iconUrl}<Photo url={card.iconUrl || extra?.iconUrl} fill />{:else}{card.icon || '?'}{/if}
         </span>
         <div class="invite-names">
           <strong>
             {card.name}
-            {#if card.official}<BadgeCheck size={16} />{/if}
+            {#if official}<BadgeCheck size={16} />{/if}
           </strong>
-          {#if blurb}<p class="invite-about">{blurb}</p>{/if}
+          <p class="invite-about">{blurb || 'A community on Nebula.'}</p>
         </div>
       </div>
       <div class="invite-stats">

@@ -368,7 +368,7 @@ async function enterApp() {
     const ch = await api('/api/channels');
     ui.channels = ch.channels || [];
     ui.servers = ch.servers || [];
-    primeMedia(ui.servers.map((server) => server.iconUrl).filter(Boolean));
+    primeMedia(ui.servers.flatMap((server) => [server.iconUrl, server.bannerUrl]).filter(Boolean));
     await shareHeldServerKeys(ui.servers);
   } catch (_) {}
   await Promise.all([

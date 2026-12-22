@@ -8,8 +8,7 @@
   import Name from './Name.svelte';
   import Photo from './Photo.svelte';
   import { joinVoice, partnerInCall } from '../voice.js';
-  import { ui, hasPerm, serverMuted, showFriends, openDm, openGroup, warmDm, warmChannel, pickChannel, openServerSettings, openServer, toast, chatClosed, closeConversation, openIdMenu, openMemberMenu, pinnedChats, phoneChat, placeChannel, placeChannelIn, openVoiceRoom, isVoiceRoom, guildAction, reloadSettings, orderedSections } from '../state.svelte.js';
-  import { recentServerIds, serverFace } from '../serverface.js';
+  import { ui, hasPerm, serverMuted, showFriends, openDm, openGroup, warmDm, warmChannel, pickChannel, openServerSettings, toast, chatClosed, closeConversation, openIdMenu, openMemberMenu, pinnedChats, phoneChat, placeChannel, placeChannelIn, openVoiceRoom, isVoiceRoom, guildAction, reloadSettings, orderedSections } from '../state.svelte.js';
   import { PERM } from '../format.js';
   import { t } from '../i18n.svelte.js';
 
@@ -21,22 +20,6 @@
   let dropId = $state('');
   const canChannels = $derived(hasPerm(PERM.MANAGE_CHANNELS));
   const canServer = $derived(hasPerm(PERM.MANAGE_SERVER));
-  const recentServers = $derived.by(() => {
-    ui.serverId;
-    const byId = new Map((ui.servers || []).map((server) => [String(server.id), server]));
-    const picked = [];
-    for (const id of recentServerIds()) {
-      const server = byId.get(String(id));
-      if (!server || picked.some((row) => String(row.id) === String(server.id))) continue;
-      picked.push(server);
-      if (picked.length === 3) break;
-    }
-    return picked;
-  });
-  function serverHasUnread(id) {
-    const note = ui.activity?.servers?.[id];
-    return !!(note && (Number(note.unread) || Number(note.mentions)));
-  }
   function dmLine(text) {
     const value = String(text || '').trim();
     if (!value || value.startsWith('NEB2.') || value === 'Encrypted message' || value === 'Encrypted file') return '';
@@ -408,28 +391,6 @@
       <span>{t('Messages')}</span>
       <button type="button" title="New group" onclick={() => (ui.dialog = { kind: 'group' })}><UserPlus size={16} /></button>
     </div>
-    {#if recentServers.length}
-      <div class="recent-servers" aria-label="Recent servers">
-        {#each [recentServers[0]] as server (server.id)}
-          {@const face = serverFace(server)}
-          <button type="button" class="recent-srv" title={server.name} style="--srv:{face.color}" onclick={() => openServer(server.id)}>
-            {#if face.image}<Photo url={face.image} fill />{:else}{face.mark}{/if}
-            {#if serverHasUnread(server.id)}<i></i>{/if}
-          </button>
-        {/each}
-        {#if recentServers.length > 1}
-          <div class="recent-row">
-            {#each recentServers.slice(1) as server (server.id)}
-              {@const face = serverFace(server)}
-              <button type="button" class="recent-srv" title={server.name} style="--srv:{face.color}" onclick={() => openServer(server.id)}>
-                {#if face.image}<Photo url={face.image} fill />{:else}{face.mark}{/if}
-                {#if serverHasUnread(server.id)}<i></i>{/if}
-              </button>
-            {/each}
-          </div>
-        {/if}
-      </div>
-    {/if}
     <label class="msg-search">
       <Search size={15} />
       <input placeholder={t('Search DMs...')} bind:value={dmQuery} />
