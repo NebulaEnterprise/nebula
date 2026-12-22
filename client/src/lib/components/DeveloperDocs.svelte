@@ -16,6 +16,7 @@
     starter,
     embedSample,
     welcome,
+    music,
     curlSample,
   } from '../bot-docs.js';
 
@@ -110,7 +111,7 @@
     <button type="button" class="btn sm" onclick={onback}>Back</button>
   {/if}
   <header class="devdocs-head">
-    <p class="devdocs-kicker">Bot API 1.1.0</p>
+    <p class="devdocs-kicker">Bot API 1.2.0</p>
     <h2>Nebula bot documentation</h2>
     <p>Everything a bot can call. The bot HTTP API lives at <code>{apiBase}</code>. Your own account, used by Settings, lives at <code>{origin}/api</code> and uses a session instead of a bot token.</p>
   </header>
@@ -131,8 +132,8 @@
         <h3>Overview</h3>
         <p>A bot is its own account. Your code holds the token and talks to Nebula over HTTPS. Nebula does not host the process. The program keeps a long poll open, receives events, and posts messages back. Closing the terminal stops the bot.</p>
         <p>A bot only sees servers it was added to, and only channels that server lets it see. It cannot sign in on the website. Its own messages are not sent back to it. Webhook messages are not sent to it either. Two bots per account. 25 bots per server. 100 commands per bot. 30 messages a minute per bot.</p>
-        <p>From code a bot can post and edit messages, send embed cards, react, pin, read who is in voice, open threads, create channels and categories, give roles, change nicknames, kick, ban, and time people out. Those actions use the same permissions a member would: Manage Channels, Manage Roles, or Manage Server. There is no gateway socket, no hosted bot process, and no site login for other apps. Events arrive by polling <code>GET /events</code>.</p>
-        <p>Download <a href="{site}/sdk/nebula.js" target="_blank" rel="noopener">nebula.js</a>, <a href="{site}/sdk/starter.js" target="_blank" rel="noopener">starter.js</a>, <a href="{site}/sdk/welcome.js" target="_blank" rel="noopener">welcome.js</a>, and <a href="{site}/sdk/package.json" target="_blank" rel="noopener">package.json</a>. You need Node 18 or newer. <code>package.json</code> sets <code>"type": "module"</code>, which is what the <code>import</code> needs.</p>
+        <p>From code a bot can post and edit messages, send embed cards, react, pin, join a voice channel, play a YouTube link for people in that call, open threads, create channels and categories, give roles, change nicknames, kick, ban, and time people out. Those actions use the same permissions a member would: Manage Channels, Manage Roles, or Manage Server. The bot has to be able to see the voice channel to join it. There is no gateway socket, no hosted bot process, and no site login for other apps. Events arrive by polling <code>GET /events</code>.</p>
+        <p>Download <a href="{site}/sdk/nebula.js" target="_blank" rel="noopener">nebula.js</a>, <a href="{site}/sdk/starter.js" target="_blank" rel="noopener">starter.js</a>, <a href="{site}/sdk/welcome.js" target="_blank" rel="noopener">welcome.js</a>, <a href="{site}/sdk/music.js" target="_blank" rel="noopener">music.js</a>, and <a href="{site}/sdk/package.json" target="_blank" rel="noopener">package.json</a>. You need Node 18 or newer. <code>package.json</code> sets <code>"type": "module"</code>, which is what the <code>import</code> needs.</p>
       </section>
 
       <section id="dev-auth">
@@ -145,7 +146,7 @@
   "error": "The bot cannot send messages there",
   "code": "missing_permission"
 }`)}
-        <p>Every bot response includes <code>X-Nebula-API-Version: 1.1.0</code>.</p>
+        <p>Every bot response includes <code>X-Nebula-API-Version: 1.2.0</code>.</p>
       </section>
 
       <section id="dev-start">
@@ -235,6 +236,9 @@
         <h4>Welcome bot</h4>
         <p>Save this as <code>welcome.js</code> next to <code>nebula.js</code>. It posts an embed in <code>#welcome</code>, <code>#general</code>, or <code>#lobby</code> when someone joins. <code>/setwelcome</code> in another channel uses that channel until the process stops.</p>
         {@render sample('welcome', 'welcome.js', welcome)}
+        <h4>Music bot</h4>
+        <p>Save this as <code>music.js</code> next to <code>nebula.js</code>. <code>/play</code> with a YouTube link joins the voice channel the person is in, or the first voice channel, and plays it for everyone in the call. <code>/stop</code> ends the song.</p>
+        {@render sample('music', 'music.js', music)}
         <h4>Send with curl</h4>
         <p>The same post, without the SDK. Replace <code>CHANNEL_ID</code> with an id from <code>GET /servers/:id/channels</code>.</p>
         {@render sample('curl', 'curl', curl)}
@@ -261,6 +265,7 @@
           <li>25 bots in one server.</li>
           <li>100 commands on one bot. Names are 1 to 32 of <code>a-z</code>, <code>0-9</code>, <code>-</code>, <code>_</code>.</li>
           <li>30 messages a minute per bot. A channel can also have its own slowmode, up to 21600 seconds.</li>
+          <li>6 YouTube plays a minute per bot. The video has to be 15 minutes or shorter.</li>
           <li>Message text is 2000 characters. Embed title 256. Embed description 2000. Embed url 500. Bio 300. Display name 32.</li>
           <li>4 embeds per message. A channel keeps the newest 500 messages.</li>
           <li>Event polls return at most 100 events. <code>wait</code> cannot be longer than 25 seconds.</li>

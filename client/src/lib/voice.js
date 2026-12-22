@@ -475,6 +475,9 @@ export async function setCallSpeaker(deviceId) {
       try { await peer.audio.setSinkId(speakerDeviceId); } catch (_) {}
     }
   }
+  if (botAudio && speakerDeviceId && botAudio.setSinkId) {
+    try { await botAudio.setSinkId(speakerDeviceId); } catch (_) {}
+  }
 }
 
 export async function setCallProcessing(next) {
@@ -569,6 +572,67 @@ export function setUserVolume(id, value) {
 
 function applyDeaf() {
   for (const [id, peer] of peers.entries()) applyPeerAudio(id, peer);
+  applyBotMusicMute();
+}
+
+let botAudio = null;
+let botMusicId = '';
+
+function applyBotMusicMute() {
+  if (!botAudio) return;
+  botAudio.muted = !!(ui.voice && ui.voice.deafened);
+}
+
+function stopBotMusic() {
+  botMusicId = '';
+  if (botAudio) {
+    botAudio.pause();
+    botAudio.removeAttribute('src');
+    botAudio.load();
+    botAudio = null;
+  }
+}
+
+function syncBotMusic(music) {
+  if (!ui.voice) {
+    stopBotMusic();
+    return;
+  }
+  const track = music && music.id && music.stream ? music : null;
+  ui.voice = { ...ui.voice, music: track };
+  if (!track) {
+    stopBotMusic();
+    return;
+  }
+  if (botMusicId === track.id && botAudio) {
+    applyBotMusicMute();
+    return;
+  }
+  stopBotMusic();
+  botMusicId = track.id;
+  const audio = new Audio();
+  botAudio = audio;
+  audio.preload = 'auto';
+  audio.crossOrigin = 'anonymous';
+  audio.src = getApiBase() + track.stream;
+  if (speakerDeviceId && typeof audio.setSinkId === 'function') {
+    audio.setSinkId(speakerDeviceId).catch(() => {});
+  }
+  applyBotMusicMute();
+  audio.onloadedmetadata = () => {
+    if (botAudio !== audio) return;
+    const elapsed = Math.max(0, (Date.now() - Number(track.started_at || 0)) / 1000);
+    if (audio.duration && Number.isFinite(audio.duration)) {
+      if (track.loop) audio.currentTime = elapsed % audio.duration;
+      else if (elapsed >= audio.duration - 0.25) {
+        stopBotMusic();
+        return;
+      } else audio.currentTime = elapsed;
+    }
+    audio.loop = !!track.loop;
+    audio.play().catch(() => {});
+  };
+  audio.play().catch(() => {});
 }
 
 function ensurePeer(id) {
@@ -802,6 +866,13 @@ async function sync() {
   if (fresh) publishRoom(voice.channelId, members);
   if (fresh) applyDeaf();
   if (fresh && data.stage) ui.stages = { ...ui.stages, [voice.channelId]: data.stage };
+  if (fresh) {
+    const tracks = { ...ui.voiceMusic };
+    if (data.music) tracks[voice.channelId] = data.music;
+    else delete tracks[voice.channelId];
+    ui.voiceMusic = tracks;
+    syncBotMusic(data.music || null);
+  }
   if (fresh && ui.voice) {
     const mine = (data.members || []).find((member) => String(member.id) === String(ui.me?.id));
     if (mine) {
@@ -837,6 +908,7 @@ async function sync() {
     try { await handleSignal(signal); } catch (_) {}
   }
   for (const member of others) {
+    if (member.bot) continue;
     if (ui.me.id < member.id) await offerTo(member.id);
   }
   if (speaking !== voice.speakingSent) {
@@ -1165,6 +1237,7 @@ export async function leaveVoice(silent = false) {
     poll = null;
     closeAll();
     stopLocal();
+    stopBotMusic();
     speaking = false;
     aloneSince = 0;
     callKeyWarned.clear();
@@ -1370,6 +1443,9 @@ export function applyVoiceSnapshot(snap) {
     }
   }
   ui.voiceRooms = next;
+  if (snap.music && ui.serverId && snap.music[ui.serverId] && typeof snap.music[ui.serverId] === 'object') {
+    ui.voiceMusic = { ...ui.voiceMusic, ...snap.music[ui.serverId] };
+  }
 }
 
 export function syncCall() {
@@ -1401,6 +1477,15 @@ export async function refreshVoiceRooms() {
   }
   ui.voiceRooms = next;
   if (data.stages && typeof data.stages === 'object') ui.stages = data.stages;
+  if (data.music && typeof data.music === 'object') {
+    const nextMusic = { ...ui.voiceMusic };
+    for (const channel of ui.channels || []) {
+      if (channel.type !== 'voice') continue;
+      if (data.music[channel.id]) nextMusic[channel.id] = data.music[channel.id];
+      else delete nextMusic[channel.id];
+    }
+    ui.voiceMusic = nextMusic;
+  }
   if (ui.voice && ui.voice.serverId !== 'call') ui.voice.name = channelName();
   return data;
 }

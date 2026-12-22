@@ -2932,6 +2932,9 @@ function mediaType(name) {
   if (/\.mp4$/i.test(name)) return 'video/mp4';
   if (/\.webm$/i.test(name)) return 'video/webm';
   if (/\.mov$/i.test(name)) return 'video/quicktime';
+  if (/\.m4a$/i.test(name)) return 'audio/mp4';
+  if (/\.mp3$/i.test(name)) return 'audio/mpeg';
+  if (/\.ogg$/i.test(name) || /\.opus$/i.test(name)) return 'audio/ogg';
   return 'application/octet-stream';
 }
 
@@ -3685,6 +3688,29 @@ function requestText(url, options, redirects = 0) {
     if (options.body) req.write(options.body);
     req.end();
   });
+}
+
+async function youtubeTrackTitle(videoId) {
+  try {
+    const sent = await requestText('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'User-Agent': SONG_UA,
+        Cookie: 'CONSENT=YES+1; SOCS=CAI',
+      },
+      body: JSON.stringify({
+        context: { client: { clientName: 'WEB', clientVersion: '2.20241120.01.00', hl: 'en', gl: 'US' } },
+        videoId,
+        contentCheckOk: true,
+        racyCheckOk: true,
+      }),
+    });
+    const data = JSON.parse(sent.body.toString('utf8'));
+    return String((data.videoDetails && data.videoDetails.title) || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  } catch (_) {
+    return '';
+  }
 }
 
 async function youtubeAudioChoice(videoId) {
@@ -9224,9 +9250,50 @@ app.get('/api/health', (req, res) => {
   function prune(room) {
     const now = Date.now();
     for (const [id, member] of room.members) {
-      if (now - member.seen > 90000) room.members.delete(id);
+      if (member.keep) continue;
+      if (now - member.seen > 90000) {
+        room.members.delete(id);
+        forgetMusic(room, id);
+      }
     }
     room.signals = room.signals.filter((signal) => now - signal.at < 20000);
+  }
+
+  function musicToken(channelId, playId) {
+    return crypto.createHmac('sha256', dataKey()).update('voice-music\n' + channelId + '\n' + playId).digest('hex').slice(0, 32);
+  }
+
+  function forgetMusic(room, userId) {
+    if (!room || !room.music) return;
+    if (userId && String(room.music.botId) !== String(userId)) return;
+    const file = room.music.file;
+    room.music = null;
+    if (file) fs.unlink(path.join(UPLOAD_DIR, path.basename(file)), () => {});
+  }
+
+  function musicView(room) {
+    const track = room && room.music;
+    if (!track || !track.file) return null;
+    return {
+      id: track.id,
+      title: track.title || 'YouTube',
+      url: track.url || '',
+      bot_id: track.botId,
+      started_at: track.startedAt,
+      loop: !!track.loop,
+      stream: '/api/voice/' + encodeURIComponent(track.channelId) + '/music?serverId=' + encodeURIComponent(track.serverId) + '&k=' + track.token,
+    };
+  }
+
+  function guildMusicFor(guild) {
+    const out = {};
+    if (!guild) return out;
+    for (const channel of guild.channels || []) {
+      if (channel.type !== 'voice') continue;
+      const view = musicView(rooms.get(key(guild.id, channel.id)));
+      if (view) out[channel.id] = view;
+    }
+    return out;
   }
 
   function present(member, viewer, guild) {
@@ -9260,6 +9327,7 @@ app.get('/api/health', (req, res) => {
       role: member.role || '',
       hand: !!member.hand,
       invited: !!member.invited,
+      bot: !!(raw && raw.bot),
     };
   }
 
@@ -9315,7 +9383,10 @@ app.get('/api/health', (req, res) => {
   function dropUser(userId, exceptKey) {
     for (const [id, room] of rooms) {
       if (id === exceptKey) continue;
-      if (room.members.delete(userId)) noteCrowd(room);
+      if (room.members.delete(userId)) {
+        forgetMusic(room, userId);
+        noteCrowd(room);
+      }
     }
   }
 
@@ -9325,12 +9396,95 @@ app.get('/api/health', (req, res) => {
     let changed = false;
     for (const room of rooms.values()) {
       if (room.members.delete(id)) {
+        forgetMusic(room, id);
         changed = true;
         noteCrowd(room);
       }
     }
     if (changed) bumpVoice();
     return changed;
+  }
+
+  function seatBot(found, botUser) {
+    const id = key(found.guild.id, found.channel.id);
+    dropUser(botUser.id, id);
+    const room = roomFor(found.guild.id, found.channel.id);
+    const stage = !!found.channel.stage && found.guild.id !== 'call';
+    room.members.set(botUser.id, {
+      userId: botUser.id,
+      muted: true,
+      deafened: false,
+      serverMuted: false,
+      serverDeafened: false,
+      speaking: false,
+      sharing: false,
+      watching: false,
+      role: stage ? 'audience' : '',
+      hand: false,
+      invited: false,
+      seen: Date.now(),
+      keep: true,
+    });
+    noteCrowd(room);
+    bumpVoice();
+    return room;
+  }
+
+  function occupancyFor(guild, botUser) {
+    const out = [];
+    for (const channel of visibleChannels(guild, botUser)) {
+      if (channel.type !== 'voice') continue;
+      const room = rooms.get(key(guild.id, channel.id));
+      if (room) prune(room);
+      const view = musicView(room);
+      out.push({
+        channel_id: channel.id,
+        user_ids: room ? [...room.members.keys()] : [],
+        music: view ? {
+          title: view.title,
+          url: view.url,
+          bot_id: view.bot_id,
+          started_at: view.started_at,
+          loop: view.loop,
+        } : null,
+      });
+    }
+    return out;
+  }
+
+  async function playBotTrack(found, botUser, rawUrl, loop) {
+    const pageUrl = cleanSongUrl(rawUrl);
+    const videoId = youtubeVideoId(pageUrl);
+    if (!videoId) return { error: 'Paste a YouTube link', status: 400, code: 'invalid_request' };
+    const room = seatBot(found, botUser);
+    const playId = uuidv4();
+    const destBase = path.join(UPLOAD_DIR, 'voice-' + String(found.channel.id).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 48) + '-' + Date.now().toString(36));
+    let filename;
+    let title = '';
+    try {
+      title = await youtubeTrackTitle(videoId);
+      filename = await downloadSongAudio(pageUrl, destBase);
+    } catch (err) {
+      return { error: err.message || 'Could not save that song', status: 400, code: 'invalid_request' };
+    }
+    forgetMusic(room);
+    const startedAt = Date.now();
+    room.music = {
+      id: playId,
+      botId: botUser.id,
+      channelId: found.channel.id,
+      serverId: found.guild.id,
+      title: title || 'YouTube',
+      url: pageUrl,
+      file: filename,
+      startedAt,
+      loop: !!loop,
+      token: musicToken(found.channel.id, playId),
+    };
+    const member = room.members.get(botUser.id);
+    if (member) member.seen = Date.now();
+    bumpVoice();
+    return { music: musicView(room) };
   }
 
   function finishSittingCall(channelId) {
@@ -9421,13 +9575,49 @@ app.get('/api/health', (req, res) => {
   }
 
   app.locals.dropVoiceUser = dropVoiceUser;
+  app.locals.voiceBot = {
+    occupancy(guild, botUser) { return occupancyFor(guild, botUser); },
+    join(found, botUser) {
+      const room = seatBot(found, botUser);
+      return { ok: true, members: [...room.members.values()].map((member) => present(member, botUser, found.guild)), music: musicView(room) };
+    },
+    leave(botUser) {
+      dropVoiceUser(botUser.id);
+      return { ok: true };
+    },
+    play(found, botUser, url, loop) {
+      return playBotTrack(found, botUser, url, loop);
+    },
+    stop(found, botUser) {
+      const room = rooms.get(key(found.guild.id, found.channel.id));
+      if (!room || !room.music) return { ok: true, music: null };
+      if (String(room.music.botId) !== String(botUser.id)) {
+        return { error: 'Another bot is playing in this channel', status: 403, code: 'missing_permission' };
+      }
+      forgetMusic(room);
+      bumpVoice();
+      return { ok: true, music: null };
+    },
+    channel(found, botUser) {
+      const room = rooms.get(key(found.guild.id, found.channel.id));
+      if (room) prune(room);
+      return {
+        channel_id: found.channel.id,
+        user_ids: room ? [...room.members.keys()] : [],
+        music: musicView(room),
+      };
+    },
+  };
   app.locals.voiceSnapshot = (user) => {
     const servers = {};
+    const music = {};
     for (const guild of Object.values(guilds.servers || {})) {
       const listed = guildRoomsFor(user, guild);
       if (Object.keys(listed).length) servers[guild.id] = listed;
+      const tracks = guildMusicFor(guild);
+      if (Object.keys(tracks).length) music[guild.id] = tracks;
     }
-    return { rev: voiceRev, call: callRoomsFor(user), servers };
+    return { rev: voiceRev, call: callRoomsFor(user), servers, music };
   };
 
   app.post('/api/voice/leave', auth, (req, res) => {
@@ -9444,7 +9634,7 @@ app.get('/api/health', (req, res) => {
     if (!guild || !guild.members || !guild.members[req.user.id]) {
       return res.status(403).json({ error: 'You are not in this server' });
     }
-    res.json({ ok: true, rev: voiceRev, rooms: guildRoomsFor(req.user, guild), stages: guildStagesFor(guild) });
+    res.json({ ok: true, rev: voiceRev, rooms: guildRoomsFor(req.user, guild), stages: guildStagesFor(guild), music: guildMusicFor(guild) });
   });
 
   app.post('/api/voice/:channelId/join', auth, (req, res) => {
@@ -9550,8 +9740,27 @@ app.get('/api/health', (req, res) => {
       movedName: freshMove ? freshMove.name : '',
       members: [...room.members.values()].map((member) => present(member, req.user, found.guild)),
       stage: found.channel.stage ? stageView(room) : null,
+      music: musicView(room),
       signals: mine.map((signal) => ({ from: signal.from, kind: signal.kind, payload: signal.payload })),
     });
+  });
+
+  app.get('/api/voice/:channelId/music', (req, res) => {
+    const serverId = String(req.query.serverId || '');
+    const channelId = String(req.params.channelId || '');
+    const room = rooms.get(key(serverId, channelId));
+    const track = room && room.music;
+    if (!track || !track.file || String(req.query.k || '') !== String(track.token || '')) {
+      return res.status(404).json({ error: 'Nothing is playing' });
+    }
+    const full = path.join(UPLOAD_DIR, path.basename(track.file));
+    if (!fs.existsSync(full)) return res.status(404).json({ error: 'Nothing is playing' });
+    let stored;
+    try { stored = fs.readFileSync(full); } catch (_) { return res.status(404).json({ error: 'Nothing is playing' }); }
+    res.set('Access-Control-Allow-Origin', '*');
+    res.set('Access-Control-Allow-Headers', 'ngrok-skip-browser-warning, bypass-tunnel-reminder, range, Range');
+    res.set('Access-Control-Expose-Headers', 'Accept-Ranges, Content-Range, Content-Length, Content-Type');
+    return sendBytes(req, res, stored, mediaType(track.file) === 'application/octet-stream' ? 'audio/mp4' : mediaType(track.file));
   });
 
   app.post('/api/voice/:channelId/stage', auth, (req, res) => {
@@ -9579,6 +9788,7 @@ app.get('/api/health', (req, res) => {
       room.live = false;
       room.topic = '';
       room.aloneSince = 0;
+      forgetMusic(room);
     } else if (action === 'hand') {
       if (!me || me.role === 'speaker') return res.status(400).json({ error: 'Speakers do not raise a hand' });
       me.hand = !!req.body?.up;
@@ -9612,6 +9822,7 @@ app.get('/api/health', (req, res) => {
       }
       if (action === 'disconnect') {
         room.members.delete(person.userId);
+        forgetMusic(room, person.userId);
         noteCrowd(room);
       } else person.seen = Date.now();
     } else {
@@ -9657,6 +9868,7 @@ app.get('/api/health', (req, res) => {
     } else if (action === 'disconnect') {
       if (!voicePerm(found.guild, req.user, MOVE_MEMBERS)) return res.status(403).json({ error: 'You need Move Members' });
       room.members.delete(targetId);
+      forgetMusic(room, targetId);
       noteCrowd(room);
     } else if (action === 'move') {
       if (!voicePerm(found.guild, req.user, MOVE_MEMBERS)) return res.status(403).json({ error: 'You need Move Members' });
@@ -10015,6 +10227,7 @@ function dropBotOnline(user) {
   if (prev) clearTimeout(prev);
   botPulse.delete(id);
   setLive(user, false);
+  if (typeof app.locals.dropVoiceUser === 'function') app.locals.dropVoiceUser(id);
 }
 
 function botAuth(req, res, next) {
@@ -10136,6 +10349,32 @@ function botLimited(id) {
   return false;
 }
 
+const botPlays = new Map();
+function botPlayLimited(id) {
+  const now = Date.now();
+  const prev = (botPlays.get(id) || []).filter((at) => now - at < 60000);
+  if (prev.length >= 6) {
+    botPlays.set(id, prev);
+    return true;
+  }
+  prev.push(now);
+  botPlays.set(id, prev);
+  return false;
+}
+
+function botVoiceFound(req, res) {
+  const found = findChannel(req.params.id, '');
+  if (!found || found.channel.type !== 'voice') {
+    botFail(res, 404, 'Voice channel not found', 'not_found');
+    return null;
+  }
+  if (!can(found.guild, req.botUser, PERM.VIEW, found.channel)) {
+    botFail(res, 403, 'The bot cannot see that channel', 'missing_permission');
+    return null;
+  }
+  return found;
+}
+
 function addBotToServer(g, bot, actor) {
   hydrateGuild(g);
   if (g.members[bot.id]) return { error: 'That bot is already in this server', status: 400 };
@@ -10158,13 +10397,14 @@ function removeBotFromServer(g, bot, actor) {
   delete g.members[bot.id];
   audit(g, actor, 'removed the bot ' + (bot.name || 'bot'));
   saveGuilds();
+  if (typeof app.locals.dropVoiceUser === 'function') app.locals.dropVoiceUser(bot.id);
   pushBotEvent(bot.id, 'server_remove', { object: 'server', server_id: g.id, name: g.name || 'Server' });
   return { ok: true };
 }
 
 app.get('/api/bot/v1/version', (req, res) => {
-  res.set('X-Nebula-API-Version', '1.0.0');
-  res.json({ api: '1.0.0', sdk: { js: '1.0.0' } });
+  res.set('X-Nebula-API-Version', '1.2.0');
+  res.json({ api: '1.2.0', sdk: { js: '1.2.0' } });
 });
 
 app.get('/api/me/bots', auth, (req, res) => {
@@ -10329,7 +10569,7 @@ app.delete('/api/servers/:id/bots/:botId', auth, (req, res) => {
 
 const botApi = express.Router();
 botApi.use((req, res, next) => {
-  res.set('X-Nebula-API-Version', '1.0.0');
+  res.set('X-Nebula-API-Version', '1.2.0');
   next();
 });
 botApi.use(botAuth);
@@ -10462,6 +10702,61 @@ botApi.get('/channels/:id/messages', (req, res) => {
       bot: !!(msg.bot || msg.webhook),
     })),
   });
+});
+
+botApi.get('/servers/:id/voice', (req, res) => {
+  ensureGuilds();
+  const g = guilds.servers[req.params.id];
+  if (!g || !g.members || !g.members[req.bot.id]) return botFail(res, 404, 'Server not found', 'not_found');
+  const api = app.locals.voiceBot;
+  if (!api) return botFail(res, 502, 'Voice is not available', 'unavailable');
+  res.json({ voice: api.occupancy(g, req.botUser) });
+});
+
+botApi.get('/channels/:id/voice', (req, res) => {
+  const found = botVoiceFound(req, res);
+  if (!found) return;
+  const api = app.locals.voiceBot;
+  if (!api) return botFail(res, 502, 'Voice is not available', 'unavailable');
+  res.json(api.channel(found, req.botUser));
+});
+
+botApi.post('/channels/:id/voice/join', (req, res) => {
+  const found = botVoiceFound(req, res);
+  if (!found) return;
+  const api = app.locals.voiceBot;
+  if (!api) return botFail(res, 502, 'Voice is not available', 'unavailable');
+  res.json(api.join(found, req.botUser));
+});
+
+botApi.post('/channels/:id/voice/leave', (req, res) => {
+  const found = botVoiceFound(req, res);
+  if (!found) return;
+  const api = app.locals.voiceBot;
+  if (!api) return botFail(res, 502, 'Voice is not available', 'unavailable');
+  res.json(api.leave(req.botUser));
+});
+
+botApi.post('/channels/:id/voice/play', async (req, res) => {
+  const found = botVoiceFound(req, res);
+  if (!found) return;
+  if (botPlayLimited(req.bot.id)) return botFail(res, 429, '6 songs a minute for this bot', 'rate_limited');
+  const api = app.locals.voiceBot;
+  if (!api) return botFail(res, 502, 'Voice is not available', 'unavailable');
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const result = await api.play(found, req.botUser, body.url || body.youtube || '', !!body.loop);
+  if (result.error) return botFail(res, result.status || 400, result.error, result.code || 'invalid_request');
+  res.json({ ok: true, music: result.music });
+});
+
+botApi.post('/channels/:id/voice/stop', (req, res) => {
+  const found = botVoiceFound(req, res);
+  if (!found) return;
+  const api = app.locals.voiceBot;
+  if (!api) return botFail(res, 502, 'Voice is not available', 'unavailable');
+  const result = api.stop(found, req.botUser);
+  if (result.error) return botFail(res, result.status || 400, result.error, result.code || 'invalid_request');
+  res.json(result);
 });
 
 botApi.post('/channels/:id/messages', (req, res) => {

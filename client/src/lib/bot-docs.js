@@ -1,4 +1,4 @@
-// Nebula Bot API 1.1.0. Field notes match server.js and sdk/nebula.js.
+// Nebula Bot API 1.2.0. Field notes match server.js and sdk/nebula.js.
 
 export const toc = [
   { kind: 'link', id: 'dev-overview', text: 'Overview' },
@@ -24,7 +24,9 @@ export const toc = [
   { kind: 'link', id: 'ep-members', text: 'Members' },
   { kind: 'link', id: 'ep-roles', text: 'Roles' },
   { kind: 'link', id: 'ep-mod', text: 'Kick, ban, timeout' },
-  { kind: 'link', id: 'ep-voice', text: 'Voice' },
+  { kind: 'link', id: 'ep-voice', text: 'Voice occupancy' },
+  { kind: 'link', id: 'ep-voice-join', text: 'Join voice' },
+  { kind: 'link', id: 'ep-voice-play', text: 'Play music' },
   { kind: 'link', id: 'ep-make-channel', text: 'Create a channel' },
   { kind: 'link', id: 'ep-threads', text: 'Threads' },
   { kind: 'link', id: 'ep-react', text: 'Reactions' },
@@ -113,7 +115,10 @@ export const sdkRows = [
   ['bot.messages / bot.message / bot.edit / bot.delete / bot.bulkDelete', 'Read, edit the bot’s own message, delete (its own, or anyone’s with Manage Channels), or delete up to 100 ids.'],
   ['bot.pin / bot.unpin / bot.react / bot.unreact / bot.reactions', 'Pin needs Manage Channels. react takes a unicode emoji.'],
   ['bot.threads / bot.createThread', 'List threads, or start one with { content }. content is the first message.'],
-  ['bot.voice(serverId)', 'Who is in voice: [{ channel_id, user_ids }].'],
+  ['bot.voice(serverId)', 'Who is in voice: [{ channel_id, user_ids, music }].'],
+  ['bot.joinVoice(channelId) / bot.leaveVoice(channelId)', 'The bot appears in that voice channel. It does not open a microphone. Leave removes it and stops its song.'],
+  ['bot.play(channelId, url, opts)', 'Join that voice channel and play a YouTube link. People in the call hear it. Videos over 15 minutes are rejected. opts.loop repeats the track. Returns { title, url, bot_id, started_at, loop }.'],
+  ['bot.stop(channelId)', 'Stop the bot’s song in that channel. Another bot’s song is left alone.'],
   ['bot.invites(serverId)', 'Invite codes the bot is allowed to see.'],
   ['bot.user(id)', 'Public profile of someone who shares a server with the bot.'],
   ['bot.webhooks / bot.createWebhook / bot.deleteWebhook', 'Needs Manage Channels. createWebhook returns the secret url once.'],
@@ -136,10 +141,10 @@ export function botEndpoints(base) {
       method: 'GET',
       path: base + '/version',
       auth: 'No token.',
-      summary: 'Reports the API version. Also sets the response header X-Nebula-API-Version to 1.1.0. Every other bot route sets that header too.',
+      summary: 'Reports the API version. Also sets the response header X-Nebula-API-Version to 1.2.0. Every other bot route sets that header too.',
       response: `{
-  "api": "1.1.0",
-  "sdk": { "js": "1.1.0" }
+  "api": "1.2.0",
+  "sdk": { "js": "1.2.0" }
 }`,
     },
     {
@@ -390,7 +395,31 @@ export function botEndpoints(base) {
       method: 'GET',
       path: base + '/servers/:id/voice',
       auth: 'Authorization: Bot <token>',
-      summary: 'Who is in voice right now: { voice: [{ channel_id, user_ids }] } for channels the bot can see.',
+      summary: 'Who is in voice right now: { voice: [{ channel_id, user_ids, music }] } for channels the bot can see. music is null, or { title, url, bot_id, started_at, loop }. GET /channels/:id/voice is one channel.',
+    },
+    {
+      id: 'ep-voice-join',
+      method: 'POST',
+      path: base + '/channels/:id/voice/join',
+      auth: 'Authorization: Bot <token>',
+      summary: 'Puts the bot in that voice channel. It shows up in the call list with a BOT tag. It has no microphone. POST /channels/:id/voice/leave takes it out and stops a song it started. The bot has to be able to see the channel.',
+      errors: [['403', 'missing_permission', 'The bot cannot see that channel.'], ['404', 'not_found', 'Not a voice channel, or the bot is not in that server.']],
+    },
+    {
+      id: 'ep-voice-play',
+      method: 'POST',
+      path: base + '/channels/:id/voice/play',
+      auth: 'Authorization: Bot <token>',
+      summary: 'Joins the voice channel if needed, downloads the YouTube link, and plays it for everyone in the call. Body { url, loop }. url must be youtube.com or youtu.be. Videos longer than 15 minutes are rejected. 6 plays a minute. POST /channels/:id/voice/stop ends this bot’s song.',
+      body: `{
+  "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+  "loop": false
+}`,
+      errors: [
+        ['400', 'invalid_request', 'Not a YouTube link, the video is too long, or the audio could not be saved.'],
+        ['403', 'missing_permission', 'The bot cannot see that channel, or another bot is playing when stopping.'],
+        ['429', 'rate_limited', '6 songs a minute for this bot.'],
+      ],
     },
     {
       id: 'ep-make-channel',
@@ -732,6 +761,43 @@ bot.on('member_join', async (ev) => {
 
 bot.on('ready', (me) => console.log('welcome bot online as', me.username));
 bot.on('error', (err) => console.error(err));
+bot.start();`;
+
+export const music = `import { Bot } from './nebula.js';
+
+const bot = new Bot('nb_PASTE_YOUR_TOKEN');
+
+async function voiceFor(msg) {
+  const rooms = await bot.voice(msg.server_id);
+  const sitting = rooms.find((row) => (row.user_ids || []).includes(msg.author_id));
+  if (sitting) return sitting.channel_id;
+  const channels = await bot.channels(msg.server_id, { type: 'voice' });
+  return channels[0] && channels[0].id;
+}
+
+bot.command('play', 'Play a YouTube link in voice', async (msg) => {
+  const url = msg.args;
+  if (!url) return msg.reply('Paste a YouTube link after /play');
+  const channelId = await voiceFor(msg);
+  if (!channelId) return msg.reply('This server has no voice channel.');
+  await msg.reply('Fetching that track…');
+  try {
+    const track = await bot.play(channelId, url);
+    await msg.say('Now playing ' + (track.title || 'that video') + '.');
+  } catch (err) {
+    await msg.say(err.message || 'Could not play that');
+  }
+});
+
+bot.command('stop', 'Stop the song', async (msg) => {
+  const channelId = await voiceFor(msg);
+  if (!channelId) return msg.reply('This server has no voice channel.');
+  await bot.stop(channelId);
+  await msg.reply('Stopped.');
+});
+
+bot.on('ready', (me) => console.log('music bot online as', me.username));
+bot.on('error', (err) => console.error(err.status, err.code, err.message));
 bot.start();`;
 
 export function curlSample(base) {

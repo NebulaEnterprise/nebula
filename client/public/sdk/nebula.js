@@ -118,6 +118,15 @@ export class Bot {
   timeout(serverId, userId, minutes) { return this.api('POST', '/servers/' + encodeURIComponent(serverId) + '/timeouts', { user_id: userId, minutes: minutes || 0 }); }
   invites(serverId) { return this.api('GET', '/servers/' + encodeURIComponent(serverId) + '/invites').then((data) => data.invites || []); }
   voice(serverId) { return this.api('GET', '/servers/' + encodeURIComponent(serverId) + '/voice').then((data) => data.voice || []); }
+  joinVoice(channelId) { return this.api('POST', '/channels/' + encodeURIComponent(channelId) + '/voice/join'); }
+  leaveVoice(channelId) { return this.api('POST', '/channels/' + encodeURIComponent(channelId) + '/voice/leave'); }
+  play(channelId, url, opts = {}) {
+    return this.api('POST', '/channels/' + encodeURIComponent(channelId) + '/voice/play', {
+      url,
+      loop: !!opts.loop,
+    }).then((data) => data.music || data);
+  }
+  stop(channelId) { return this.api('POST', '/channels/' + encodeURIComponent(channelId) + '/voice/stop'); }
   channels(serverId, opts = {}) {
     const q = opts.type ? '?type=' + encodeURIComponent(opts.type) : '';
     return this.api('GET', '/servers/' + encodeURIComponent(serverId) + '/channels' + q).then((data) => data.channels || []);

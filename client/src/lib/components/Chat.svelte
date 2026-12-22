@@ -1808,12 +1808,21 @@
       <div class="voice-lobby">
         <Volume2 size={42} />
         <h2>{ui.voiceStage.name}</h2>
+        {#if ui.voiceMusic[ui.voiceStage.id]}
+          <div class="now-playing">
+            <AudioLines size={16} />
+            <div>
+              <strong>{ui.voiceMusic[ui.voiceStage.id].title || 'YouTube'}</strong>
+              <em>Playing now</em>
+            </div>
+          </div>
+        {/if}
         {#if here.length}
           <div class="lobby-people">
             {#each here as person (person.id)}
               <div class="person-tile" class:speaking={person.speaking} oncontextmenu={(e) => openMemberMenu(e, person, { channelId: ui.voiceStage?.id, serverId: ui.serverId })}>
                 <Avatar user={person} size={72} dot={false} />
-                <Name user={callLook(person)} color={callInk(person)} />
+                <span><Name user={callLook(person)} color={callInk(person)} />{#if person.bot}<span class="bot-tag">BOT</span>{/if}</span>
               </div>
             {/each}
           </div>
@@ -1850,11 +1859,20 @@
           {#if mineStream}<em class="watch-count"><Eye size={14} /> {watcherCount}</em>{/if}
         </div>
       {/if}
+      {#if ui.voice?.music}
+        <div class="now-playing">
+          <AudioLines size={16} />
+          <div>
+            <strong>{ui.voice.music.title || 'YouTube'}</strong>
+            <em>Playing in this call</em>
+          </div>
+        </div>
+      {/if}
       <div class="call-people">
         {#each boardPeople as person (person.id)}
           <div class="person-tile" class:speaking={person.speaking} oncontextmenu={(e) => openMemberMenu(e, person, ui.voice && ui.voice.serverId !== 'call' ? { channelId: ui.voice.channelId, serverId: ui.voice.serverId } : null)}>
             <Avatar user={person} size={72} dot={false} />
-            <Name user={callLook(person)} color={callInk(person)} />
+            <span><Name user={callLook(person)} color={callInk(person)} />{#if person.bot}<span class="bot-tag">BOT</span>{/if}</span>
           </div>
         {/each}
       </div>

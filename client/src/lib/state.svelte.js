@@ -106,6 +106,7 @@ export const ui = $state({
   voice: null,
   voiceStage: null,
   voiceRooms: {},
+  voiceMusic: {},
   stages: {},
   screen: null,
   streamUi: { view: 'auto', watching: false, hideChat: false },
