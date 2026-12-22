@@ -4009,17 +4009,17 @@ function cleanNameColors(input) {
   return out;
 }
 
-function usernameHasPeriod(name) {
-  return String(name || '').replace(/^@+/, '').includes('.');
-}
-
 function normalizeUsername(name) {
   return String(name || '')
     .trim()
     .replace(/^@+/, '')
     .toLowerCase()
-    .replace(/[^a-z0-9_]/g, '')
+    .replace(/[^a-z0-9._-]/g, '')
     .slice(0, 32);
+}
+
+function usernameNeedsLetterOrNumber(name) {
+  return !/[a-z0-9]/.test(normalizeUsername(name));
 }
 
 function usernameKey(name) {
@@ -4153,10 +4153,10 @@ app.post('/api/auth/request-code', async (req, res) => {
   if (!email || !username || !password) {
     return res.status(400).json({ error: 'email, username, and password required' });
   }
-  if (usernameHasPeriod(username)) return res.status(400).json({ error: 'Usernames cannot include a period' });
   const cleanUser = normalizeUsername(username);
   const cleanEmail = String(email).trim().toLowerCase();
   if (cleanUser.length < 1) return res.status(400).json({ error: 'Username required' });
+  if (usernameNeedsLetterOrNumber(cleanUser)) return res.status(400).json({ error: 'Username must include a letter or number' });
   if (reservedUsername(cleanUser)) return res.status(400).json({ error: 'That username is reserved' });
   if (!cleanEmail.includes('@')) return res.status(400).json({ error: 'Invalid email' });
   if (String(password).length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters' });
@@ -4347,10 +4347,10 @@ app.post('/api/auth/verify', (req, res) => {
   if (String(code).trim() !== entry.code) {
     return res.status(400).json({ error: 'Invalid code' });
   }
-  if (usernameHasPeriod(entry.username)) {
+  if (usernameNeedsLetterOrNumber(entry.username)) {
     delete codes[found[0]];
     save(CODES_FILE, codes);
-    return res.status(400).json({ error: 'Usernames cannot include a period' });
+    return res.status(400).json({ error: 'Username must include a letter or number' });
   }
   entry.codeId = found[0];
   res.json(createAccount(entry, req));
@@ -5401,9 +5401,8 @@ app.post('/api/seen', auth, (req, res) => {
 });
 
 app.get('/api/username-available', auth, (req, res) => {
-  if (usernameHasPeriod(req.query.name)) return res.json({ ok: true, username: '', available: false, reason: 'period' });
   const clean = normalizeUsername(req.query.name);
-  if (!clean) return res.json({ ok: true, username: '', available: false, reason: 'invalid' });
+  if (!clean || usernameNeedsLetterOrNumber(clean)) return res.json({ ok: true, username: '', available: false, reason: 'invalid' });
   if (usernameKey(req.user.username) === clean) return res.json({ ok: true, username: clean, available: true, reason: 'yours' });
   const taken = usernameTaken(clean, req.user.id);
   res.json({ ok: true, username: clean, available: !taken, reason: taken ? 'taken' : 'available' });
@@ -5426,9 +5425,9 @@ app.patch('/api/me', auth, (req, res) => {
   }
 
   if (username !== undefined) {
-    if (usernameHasPeriod(username)) return res.status(400).json({ error: 'Usernames cannot include a period' });
     const clean = normalizeUsername(username);
     if (clean.length < 1) return res.status(400).json({ error: 'Username required' });
+    if (usernameNeedsLetterOrNumber(clean)) return res.status(400).json({ error: 'Username must include a letter or number' });
     if (reservedUsername(clean)) return res.status(400).json({ error: 'That username is reserved' });
     if (usernameKey(req.user.username) !== clean || req.user.username !== clean) {
       if (!claimUsername(req.user, clean)) return res.status(409).json({ error: 'Username taken' });
@@ -8812,9 +8811,9 @@ function spareUsername(user) {
 }
 
 function applyStaffUsername(user, raw) {
-  if (usernameHasPeriod(raw)) return 'Usernames cannot include a period';
   const clean = normalizeUsername(raw);
   if (!clean) return 'Username required';
+  if (usernameNeedsLetterOrNumber(clean)) return 'Username must include a letter or number';
   if (reservedUsername(clean)) return 'That username is reserved';
   if (user.bot && !clean.endsWith('_bot')) return 'Bot usernames have to end with _bot';
   if (!user.bot && clean.endsWith('_bot')) return 'Usernames cannot end with _bot';

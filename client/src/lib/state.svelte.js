@@ -592,8 +592,8 @@ function randomUnlock() {
 
 export async function requestCode(email, username, password, secret, kind, passkey) {
   ui.authError = '';
-  if (String(username || '').includes('.')) throw new Error('Usernames cannot include a period');
-  const cleanUser = String(username || '').trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+  const cleanUser = String(username || '').trim().toLowerCase().replace(/[^a-z0-9._-]/g, '');
+  if (!/[a-z0-9]/.test(cleanUser)) throw new Error('Username must include a letter or number');
   if (cleanUser.endsWith('_bot')) throw new Error('Usernames cannot end with _bot');
   const unlock = kind === 'passkey' ? (secret || randomUnlock()) : secret;
   const made = await createVault(unlock);

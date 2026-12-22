@@ -173,7 +173,7 @@ const pages = {
     [
       list([
         { lead: 'Email.', text: 'An address you control. It is used to sign in and, when mail is configured, to send a 6-digit code.' },
-        { lead: 'Username.', text: 'Letters, numbers, and underscores, up to 32 characters. Periods are not allowed. Other people can find you by it. A normal account cannot end in _bot.' },
+        { lead: 'Username.', text: 'Letters, numbers, periods, underscores, and hyphens, up to 32 characters. It has to include a letter or number, so a name cannot be only a symbol such as . or _. Other people can find you by it. A normal account cannot end in _bot.' },
         { lead: 'Password.', text: 'At least 6 characters.' },
         { lead: 'Unlock secret.', text: 'A passphrase of at least 8 characters, or a recovery code you save somewhere safe. You enter it every time you sign in. Nebula does not store the secret itself.' },
       ]),

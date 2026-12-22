@@ -425,9 +425,9 @@ export function profileNameFromPath(pathname) {
   const parts = String(pathname || '').replace(/\/+$/, '').split('/').filter(Boolean);
   if (parts.length !== 1) return '';
   const raw = parts[0].replace(/^@+/, '');
-  if (FILE_TAIL.test(raw) || !/^[A-Za-z0-9._]{1,32}$/.test(raw)) return '';
+  if (FILE_TAIL.test(raw) || !/^[A-Za-z0-9._-]{1,32}$/.test(raw)) return '';
   const name = raw.toLowerCase();
-  if (!name || INVITE_SKIP.has(name)) return '';
+  if (!name || INVITE_SKIP.has(name) || !/[a-z0-9]/.test(name)) return '';
   return name;
 }
 
