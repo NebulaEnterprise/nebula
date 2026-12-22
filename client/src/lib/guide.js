@@ -623,7 +623,7 @@ const pages = {
     'Overview',
     'Open Friends on the left rail. The tabs are All friends, Online, Pending, Blocked, Suggested, and Find.',
     [
-      p('Online counts people whose status is Online. Idle and Do not disturb show under Away and are not included in that count. Offline and Invisible are not counted either. A custom status, when the account has one, replaces the last-seen line under the name.'),
+      p('Online counts people who are Online, Idle, or Do not disturb. Invisible and Offline are not counted. A custom status, when the account has one, replaces the last-seen line under the name.'),
     ],
   ),
   'friends/add': doc(
@@ -637,7 +637,7 @@ const pages = {
     'Friend groups',
     'Friends are listed in All, Online, Pending, Blocked, Suggested, and Find.',
     [
-      p('Online is people who are actually online. Suggested is people Nebula thinks you may know. Find searches by username. Search friends filters the list you are looking at. Group chats are separate from these tabs and live under Messages.'),
+      p('Online is people who are Online, Idle, or Do not disturb. Suggested is people Nebula thinks you may know. Find searches by username. Search friends filters the list you are looking at. Group chats are separate from these tabs and live under Messages.'),
     ],
   ),
   notifications: doc(
@@ -649,7 +649,7 @@ const pages = {
       h2('A server'),
       p('The server menu has Notification settings and a mute for the whole server, from 15 minutes up to until you turn it back on.'),
       h2('Inbox'),
-      p('The inbox icon collects mentions and friend requests. Sounds, in settings, chooses which events make a noise. Do not disturb is a status: @here skips you, and you are not counted as online.'),
+      p('The inbox icon collects mentions and friend requests. Sounds, in settings, chooses which events make a noise. Do not disturb is a status: @here skips you, and you still count as online.'),
       p('The desktop app can slide a card in from the corner with the person’s name and the message. That switch is in Settings, under Desktop app. Turn it off to use the Windows notification instead.'),
     ],
   ),
@@ -697,9 +697,9 @@ const pages = {
     'Open the account menu and choose a status.',
     [
       list([
-        { lead: 'Online.', text: 'You are counted as online, on the site and in the friends Online tab.' },
-        { lead: 'Idle.', text: 'You show as idle. You are not counted in the online number. @here can still include you.' },
-        { lead: 'Do not disturb.', text: 'You show as Do not disturb. You are not counted as online, and @here skips you.' },
+        { lead: 'Online.', text: 'You show as online and are counted on the site and in the friends Online tab.' },
+        { lead: 'Idle.', text: 'You show as idle. You still count as online. @here can still include you.' },
+        { lead: 'Do not disturb.', text: 'You show as Do not disturb. You still count as online, and @here skips you.' },
         { lead: 'Invisible.', text: 'You show as offline. You are not counted as online.' },
       ]),
       p('The choice saves as soon as you pick it. A green, yellow, red, or gray dot follows that choice.'),

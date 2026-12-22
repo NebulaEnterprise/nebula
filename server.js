@@ -3277,7 +3277,8 @@ function effectiveStatus(u) {
 
 function countsAsOnline(user) {
   if (!user || user.bot || user.deleted || user.disabled || user.globalBan) return false;
-  return effectiveStatus(user) === 'online';
+  const status = effectiveStatus(user);
+  return status === 'online' || status === 'idle' || status === 'dnd';
 }
 
 function seenBucket(at) {
@@ -8714,7 +8715,7 @@ function staffDirectory(viewer) {
     accounts: list.filter((user) => !user.deleted).length,
     people: list.filter((user) => !user.bot && !user.deleted).length,
     bots: list.filter((user) => user.bot).length,
-    online: list.filter((user) => user.status === 'online').length,
+    online: list.filter((user) => user.status === 'online' || user.status === 'idle' || user.status === 'dnd').length,
     disabled: list.filter((user) => user.disabled || user.globalBan || user.deleted).length,
     servers: Object.keys((guilds && guilds.servers) || {}).length,
     reports: openReports,

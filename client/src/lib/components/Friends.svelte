@@ -3,7 +3,7 @@
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
   import { ui, nowClock, showFriends, showAddFriend, openDm, openPopout, peekProfile, friendAct, toast } from '../state.svelte.js';
-  import { seenPhrase, presenceDot, countsAsOnline } from '../seen.js';
+  import { seenPhrase, countsAsOnline } from '../seen.js';
   import { playingName } from '../format.js';
   import { api } from '../api.js';
   import { t } from '../i18n.svelte.js';
@@ -21,11 +21,7 @@
   });
 
   const onlineFriends = $derived((ui.friends || []).filter((u) => countsAsOnline(u, nowClock.t)));
-  const awayFriends = $derived((ui.friends || []).filter((u) => {
-    const dot = presenceDot(u, nowClock.t);
-    return dot === 'idle' || dot === 'dnd';
-  }));
-  const offlineFriends = $derived((ui.friends || []).filter((u) => presenceDot(u, nowClock.t) === 'offline'));
+  const offlineFriends = $derived((ui.friends || []).filter((u) => !countsAsOnline(u, nowClock.t)));
   const showSide = $derived(ui.mode === 'friends' && (ui.friendsTab === 'all' || ui.friendsTab === 'online' || ui.friendsTab === 'suggested'));
 
   const list = $derived.by(() => {
@@ -214,26 +210,15 @@
   <aside class="pal-side">
     <div class="pal-block">
       <h2><i class="on"></i> Online — {onlineFriends.length}</h2>
-      {#each onlineFriends.slice(0, 8) as u (u.id)}
-        <button type="button" class="pal-person" onclick={() => openDm(u)}>
-          <Avatar user={u} size={36} />
-          <span><strong><Name user={u} /></strong><small>{seenPhrase(u, nowClock.t)}</small></span>
-        </button>
-      {:else}
-        <p class="hint">Nobody is online.</p>
-      {/each}
-    </div>
-    {#if awayFriends.length}
-      <div class="pal-block">
-        <h2><i class="idle"></i> Away — {awayFriends.length}</h2>
-        {#each awayFriends.slice(0, 8) as u (u.id)}
+        {#each onlineFriends.slice(0, 8) as u (u.id)}
           <button type="button" class="pal-person" onclick={() => openDm(u)}>
             <Avatar user={u} size={36} />
             <span><strong><Name user={u} /></strong><small>{seenPhrase(u, nowClock.t)}</small></span>
           </button>
+        {:else}
+          <p class="hint">Nobody is online.</p>
         {/each}
       </div>
-    {/if}
     <div class="pal-block">
       <h2><i></i> Offline — {offlineFriends.length}</h2>
       {#each offlineFriends.slice(0, 6) as u (u.id)}

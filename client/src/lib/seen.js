@@ -9,7 +9,8 @@ export function presenceDot(user, now = Date.now()) {
 }
 
 export function countsAsOnline(user, now = Date.now()) {
-  return presenceDot(user, now) === 'online';
+  const dot = presenceDot(user, now);
+  return dot === 'online' || dot === 'idle' || dot === 'dnd';
 }
 
 function seenAt(user) {

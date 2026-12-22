@@ -76,7 +76,7 @@
     return people.filter((user) => {
       if (filter === 'people' && user.bot) return false;
       if (filter === 'bots' && !user.bot) return false;
-      if (filter === 'online' && user.status !== 'online') return false;
+      if (filter === 'online' && user.status !== 'online' && user.status !== 'idle' && user.status !== 'dnd') return false;
       if (filter === 'held' && !(user.disabled || user.globalBan || user.deleted || user.locked)) return false;
       if (!query) return true;
       return [user.username, user.displayName, user.uid, user.id, user.email].join(' ').toLowerCase().includes(query);
