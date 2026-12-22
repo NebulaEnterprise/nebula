@@ -57,7 +57,7 @@ html.desktop-frame .shell { padding-top: 48px; }
   background: transparent; color: #f4f5f7;
   -webkit-app-region: drag;
 }
-.desk-title.web { -webkit-app-region: no-drag; }
+.desk-title.web { display: none; -webkit-app-region: no-drag; }
 .desk-brand {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
   display: flex; align-items: center; gap: 8px; pointer-events: none;
