@@ -251,6 +251,31 @@ function formatBlocks(html) {
   }).join('\n');
 }
 
+export function continueListLine(value, caret) {
+  const text = String(value ?? '');
+  const pos = Math.max(0, Math.min(Number(caret) || 0, text.length));
+  const lineStart = text.lastIndexOf('\n', pos - 1) + 1;
+  const nl = text.indexOf('\n', pos);
+  const lineEnd = nl < 0 ? text.length : nl;
+  const line = text.slice(lineStart, lineEnd);
+  const match = line.match(/^(\s*)([-*] |(\d+)\. )(.*)$/);
+  if (!match) return null;
+  const indent = match[1];
+  const marker = match[2];
+  const number = match[3];
+  const body = match[4];
+  if (pos < lineStart + indent.length + marker.length) return null;
+  if (!String(body).trim()) {
+    return { text: text.slice(0, lineStart) + text.slice(lineEnd), caret: lineStart };
+  }
+  const prefix = number ? indent + (Number(number) + 1) + '. ' : indent + marker;
+  const after = text.slice(pos, lineEnd);
+  return {
+    text: text.slice(0, pos) + '\n' + prefix + after + text.slice(lineEnd),
+    caret: pos + 1 + prefix.length,
+  };
+}
+
 function bindSpoilers() {
   if (typeof document === 'undefined' || bindSpoilers.done) return;
   bindSpoilers.done = true;

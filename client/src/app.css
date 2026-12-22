@@ -1472,18 +1472,20 @@ html[data-theme="amoled"] .menu { background: rgb(0 0 0 / 0.88); backdrop-filter
   background: #1e1f22;
   border-radius: 4px;
 }
-.md-code { padding: 0.12em 0.35em; }
+.md-code { display: inline; padding: 0.12em 0.35em; }
 .md-pre {
   display: block; margin: 6px 0; padding: 8px 10px; border-radius: 8px;
   overflow-x: auto; white-space: pre; line-height: 1.4;
 }
 .md-pre code { font: inherit; background: none; padding: 0; }
 .md-spoiler {
-  background: #111214; color: transparent; border-radius: 4px;
+  display: inline-block; width: auto; max-width: 100%;
+  padding: 0 4px; line-height: 1.35; vertical-align: baseline;
+  background: #1e1f22; color: transparent; border-radius: 4px;
   cursor: pointer; user-select: none;
 }
 .md-spoiler:not(.on) * { visibility: hidden; }
-.md-spoiler.on { background: rgba(0, 0, 0, 0.32); color: inherit; user-select: text; }
+.md-spoiler.on { background: none; color: inherit; user-select: text; }
 .md-spoiler.on * { visibility: visible; }
 .gif-still { border: 0; border-radius: 12px; padding: 8px 12px; background: #2b2d31; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
 html.pref-contrast { --text: #fff; --muted: #eee; }

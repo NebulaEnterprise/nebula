@@ -352,7 +352,7 @@ const pages = {
         { lead: 'Inline code.', text: 'Wrap a word in backticks.' },
         { lead: 'Code block.', text: 'Wrap several lines in three backticks. You can put a language name after the first three, like js.' },
         { lead: 'Quote.', text: 'Start the line with > and a space.' },
-        { lead: 'List.', text: 'Start a line with - or 1. and a space.' },
+        { lead: 'List.', text: 'Start a line with - or 1. and a space. Shift+Enter makes the next item (2., 3., …). An empty item ends the list.' },
         { lead: 'Heading.', text: 'Start a line with #, ##, or ### and a space. Needs the Use Big Text permission in that channel.' },
         { lead: 'Link.', text: '[Visit Nebula](https://nebulaapp.space) shows Visit Nebula. A plain https address still becomes a link.' },
         { lead: 'Mention.', text: '@username, @everyone, @here, or @role.' },

@@ -12,7 +12,7 @@
   import { startCall, joinOpenCall, joinVoice, leaveVoice, toggleMute, toggleDeafen, toggleShare, changeShare, setWatching, localScreen, remoteScreen, partnerInCall, callDevices, setCallMic, setCallSpeaker, setCallProcessing, takeClip, stageAct, canRunStage } from '../voice.js';
   import Dock from './Dock.svelte';
   import StreamQuality from './StreamQuality.svelte';
-  import { formatContent, emojiScale, inviteSlugs, PERM } from '../format.js';
+  import { formatContent, emojiScale, inviteSlugs, continueListLine, PERM } from '../format.js';
   import { prefs } from '../prefs.svelte.js';
   import { t } from '../i18n.svelte.js';
   import { isSealedText } from '../vault.js';
@@ -726,12 +726,30 @@
       noteTyping();
       return;
     }
-    if (event.key === 'Enter' && !event.shiftKey) {
+    if (event.key === 'Enter') {
       const combo = event.ctrlKey || event.metaKey;
-      if (!prefs.enterToSend && !combo) return;
-      event.preventDefault();
-      submitComposer();
-      return;
+      const sends = !event.shiftKey && (prefs.enterToSend || combo);
+      if (sends) {
+        event.preventDefault();
+        submitComposer();
+        return;
+      }
+      const el = event.currentTarget || composerEl;
+      if (el && el.selectionStart === el.selectionEnd) {
+        const next = continueListLine(el.value, el.selectionStart);
+        if (next) {
+          event.preventDefault();
+          ui.composer = next.text;
+          queueMicrotask(() => {
+            if (!composerEl) return;
+            composerEl.focus();
+            composerEl.setSelectionRange(next.caret, next.caret);
+            fitComposer();
+          });
+          noteTyping(next.text);
+          return;
+        }
+      }
     }
     noteKeyDown(event);
   }
