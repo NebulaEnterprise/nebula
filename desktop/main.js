@@ -1,4 +1,5 @@
-const { app, BaseWindow, BrowserWindow, WebContentsView, Menu, Tray, nativeImage, shell, session, desktopCapturer, ipcMain, screen, globalShortcut } = require('electron');
+const { app, BaseWindow, BrowserWindow, WebContentsView, Menu, Tray, nativeImage, shell, session, desktopCapturer, ipcMain, screen, globalShortcut, dialog } = require('electron');
+const vault = require('./storage-vault');
 const { spawn, execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -1169,6 +1170,49 @@ ipcMain.handle('overlay-preview', () => {
   return true;
 });
 
+function vaultData() {
+  return app.getPath('userData');
+}
+
+ipcMain.handle('storage-status', () => vault.status(vaultData()));
+ipcMain.handle('storage-create', (_event, password) => vault.create(vaultData(), password));
+ipcMain.handle('storage-unlock', (_event, password) => vault.unlock(vaultData(), password));
+ipcMain.handle('storage-lock', () => vault.lock());
+ipcMain.handle('storage-list', () => vault.list());
+ipcMain.handle('storage-save', (_event, payload) => {
+  const name = payload && payload.name;
+  const mime = payload && payload.mime;
+  const bytes = payload && payload.bytes;
+  return vault.saveBytes(name, mime, bytes);
+});
+ipcMain.handle('storage-read', (_event, id) => vault.read(String(id || '')));
+ipcMain.handle('storage-delete', (_event, id) => vault.remove(String(id || '')));
+ipcMain.handle('storage-stop', () => vault.stop());
+ipcMain.handle('storage-upload', async () => {
+  const picked = await dialog.showOpenDialog({
+    title: 'Add media to Storage',
+    properties: ['openFile', 'multiSelections'],
+    filters: [
+      { name: 'Photos and videos', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'avif', 'mp4', 'm4v', 'webm', 'mov', 'mkv', 'avi'] },
+      { name: 'All files', extensions: ['*'] },
+    ],
+  });
+  if (picked.canceled || !picked.filePaths.length) return { ok: true, added: 0, cancelled: true };
+  let added = 0;
+  let failed = 0;
+  let lastError = '';
+  for (const file of picked.filePaths) {
+    const saved = await vault.savePath(file);
+    if (saved && saved.ok) added += 1;
+    else {
+      failed += 1;
+      lastError = (saved && saved.error) || lastError;
+    }
+  }
+  if (!added) return { ok: false, error: lastError || 'No media was added.', added: 0, failed };
+  return { ok: true, added, failed };
+});
+
 app.on('second-instance', () => {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   if (mainWindow.isMinimized()) mainWindow.restore();
@@ -1229,6 +1273,7 @@ if (gotLock) {
 
 app.on('before-quit', () => {
   quitting = true;
+  try { vault.clearSession(); } catch (_) {}
   try { globalShortcut.unregisterAll(); } catch (_) {}
 });
 app.on('window-all-closed', () => {

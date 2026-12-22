@@ -187,6 +187,7 @@ const pages = {
         { lead: 'Friends.', text: 'Your friends, requests, blocked people, and suggestions.' },
         { lead: 'Servers.', text: 'The communities you have joined, plus a way to create one.' },
         { lead: 'Discover.', text: 'Servers that have turned discovery on.' },
+        { lead: 'Storage.', text: 'On the desktop app only. A private vault on this computer for photos and videos you save. It uses its own password, not your account password.' },
         { lead: 'Settings.', text: 'Your account, profile, and app settings. Your picture at the bottom of the rail opens them too.' },
       ]),
       p('Inside a server, the sidebar is the channel list. The middle is the chat. The right side is the member list when that server shows it. On a phone, the rail, the channel list, and the chat take turns.'),

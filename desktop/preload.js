@@ -65,4 +65,34 @@ contextBridge.exposeInMainWorld('nebulaDesktop', {
   previewOverlay() {
     return ipcRenderer.invoke('overlay-preview');
   },
+  storageStatus() {
+    return ipcRenderer.invoke('storage-status');
+  },
+  storageCreate(password) {
+    return ipcRenderer.invoke('storage-create', password);
+  },
+  storageUnlock(password) {
+    return ipcRenderer.invoke('storage-unlock', password);
+  },
+  storageLock() {
+    return ipcRenderer.invoke('storage-lock');
+  },
+  storageList() {
+    return ipcRenderer.invoke('storage-list');
+  },
+  storageSave(payload) {
+    return ipcRenderer.invoke('storage-save', payload || {});
+  },
+  storageRead(id) {
+    return ipcRenderer.invoke('storage-read', id);
+  },
+  storageDelete(id) {
+    return ipcRenderer.invoke('storage-delete', id);
+  },
+  storageStop() {
+    return ipcRenderer.invoke('storage-stop');
+  },
+  storageUpload() {
+    return ipcRenderer.invoke('storage-upload');
+  },
 });

@@ -1,5 +1,5 @@
 <script>
-  import { ChevronLeft, ChevronRight, ChevronDown, X, Check, User, AtSign, Tags, Smile, Clock, Circle, Palette, Shield, Eye, EyeOff, Images, Moon, Sun, Sparkles, Monitor, Award, Code, Flag, Plus, Users, KeyRound, Volume2, Headphones, Keyboard, Languages, Cake, MapPin, Link, Briefcase, Heart, Layers, Accessibility, Star, Pencil, Copy, Pipette, Mail, Lock, Download, Trash } from '@lucide/svelte';
+  import { ChevronLeft, ChevronRight, ChevronDown, X, Check, User, AtSign, Tags, Smile, Clock, Circle, Palette, Shield, Eye, EyeOff, Images, Moon, Sun, Sparkles, Monitor, Award, Code, Flag, Plus, Users, KeyRound, Volume2, Headphones, Keyboard, Languages, Cake, MapPin, Link, Briefcase, Heart, Layers, Accessibility, Star, Pencil, Copy, Pipette, Mail, Lock, Download, Trash, HardDrive } from '@lucide/svelte';
   import Language from './Language.svelte';
   import { t, locale } from '../i18n.svelte.js';
   import { ui, nowClock, saveMe, logout, toast, saveRecovery, revealRecovery, savedAccounts, switchAccount, addAccount, saveStatus } from '../state.svelte.js';
@@ -28,6 +28,7 @@
   import VoiceAudio from './VoiceAudio.svelte';
   import DesktopApp from './DesktopApp.svelte';
   import Overlay from './Overlay.svelte';
+  import Storage from './Storage.svelte';
   import AppSettings from './AppSettings.svelte';
   import AdminPanel from './AdminPanel.svelte';
   import Select from './Select.svelte';
@@ -72,7 +73,7 @@
     }
   }
 
-  const titles = { profile: 'Profile', look: 'Appearance', theme: 'Theme', privacy: 'Privacy', account: 'Account', admin: 'Admin', accounts: 'Switch accounts', developer: 'Developer', devdocs: 'Developers', media: 'Media', sounds: 'Sounds', voice: 'Voice & Audio', keybinds: 'Keybinds', desktop: 'Desktop app', overlay: 'Overlay', language: 'Language', messages: 'Chat & Messages', security: 'Security', social: 'Friends & Social', access: 'Accessibility' };
+  const titles = { profile: 'Profile', look: 'Appearance', theme: 'Theme', privacy: 'Privacy', account: 'Account', admin: 'Admin', accounts: 'Switch accounts', developer: 'Developer', devdocs: 'Developers', media: 'Media', sounds: 'Sounds', voice: 'Voice & Audio', keybinds: 'Keybinds', desktop: 'Desktop app', overlay: 'Overlay', storage: 'Storage', language: 'Language', messages: 'Chat & Messages', security: 'Security', social: 'Friends & Social', access: 'Accessibility' };
   const desktopApp = typeof window !== 'undefined' && !!window.nebulaDesktop;
 
   async function useSaved(id) {
@@ -966,6 +967,7 @@
       <button class:on={page === 'voice'} onclick={() => (ui.userPage = 'voice')}><Headphones size={16} /> {t('Voice & Audio')}</button>
       <button class:on={page === 'keybinds'} onclick={() => (ui.userPage = 'keybinds')}><Keyboard size={16} /> {t('Keybinds')}</button>
       {#if desktopApp}
+        <button class:on={page === 'storage'} onclick={() => (ui.userPage = 'storage')}><HardDrive size={16} /> {t('Storage')}</button>
         <button class:on={page === 'overlay'} onclick={() => (ui.userPage = 'overlay')}><Layers size={16} /> {t('Overlay')}</button>
         <button class:on={page === 'desktop'} onclick={() => (ui.userPage = 'desktop')}><Monitor size={16} /> {t('Desktop app')}</button>
       {/if}
@@ -978,7 +980,7 @@
       <button class:on={page === 'accounts'} onclick={() => (ui.userPage = 'accounts')}><Users size={16} /> {t('Switch accounts')}</button>
       <button class="danger set-logout" onclick={logout}>{t('Sign out')}</button>
     </aside>
-    <div class="set-main" class:look-main={page === 'profile' || page === 'theme'} class:media-main={page === 'media'}>
+    <div class="set-main" class:look-main={page === 'profile' || page === 'theme'} class:media-main={page === 'media' || page === 'storage'}>
       <div class="set-head">
         {#if page === 'profile' && lookOpen === 'badges'}
           <div class="look-intro">
@@ -1178,6 +1180,8 @@
         <VoiceAudio />
       {:else if page === 'keybinds'}
         <Keybinds />
+      {:else if page === 'storage'}
+        <Storage embedded />
       {:else if page === 'overlay'}
         <Overlay />
       {:else if page === 'desktop'}

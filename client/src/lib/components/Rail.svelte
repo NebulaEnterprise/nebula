@@ -1,9 +1,9 @@
 <script>
-  import { Check, ChevronRight, Compass, LogOut, Menu, MessageSquare, Plus, Server, Settings, Users } from '@lucide/svelte';
+  import { Check, ChevronRight, Compass, HardDrive, LogOut, Menu, MessageSquare, Plus, Server, Settings, Users } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
   import NameExtras from './NameExtras.svelte';
-  import { ui, showFriends, showMessages, showServers, showDiscover, openDm, phoneBrowse, logout, savedAccounts, switchAccount, addAccount, saveBio, saveStatus, toast } from '../state.svelte.js';
+  import { ui, showFriends, showMessages, showServers, showDiscover, showStorage, openDm, phoneBrowse, logout, savedAccounts, switchAccount, addAccount, saveBio, saveStatus, toast } from '../state.svelte.js';
   import { t } from '../i18n.svelte.js';
 
   const STATUSES = [
@@ -33,6 +33,8 @@
   const onPeople = $derived(ui.mode === 'friends' || ui.mode === 'add');
   const onServers = $derived(ui.mode === 'servers' || ui.mode === 'chat' || ui.mode === 'thread');
   const onDiscover = $derived(ui.mode === 'discover');
+  const onStorage = $derived(ui.mode === 'storage');
+  const desktopApp = typeof window !== 'undefined' && !!window.nebulaDesktop;
   const chatUnread = $derived(Object.entries(ui.activity.dms || {}).reduce((sum, [id, row]) => {
     if (ui.mode === 'dm' && String(ui.dmUser?.id || '') === String(id)) return sum;
     if (ui.quickOpen && String(ui.quickUser?.id || '') === String(id)) return sum;
@@ -165,6 +167,16 @@
     showDiscover();
   }
 
+  function storage() {
+    ui.menuOpen = false;
+    closeAccount();
+    if (onStorage) {
+      phoneBrowse();
+      return;
+    }
+    showStorage();
+  }
+
   function count(n) {
     return n > 99 ? '99+' : String(n);
   }
@@ -196,6 +208,12 @@
     <Compass size={22} />
     <span>{t('Discover')}</span>
   </button>
+  {#if desktopApp}
+    <button class="rail-tab" class:on={onStorage} title={t('Storage')} onclick={storage}>
+      <HardDrive size={22} />
+      <span>{t('Storage')}</span>
+    </button>
+  {/if}
   </aside>
   {#if accountOpen}
     <div class="rail-account" role="dialog" aria-label="Account">

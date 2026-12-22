@@ -3,12 +3,17 @@
   import Photo from './Photo.svelte';
   import { mediaBlob } from '../api.js';
   import { toast } from '../state.svelte.js';
+  import { desktopStorage, saveBlobToStorage } from '../desk-storage.js';
+  import StorageLock from './StorageLock.svelte';
 
   let { url = '', label = 'Photo', onclose } = $props();
   let node = $state(null);
   let saving = $state(false);
+  let storing = $state(false);
+  let storeAsk = $state(false);
   let fileBlob = $state(null);
   let fileLabel = $state('profile-picture.png');
+  const deskStore = desktopStorage();
 
   function fileName(source, type) {
     const kind = /banner/i.test(label) ? 'banner' : 'profile-picture';
@@ -43,6 +48,34 @@
     });
     return () => { stop = true; };
   });
+
+  async function putInStorage(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!deskStore || storing) return;
+    storing = true;
+    try {
+      const gate = await deskStore.storageStatus();
+      if (!gate?.hasPassword || gate?.locked) {
+        storeAsk = true;
+        return;
+      }
+      const blob = fileBlob || await mediaBlob(url);
+      if (!blob) throw new Error('Could not read that picture');
+      fileBlob = blob;
+      await saveBlobToStorage(blob, fileLabel);
+      toast('Saved to storage');
+    } catch (err) {
+      toast(err.message || 'Could not save into Storage.');
+    } finally {
+      storing = false;
+    }
+  }
+
+  async function afterUnlock() {
+    storeAsk = false;
+    await putInStorage(new Event('click'));
+  }
 
   async function download(event) {
     event.preventDefault();
@@ -83,10 +116,24 @@
 </script>
 
 <div bind:this={node} class="lightbox profile-full" role="dialog" aria-modal="true" aria-label={label} tabindex="-1" onclick={(event) => { if (event.target === event.currentTarget) onclose?.(); }} onkeydown={(event) => { if (event.key === 'Escape') onclose?.(); }}>
-  <button type="button" class="profile-download" disabled={saving} onclick={download}>
-    <Download size={16} />
-    {saving ? 'Saving...' : 'Download'}
-  </button>
+  <div class="profile-full-bar">
+    {#if deskStore}
+      <button type="button" class="profile-download" disabled={storing} onclick={putInStorage}>
+        {storing ? 'Saving...' : 'Storage'}
+      </button>
+    {/if}
+    <button type="button" class="profile-download" disabled={saving} onclick={download}>
+      <Download size={16} />
+      {saving ? 'Saving...' : 'Download'}
+    </button>
+  </div>
+  {#if storeAsk}
+    <div class="storage-ask" role="dialog" aria-modal="true" aria-label="Storage" onclick={(event) => { event.stopPropagation(); storeAsk = false; }}>
+      <div class="storage-ask-card" onclick={(event) => event.stopPropagation()}>
+        <StorageLock compact onready={afterUnlock} />
+      </div>
+    </div>
+  {/if}
   <div class="profile-full-frame">
     <Photo {url} />
   </div>

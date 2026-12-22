@@ -1,9 +1,11 @@
 <script>
-  import { ExternalLink, Info, X, ZoomIn, ZoomOut } from '@lucide/svelte';
+  import { ExternalLink, X, ZoomIn, ZoomOut } from '@lucide/svelte';
   import { api, fileUrl, pinnedSrc, resolveMedia } from '../api.js';
   import { formatSize, imageLayout } from '../image-view.js';
   import { openAttachment, openedFile } from '../opened.js';
   import { fileRoomKeys, toast, ui } from '../state.svelte.js';
+  import { blobFromSrc, desktopStorage, saveBlobToStorage } from '../desk-storage.js';
+  import StorageLock from './StorageLock.svelte';
   import VoiceNote from './VoiceNote.svelte';
 
   let { file, room = null } = $props();
@@ -31,6 +33,9 @@
   const progress = $derived(Math.max(0, Math.min(100, Number(file?.progress) || 0)));
   const spoiler = $derived(!!file?.spoiler && !revealed);
   const label = $derived(file?.alt || name);
+  const deskStore = desktopStorage();
+  let storeAsk = $state(false);
+  let storing = $state(false);
 
   function direct(url) {
     if (!url) return '';
@@ -163,6 +168,40 @@
     view = true;
   }
 
+  function showMedia() {
+    if (spoiler) return;
+    showImage();
+  }
+
+  async function putInStorage() {
+    if (!deskStore || storing) return;
+    if (!src) {
+      toast('Could not read that file.');
+      return;
+    }
+    storing = true;
+    try {
+      const gate = await deskStore.storageStatus();
+      if (!gate?.ok && gate?.error) throw new Error(gate.error);
+      if (!gate?.hasPassword || gate?.locked) {
+        storeAsk = true;
+        return;
+      }
+      const blob = await blobFromSrc(src);
+      await saveBlobToStorage(blob, name);
+      toast('Saved to storage');
+    } catch (err) {
+      toast(err.message || 'Could not save into Storage.');
+    } finally {
+      storing = false;
+    }
+  }
+
+  async function afterUnlock() {
+    storeAsk = false;
+    await putInStorage();
+  }
+
   function closeView() {
     view = false;
     zoomed = false;
@@ -281,7 +320,14 @@
       <span>SPOILER</span>
     </button>
   {:else if video}
-    {#if src}<video class="file-video" src={src} poster={poster || undefined} controls playsinline preload="metadata" crossorigin="anonymous" onerror={failed}></video>{:else}<span class="file-hold" aria-hidden="true"></span>{/if}
+    {#if src}
+      <div class="file-video-wrap">
+        <video class="file-video" src={src} poster={poster || undefined} controls playsinline preload="metadata" crossorigin="anonymous" onerror={failed}></video>
+        {#if deskStore}
+          <button type="button" class="file-open-media" title={label} onclick={showMedia}>Open</button>
+        {/if}
+      </div>
+    {:else}<span class="file-hold" aria-hidden="true"></span>{/if}
   {:else if audio}
     <VoiceNote src={src} />
   {:else if image}
@@ -299,25 +345,34 @@
   <div class="image-view" role="dialog" aria-modal="true" aria-label={name} use:portal>
     <div
       class="image-stage"
-      style:cursor={zoomed ? 'zoom-out' : (over ? 'zoom-in' : 'default')}
-      onpointermove={onMove}
-      onclick={onStageClick}
+      style:cursor={video ? 'default' : (zoomed ? 'zoom-out' : (over ? 'zoom-in' : 'default'))}
+      onpointermove={video ? undefined : onMove}
+      onclick={video ? undefined : onStageClick}
     >
-      <img
-        src={src}
-        alt={name}
-        draggable="false"
-        style:width={place ? `${place.w}px` : undefined}
-        style:height={place ? `${place.h}px` : undefined}
-        style:transform={place ? `translate(${place.x}px, ${place.y}px)` : undefined}
-        onload={rememberSize}
-      />
+      {#if video}
+        <video class="image-video" src={src} poster={poster || undefined} controls autoplay playsinline></video>
+      {:else}
+        <img
+          src={src}
+          alt={name}
+          draggable="false"
+          style:width={place ? `${place.w}px` : undefined}
+          style:height={place ? `${place.h}px` : undefined}
+          style:transform={place ? `translate(${place.x}px, ${place.y}px)` : undefined}
+          onload={rememberSize}
+        />
+      {/if}
     </div>
     <div class="image-bar">
-      <button type="button" title={zoomed ? 'Zoom out' : 'Zoom in'} aria-label={zoomed ? 'Zoom out' : 'Zoom in'} onclick={zoomFromButton}>
-        {#if zoomed}<ZoomOut size={20} />{:else}<ZoomIn size={20} />{/if}
-      </button>
+      {#if !video}
+        <button type="button" title={zoomed ? 'Zoom out' : 'Zoom in'} aria-label={zoomed ? 'Zoom out' : 'Zoom in'} onclick={zoomFromButton}>
+          {#if zoomed}<ZoomOut size={20} />{:else}<ZoomIn size={20} />{/if}
+        </button>
+      {/if}
       <button type="button" title="Open in browser" aria-label="Open in browser" onclick={openInBrowser}><ExternalLink size={20} /></button>
+      {#if deskStore}
+        <button type="button" class="words" title="Save to storage" aria-label="Storage" disabled={storing} onclick={(event) => { event.stopPropagation(); putInStorage(); }}>{storing ? 'Saving...' : 'Storage'}</button>
+      {/if}
       <button type="button" class="words" class:on={details} title="View details" aria-label="View details" aria-expanded={details} onclick={(event) => { event.stopPropagation(); details = !details; }}>View details</button>
       <button type="button" title="Close" aria-label="Close" onclick={(event) => { event.stopPropagation(); closeView(); }}><X size={20} /></button>
     </div>
@@ -337,5 +392,12 @@
     {:else}
       <img src={src} alt={name} onclick={(e) => e.stopPropagation()} />
     {/if}
+  </div>
+{/if}
+{#if storeAsk}
+  <div class="storage-ask" role="dialog" aria-modal="true" aria-label="Storage" use:portal onclick={() => (storeAsk = false)}>
+    <div class="storage-ask-card" onclick={(event) => event.stopPropagation()}>
+      <StorageLock compact onready={afterUnlock} />
+    </div>
   </div>
 {/if}

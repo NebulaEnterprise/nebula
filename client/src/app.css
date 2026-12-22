@@ -229,6 +229,8 @@ img { max-width: 100%; }
   gap: 8px; padding: var(--chrome) 8px 8px;
   background: transparent;
 }
+.shell.storage-open .side { display: none; }
+.shell.storage-open .main { flex: 1; min-width: 0; }
 .rail, .side, .main, .members {
   background: rgb(28 12 48 / var(--panel-alpha, 0.42));
   border: 1px solid rgba(255, 255, 255, 0.06);
@@ -1890,6 +1892,10 @@ html[data-cb="tritan"] { --ok: #f43f5e; --danger: #22d3ee; }
 .msg-fail { margin-top: 6px; color: #ed6b6b; font-size: 13px; font-weight: 650; }
 .lightbox { position: fixed; inset: 0; z-index: 70; background: rgba(0, 0, 0, 0.84); display: grid; place-items: center; padding: 24px; }
 .profile-full { z-index: 120; cursor: zoom-out; }
+.profile-full-bar {
+  position: absolute; top: 16px; right: 16px; z-index: 2;
+  display: flex; gap: 8px; align-items: center;
+}
 .profile-download {
   position: absolute; top: 16px; right: 16px; z-index: 2;
   height: 40px; padding: 0 14px; border: 0; border-radius: 999px;
@@ -1897,6 +1903,7 @@ html[data-cb="tritan"] { --ok: #f43f5e; --danger: #22d3ee; }
   display: inline-flex; align-items: center; gap: 8px;
   font-size: 14px; font-weight: 650;
 }
+.profile-full-bar .profile-download { position: static; }
 .profile-download:hover { background: rgba(255, 255, 255, 0.16); }
 .profile-download:disabled { opacity: 0.65; cursor: wait; }
 .profile-full-frame { display: grid; place-items: center; }
@@ -1920,6 +1927,17 @@ html[data-cb="tritan"] { --ok: #f43f5e; --danger: #22d3ee; }
   position: absolute; left: 0; top: 0; max-width: none; max-height: none; border-radius: 0;
   user-select: none; pointer-events: none;
 }
+.image-stage .image-video {
+  position: absolute; inset: 24px; width: auto; height: auto; max-width: calc(100% - 48px); max-height: calc(100% - 48px);
+  margin: auto; object-fit: contain; background: #000;
+}
+.file-video-wrap { position: relative; display: block; }
+.file-open-media {
+  position: absolute; top: 8px; right: 8px; z-index: 2;
+  height: 32px; padding: 0 12px; border: 0; border-radius: 999px;
+  background: rgba(0, 0, 0, 0.72); color: #fff; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer;
+}
+.file-open-media:hover { background: rgba(255, 255, 255, 0.16); }
 .image-bar {
   position: absolute; top: 16px; right: 16px; z-index: 2; display: flex; gap: 8px; align-items: center;
 }
@@ -4705,4 +4723,80 @@ button.portal-card:hover, a.portal-card:hover { background: #35373c; }
 .event-form label.btn input { position: absolute; inset: 0; opacity: 0; }
 @media (max-width: 800px) {
   .event-times { grid-template-columns: 1fr; }
+}
+.storage-page {
+  height: 100%; min-height: 0; display: flex; flex-direction: column; gap: 12px;
+  padding: 18px 20px 16px; min-width: 0;
+}
+.storage-page.embedded { height: auto; min-height: 520px; padding: 4px 0 12px; }
+.storage-help, .storage-status, .storage-empty { margin: 0; color: var(--muted); }
+.storage-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.storage-actions .btn { width: auto; display: inline-flex; align-items: center; gap: 8px; }
+.storage-split {
+  flex: 1; min-height: 280px; display: grid; grid-template-columns: minmax(220px, 320px) minmax(0, 1fr); gap: 12px;
+}
+.storage-list {
+  min-height: 0; overflow: auto; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(0, 0, 0, 0.18);
+}
+.storage-row {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  width: 100%; padding: 10px 12px; border: 0; background: transparent; color: inherit;
+  text-align: left; cursor: pointer; font: inherit;
+}
+.storage-row:hover { background: rgba(255, 255, 255, 0.05); }
+.storage-row.on { background: color-mix(in srgb, var(--brand) 28%, transparent); }
+.storage-row strong { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.storage-row em { color: var(--muted); font-style: normal; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+.storage-empty { padding: 18px; }
+.storage-stage {
+  min-width: 0; min-height: 0; display: grid; place-items: center;
+  border-radius: 12px; background: #000; overflow: hidden;
+}
+.storage-stage img, .storage-stage video { max-width: 100%; max-height: 100%; object-fit: contain; }
+.storage-stage audio { width: min(100%, 420px); }
+.storage-stage p { color: var(--muted); padding: 16px; }
+.storage-confirm {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 10px 12px; border-radius: 10px; background: rgba(255, 80, 80, 0.12);
+}
+.storage-confirm p { margin: 0; flex: 1; }
+.storage-confirm .btn { width: auto; }
+.storage-need { display: grid; justify-items: start; gap: 8px; max-width: 520px; }
+.storage-need h2 { margin: 0; }
+.storage-lock { max-width: 460px; display: grid; gap: 10px; }
+.storage-lock.compact { max-width: none; }
+.storage-lock .mark {
+  width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--brand) 28%, transparent); color: #fff;
+}
+.storage-lock h3 { margin: 0; font-size: 22px; }
+.storage-lock p { margin: 0; color: var(--muted); }
+.lock-form { display: grid; gap: 10px; }
+.lock-form .field { display: grid; gap: 6px; }
+.lock-form .field span { font-size: 12px; font-weight: 700; color: var(--muted); }
+.lock-form input {
+  height: 44px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #1a1024; color: var(--text); padding: 0 12px; font: inherit;
+}
+.lock-form .secret { position: relative; display: block; }
+.lock-form .secret input { width: 100%; padding-right: 42px; }
+.lock-form .eye {
+  position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+  width: 32px; height: 32px; border: 0; background: transparent; color: var(--muted); cursor: pointer;
+  display: grid; place-items: center;
+}
+.lock-err { color: #ed6b6b; font-weight: 650; }
+.lock-form .btn { width: auto; justify-self: start; }
+.storage-ask {
+  position: fixed; inset: 0; z-index: 140; background: rgba(0, 0, 0, 0.72);
+  display: grid; place-items: center; padding: 20px;
+}
+.storage-ask-card {
+  width: min(460px, 100%); padding: 20px; border-radius: 16px;
+  background: rgb(22 10 36 / 0.96); border: 1px solid rgba(255, 255, 255, 0.08);
+}
+@media (max-width: 800px) {
+  .storage-split { grid-template-columns: 1fr; }
+  .storage-stage { min-height: 220px; }
 }
