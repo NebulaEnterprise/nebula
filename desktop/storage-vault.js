@@ -45,6 +45,18 @@ function deviceKeyPath() {
   return path.join(root, 'key.device');
 }
 
+function inboxDir() {
+  return path.join(root, 'in');
+}
+
+function inboxIndexPath() {
+  return path.join(root, 'inbox');
+}
+
+function inboxKeyPath() {
+  return path.join(root, 'inbox.key');
+}
+
 function indexPath() {
   return path.join(root, 'index');
 }
@@ -145,25 +157,47 @@ function writeContentKey(key, password) {
   writeDeviceKey(key);
 }
 
-function writeDeviceKey(key) {
+function writeSecret(file, key) {
   if (!key || key.length !== 32) return;
   try {
     const { safeStorage } = require('electron');
-    if (!safeStorage.isEncryptionAvailable()) return;
-    fs.writeFileSync(deviceKeyPath(), safeStorage.encryptString(key.toString('hex')), { mode: 0o600 });
+    if (safeStorage.isEncryptionAvailable()) {
+      fs.writeFileSync(file, safeStorage.encryptString(key.toString('hex')), { mode: 0o600 });
+      return;
+    }
   } catch (_) {}
+  fs.writeFileSync(file, key, { mode: 0o600 });
+}
+
+function readSecret(file) {
+  let raw;
+  try { raw = fs.readFileSync(file); } catch (_) { return null; }
+  try {
+    const { safeStorage } = require('electron');
+    if (safeStorage.isEncryptionAvailable()) {
+      const hex = safeStorage.decryptString(raw);
+      const key = Buffer.from(String(hex || ''), 'hex');
+      if (key.length === 32) return key;
+    }
+  } catch (_) {}
+  if (Buffer.isBuffer(raw) && raw.length === 32) return raw;
+  return null;
+}
+
+function writeDeviceKey(key) {
+  writeSecret(deviceKeyPath(), key);
 }
 
 function loadDeviceKey() {
-  try {
-    const { safeStorage } = require('electron');
-    if (!safeStorage.isEncryptionAvailable()) return null;
-    const hex = safeStorage.decryptString(fs.readFileSync(deviceKeyPath()));
-    const key = Buffer.from(String(hex || ''), 'hex');
-    return key.length === 32 ? key : null;
-  } catch (_) {
-    return null;
-  }
+  return readSecret(deviceKeyPath());
+}
+
+function loadInboxKey() {
+  const existing = readSecret(inboxKeyPath());
+  if (existing) return existing;
+  const key = crypto.randomBytes(32);
+  writeSecret(inboxKeyPath(), key);
+  return key;
 }
 
 function loadContentKey(password) {
@@ -198,11 +232,9 @@ function needUnlock() {
   return sessionKey;
 }
 
-function writeKey() {
+function vaultWriteKey() {
   if (sessionKey) return sessionKey;
-  const device = loadDeviceKey();
-  if (device) return device;
-  throw new Error('Unlock Storage first.');
+  return loadDeviceKey();
 }
 
 function playExt(name, mime) {
@@ -339,8 +371,7 @@ function formatBytes(n) {
   return (size / (1024 * 1024 * 1024)).toFixed(1).replace(/\.0$/, '') + ' GB';
 }
 
-function addItem(title, ext, size, destId) {
-  const key = writeKey();
+function addItem(key, title, ext, size, destId) {
   const idx = loadIndex(key);
   const item = {
     id: destId,
@@ -352,6 +383,68 @@ function addItem(title, ext, size, destId) {
   idx.items.push(item);
   storeIndex(key, idx);
   return publicItem(item);
+}
+
+function loadInbox() {
+  const key = loadInboxKey();
+  try {
+    const plain = unseal(key, fs.readFileSync(inboxIndexPath()));
+    const idx = JSON.parse(plain.toString('utf8'));
+    if (idx && Array.isArray(idx.items)) return { key, idx };
+  } catch (_) {}
+  return { key, idx: { items: [] } };
+}
+
+function storeInbox(key, idx) {
+  fs.writeFileSync(inboxIndexPath(), seal(key, Buffer.from(JSON.stringify(idx), 'utf8')), { mode: 0o600 });
+}
+
+function saveIntoInbox(name, ext, data, fromPath) {
+  fs.mkdirSync(inboxDir(), { recursive: true, mode: 0o700 });
+  const { key, idx } = loadInbox();
+  const id = randomId();
+  const dest = path.join(inboxDir(), id);
+  try {
+    const size = fromPath ? encryptFile(key, data, dest) : encryptBuffer(key, data, dest);
+    const item = {
+      id,
+      title: genericName(name) ? '' : cleanTitle(name),
+      ext,
+      bytes: size,
+      added: Math.floor(Date.now() / 1000),
+    };
+    idx.items.push(item);
+    storeInbox(key, idx);
+    return publicItem(item);
+  } catch (err) {
+    shredFile(dest);
+    throw err;
+  }
+}
+
+function drainInbox(vaultKey) {
+  if (!vaultKey) return;
+  if (!fs.existsSync(inboxIndexPath()) && !fs.existsSync(inboxDir())) return;
+  let inbox;
+  try { inbox = loadInbox(); } catch (_) { return; }
+  const pending = inbox.idx.items || [];
+  const vaultIdx = loadIndex(vaultKey);
+  for (const item of pending) {
+    const src = path.join(inboxDir(), item.id);
+    const dest = path.join(root, 'b', item.id);
+    try {
+      const bytes = decryptToBuffer(inbox.key, src);
+      encryptBuffer(vaultKey, bytes, dest);
+      vaultIdx.items.push(item);
+    } catch (_) {
+      shredFile(dest);
+    }
+    shredFile(src);
+  }
+  storeIndex(vaultKey, vaultIdx);
+  shredFile(inboxIndexPath());
+  shredFile(inboxKeyPath());
+  shredTree(inboxDir());
 }
 
 function clearSession() {
@@ -384,6 +477,7 @@ function create(userData, password) {
   try { storeIndex(key, { items: [] }); } catch (_) {}
   sessionPass = pass;
   sessionKey = key;
+  try { drainInbox(sessionKey); } catch (_) {}
   return status(userData);
 }
 
@@ -399,6 +493,7 @@ function unlock(userData, password) {
   sessionPass = pass;
   sessionKey = ensureContentKey(pass);
   writeDeviceKey(sessionKey);
+  try { drainInbox(sessionKey); } catch (_) {}
   return status(userData);
 }
 
@@ -415,16 +510,17 @@ function listItems() {
 }
 
 function saveBytes(name, mime, bytes) {
-  const key = writeKey();
   const data = Buffer.from(bytes || []);
   if (!data.length) throw new Error('That file is empty.');
   if (data.length > MAX_BYTES) throw new Error('That file is too large for Storage.');
   const ext = playExt(name, mime);
+  const key = vaultWriteKey();
+  if (!key) return { ok: true, item: saveIntoInbox(name, ext, data, false) };
   const id = randomId();
   const dest = path.join(root, 'b', id);
   try {
     encryptBuffer(key, data, dest);
-    return { ok: true, item: addItem(name, ext, data.length, id) };
+    return { ok: true, item: addItem(key, name, ext, data.length, id) };
   } catch (err) {
     shredFile(dest);
     throw err;
@@ -432,18 +528,19 @@ function saveBytes(name, mime, bytes) {
 }
 
 function savePath(filePath) {
-  const key = writeKey();
   const src = String(filePath || '');
   let st;
   try { st = fs.statSync(src); } catch (_) { throw new Error('Could not read that file.'); }
   if (!st.isFile() || !st.size) throw new Error('That file is empty.');
   if (st.size > MAX_BYTES) throw new Error('That file is too large for Storage.');
   const ext = playExt(src, '');
+  const key = vaultWriteKey();
+  if (!key) return { ok: true, item: saveIntoInbox(path.basename(src), ext, src, true) };
   const id = randomId();
   const dest = path.join(root, 'b', id);
   try {
     const size = encryptFile(key, src, dest);
-    return { ok: true, item: addItem(path.basename(src), ext, size, id) };
+    return { ok: true, item: addItem(key, path.basename(src), ext, size, id) };
   } catch (err) {
     shredFile(dest);
     throw err;
@@ -507,8 +604,8 @@ module.exports = {
   unlock: (userData, password) => run(() => unlock(userData, password)).catch(fail),
   lock: () => run(() => lockVault()).catch(fail),
   list: () => run(() => listItems()).catch(fail),
-  saveBytes: (name, mime, bytes) => run(() => saveBytes(name, mime, bytes)).catch(fail),
-  savePath: (filePath) => run(() => savePath(filePath)).catch(fail),
+  saveBytes: (userData, name, mime, bytes) => run(() => { vaultRoot(userData); return saveBytes(name, mime, bytes); }).catch(fail),
+  savePath: (userData, filePath) => run(() => { vaultRoot(userData); return savePath(filePath); }).catch(fail),
   read: (id) => run(() => readItem(id)).catch(fail),
   rename: (id, title) => run(() => renameItem(id, title)).catch(fail),
   remove: (id) => run(() => removeItem(id)).catch(fail),

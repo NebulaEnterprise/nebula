@@ -5,7 +5,6 @@
   import { openAttachment, openedFile } from '../opened.js';
   import { fileRoomKeys, toast, ui } from '../state.svelte.js';
   import { blobFromSrc, desktopStorage, saveBlobToStorage } from '../desk-storage.js';
-  import StorageLock from './StorageLock.svelte';
   import VoiceNote from './VoiceNote.svelte';
 
   let { file, room = null } = $props();
@@ -34,7 +33,6 @@
   const spoiler = $derived(!!file?.spoiler && !revealed);
   const label = $derived(file?.alt || name);
   const deskStore = desktopStorage();
-  let storeAsk = $state(false);
   let storing = $state(false);
 
   function direct(url) {
@@ -181,33 +179,14 @@
     }
     storing = true;
     try {
-      const gate = await deskStore.storageStatus();
-      if (!gate?.ok && gate?.error) throw new Error(gate.error);
-      if (!gate?.hasPassword) {
-        storeAsk = true;
-        return;
-      }
       const blob = await blobFromSrc(src);
-      try {
-        await saveBlobToStorage(blob, name);
-      } catch (err) {
-        if (/unlock storage first/i.test(err.message || '')) {
-          storeAsk = true;
-          return;
-        }
-        throw err;
-      }
+      await saveBlobToStorage(blob, name);
       toast('Saved to storage');
     } catch (err) {
       toast(err.message || 'Could not save into Storage.');
     } finally {
       storing = false;
     }
-  }
-
-  async function afterUnlock() {
-    storeAsk = false;
-    await putInStorage();
   }
 
   function closeView() {
@@ -400,12 +379,5 @@
     {:else}
       <img src={src} alt={name} onclick={(e) => e.stopPropagation()} />
     {/if}
-  </div>
-{/if}
-{#if storeAsk}
-  <div class="storage-ask" role="dialog" aria-modal="true" aria-label="Storage" use:portal onclick={() => (storeAsk = false)}>
-    <div class="storage-ask-card" onclick={(event) => event.stopPropagation()}>
-      <StorageLock compact onready={afterUnlock} />
-    </div>
   </div>
 {/if}

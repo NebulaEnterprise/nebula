@@ -1183,7 +1183,7 @@ ipcMain.handle('storage-save', (_event, payload) => {
   const name = payload && payload.name;
   const mime = payload && payload.mime;
   const bytes = payload && payload.bytes;
-  return vault.saveBytes(name, mime, bytes);
+  return vault.saveBytes(vaultData(), name, mime, bytes);
 });
 ipcMain.handle('storage-read', (_event, id) => vault.read(String(id || '')));
 ipcMain.handle('storage-rename', (_event, id, title) => vault.rename(String(id || ''), title));
@@ -1203,7 +1203,7 @@ ipcMain.handle('storage-upload', async () => {
   let failed = 0;
   let lastError = '';
   for (const file of picked.filePaths) {
-    const saved = await vault.savePath(file);
+    const saved = await vault.savePath(vaultData(), file);
     if (saved && saved.ok) added += 1;
     else {
       failed += 1;

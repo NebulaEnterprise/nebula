@@ -4,13 +4,11 @@
   import { mediaBlob } from '../api.js';
   import { toast } from '../state.svelte.js';
   import { desktopStorage, saveBlobToStorage } from '../desk-storage.js';
-  import StorageLock from './StorageLock.svelte';
 
   let { url = '', label = 'Photo', onclose } = $props();
   let node = $state(null);
   let saving = $state(false);
   let storing = $state(false);
-  let storeAsk = $state(false);
   let fileBlob = $state(null);
   let fileLabel = $state('profile-picture.png');
   const deskStore = desktopStorage();
@@ -55,34 +53,16 @@
     if (!deskStore || storing) return;
     storing = true;
     try {
-      const gate = await deskStore.storageStatus();
-      if (!gate?.hasPassword) {
-        storeAsk = true;
-        return;
-      }
       const blob = fileBlob || await mediaBlob(url);
       if (!blob) throw new Error('Could not read that picture');
       fileBlob = blob;
-      try {
-        await saveBlobToStorage(blob, fileLabel);
-      } catch (err) {
-        if (/unlock storage first/i.test(err.message || '')) {
-          storeAsk = true;
-          return;
-        }
-        throw err;
-      }
+      await saveBlobToStorage(blob, fileLabel);
       toast('Saved to storage');
     } catch (err) {
       toast(err.message || 'Could not save into Storage.');
     } finally {
       storing = false;
     }
-  }
-
-  async function afterUnlock() {
-    storeAsk = false;
-    await putInStorage(new Event('click'));
   }
 
   async function download(event) {
@@ -135,13 +115,6 @@
       {saving ? 'Saving...' : 'Download'}
     </button>
   </div>
-  {#if storeAsk}
-    <div class="storage-ask" role="dialog" aria-modal="true" aria-label="Storage" onclick={(event) => { event.stopPropagation(); storeAsk = false; }}>
-      <div class="storage-ask-card" onclick={(event) => event.stopPropagation()}>
-        <StorageLock compact onready={afterUnlock} />
-      </div>
-    </div>
-  {/if}
   <div class="profile-full-frame">
     <Photo {url} />
   </div>
