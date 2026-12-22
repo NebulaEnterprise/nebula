@@ -4,7 +4,7 @@
   import { t, locale } from '../i18n.svelte.js';
   import { ui, nowClock, saveMe, logout, toast, saveRecovery, revealRecovery, savedAccounts, switchAccount, addAccount, saveStatus } from '../state.svelte.js';
   import { loadSecret, loadVault, sealText } from '../vault.js';
-  import { deviceZone, followsDevice, profileSeen, zoneTag } from '../seen.js';
+  import { deviceZone, followsDevice, profileSeen, zoneTitle } from '../seen.js';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
   import ColorWheel from './ColorWheel.svelte';
@@ -35,11 +35,12 @@
   import { look, wall, saveWallpaper, setLook, savedThemes, createTheme, deleteTheme, useTheme, themeShareLink } from '../look.svelte.js';
 
   const timeZones = typeof Intl !== 'undefined' && Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : ['UTC', 'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles', 'Europe/London', 'Europe/Paris', 'Asia/Tokyo', 'Australia/Sydney'];
-  const deviceZoneTag = zoneTag();
+  const deviceZoneId = deviceZone();
+  const deviceZoneTitle = zoneTitle(deviceZoneId);
   const zoneChoices = timeZones.map((zone) => {
-    const tag = zoneTag(zone);
+    const title = zoneTitle(zone);
     const place = zone.replaceAll('_', ' ');
-    return { value: zone, label: tag ? tag + ' — ' + place : place };
+    return { value: zone, label: title ? title + ' — ' + place : place };
   });
   let emailShown = $state(false);
   let recoverOpen = $state(false);
@@ -1559,7 +1560,7 @@
               <div class="field">
                 <label class="with-icon"><Clock size={14} /> {t('Timezone')}</label>
                 <select bind:value={form.timezone}>
-                  <option value="">{t('Use this device')}{deviceZoneTag ? ` (${deviceZoneTag})` : ''}</option>
+                  <option value="">{t('Use this device')}{deviceZoneTitle ? ' — ' + deviceZoneTitle : ''}</option>
                   {#each zoneChoices as zone (zone.value)}
                     <option value={zone.value}>{zone.label}</option>
                   {/each}

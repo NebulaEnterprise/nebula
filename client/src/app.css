@@ -2838,6 +2838,10 @@ html.paint-mention .mention {
   color: #fff;
   outline: none;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  font-family: Outfit, "Segoe UI", sans-serif;
+}
+.look-sec .field select {
+  font-weight: 600;
 }
 .look-sec .field textarea,
 .look-panel textarea {
@@ -3270,6 +3274,7 @@ html.paint-mention .mention {
   padding: 12px 14px;
   color: #fff;
   font-weight: 650;
+  font-family: Outfit, "Segoe UI", sans-serif;
 }
 .profile-facts .profile-row strong { max-width: 58%; justify-content: flex-end; overflow-wrap: anywhere; text-align: right; }
 .profile-facts .profile-row:has(.birth-value) { align-items: flex-start; }
