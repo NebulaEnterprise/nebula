@@ -266,7 +266,7 @@ const pages = {
     'Use an invite link, a short link such as nebulaapp.space/your-server, or Discover.',
     [
       p('If you are signed in, Nebula joins you. Some servers ask an owner to accept you first. Some ask onboarding questions so you land in the right place. A ban stops the invite from letting you in.'),
-      p('On the Servers page, Add a server can also create a new server or join with an invite.'),
+      p('On the Servers page, Add a server lets you create from a template, start from scratch, or join with an invite.'),
     ],
   ),
   'communities/leave': doc(

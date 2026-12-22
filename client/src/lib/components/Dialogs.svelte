@@ -1,5 +1,5 @@
 <script>
-  import { Hash, Lock, Megaphone, MessageSquare, Volume2, VolumeX, X } from '@lucide/svelte';
+  import { ChevronLeft, ChevronRight, Cpu, Gamepad2, GraduationCap, Hash, Lock, Megaphone, MessageSquare, Music, Plus, Star, Users, Volume2, VolumeX, X } from '@lucide/svelte';
   import ChannelEditor from './ChannelEditor.svelte';
   import { ui, guildAction, openServer, reloadSettings, toast, notifyMode, serverMuted, loadMembers, openDm, openGroup, relation, friendAct, keepServerKey, serverInvite, openThread, channelNotify, setChannelNotify } from '../state.svelte.js';
   import { api, uploadFile } from '../api.js';
@@ -26,6 +26,18 @@
   let channelPrivate = $state(false);
   let channelReadOnly = $state(false);
   let channelSlow = $state(0);
+  let addStep = $state('pick');
+  let addTemplate = $state('own');
+  let addToken = '';
+  const SERVER_TEMPLATES = [
+    { id: 'gaming', label: 'Gaming', Icon: Gamepad2 },
+    { id: 'anime', label: 'Anime', Icon: Star },
+    { id: 'music', label: 'Music', Icon: Music },
+    { id: 'tech', label: 'Tech', Icon: Cpu },
+    { id: 'social', label: 'Social', Icon: Users },
+    { id: 'education', label: 'Education', Icon: GraduationCap },
+    { id: 'other', label: 'Other', Icon: Hash },
+  ];
   const SLOW = [
     [0, 'Off'],
     [5, '5 seconds'],
@@ -102,6 +114,17 @@
         extra = '';
       }
     }
+    if (kind === 'add-server') {
+      if (addToken !== 'open') {
+        addToken = 'open';
+        addStep = 'pick';
+        addTemplate = 'own';
+        name = defaultServerName();
+        code = '';
+      }
+    } else {
+      addToken = '';
+    }
   });
 
   async function loadInvites() {
@@ -122,7 +145,27 @@
     } catch (err) { toast(err.message); }
   }
 
-  function close() { ui.dialog = null; name = ''; extra = ''; when = ''; code = ''; }
+  function close() {
+    ui.dialog = null;
+    name = '';
+    extra = '';
+    when = '';
+    code = '';
+    addStep = 'pick';
+    addTemplate = 'own';
+    addToken = '';
+  }
+
+  function defaultServerName() {
+    const who = String(ui.me?.displayName || ui.me?.username || 'My').trim() || 'My';
+    return (who + "'s server").slice(0, 40);
+  }
+
+  function pickTemplate(id) {
+    addTemplate = id || 'own';
+    addStep = 'customize';
+    if (!String(name || '').trim()) name = defaultServerName();
+  }
 
   function pickChannelKind(next) {
     channelKind = next;
@@ -193,10 +236,10 @@
   </div>
 {:else}
 <div class="overlay modal" role="presentation" onclick={close}>
-  <div class="sheet" class:wide-sheet={kind === 'group'} class:channel-sheet={kind === 'edit-channel'} class:create-channel={kind === 'channel' || kind === 'discussion'} class:report-sheet={kind === 'user-report'} class:confirm-sheet={kind === 'delete-channel'} role="dialog" onclick={(e) => e.stopPropagation()}>
+  <div class="sheet" class:wide-sheet={kind === 'group'} class:channel-sheet={kind === 'edit-channel'} class:create-channel={kind === 'channel' || kind === 'discussion'} class:create-server={kind === 'add-server'} class:report-sheet={kind === 'user-report'} class:confirm-sheet={kind === 'delete-channel'} role="dialog" onclick={(e) => e.stopPropagation()}>
     <div class="sheet-h">
       <h3>
-        {#if kind === 'add-server'}Add a server
+        {#if kind === 'add-server'}{addStep === 'join' ? 'Join a Server' : addStep === 'customize' ? 'Customize Your Server' : 'Create Your Server'}
         {:else if kind === 'invite'}Invite people
         {:else if kind === 'channel' || kind === 'discussion'}Create channel
         {:else if kind === 'category'}Create category
@@ -258,28 +301,61 @@
           </div>
         {/if}
       {:else if kind === 'add-server'}
-        <div class="field"><label>Server name</label><input bind:value={name} maxlength="40" placeholder="A name people will remember" /></div>
-        <button class="btn brand" disabled={busy} onclick={() => go(async () => {
-          const roomKey = newRoomKey();
-          const data = await api('/api/servers', { method: 'POST', body: { name, discover: false } });
-          if (data.server) keepServerKey(data.server.id, roomKey);
-          const link = serverInvite(data.slug || data.invite, data.server?.id);
-          try { await navigator.clipboard.writeText(link); } catch (_) {}
-          close();
-          toast('Server created. Invite link copied.');
-          await openServer(data.server.id);
-        })}>Create</button>
-        <div class="field" style="margin-top:18px"><label>Join with an invite link</label><input bind:value={code} maxlength="120" placeholder="https://nebulaapp.space/nebula" /></div>
-        <button class="btn" disabled={busy} onclick={() => go(async () => {
-          const slug = inviteSlug(code);
-          if (!slug) throw new Error('Paste an invite link');
-          const data = await api('/api/invites/' + encodeURIComponent(slug) + '/join', { method: 'POST', body: {} });
-          const secret = keyInLink(code);
-          if (secret && data.server) keepServerKey(data.server.id, secret);
-          if (data.pending) { toast('Request sent. An owner has to accept you.'); return; }
-          close();
-          await openServer(data.server.id);
-        })}>Join</button>
+        {#if addStep === 'pick'}
+          <p class="create-lead">Your server is where you and your friends hang out. Make yours and start talking.</p>
+          <button type="button" class="create-choice" onclick={() => pickTemplate('own')}>
+            <span class="create-choice-ico"><Plus size={18} /></span>
+            <strong>Create My Own</strong>
+            <ChevronRight size={18} />
+          </button>
+          <p class="create-section">Start from a template</p>
+          <div class="create-template-list">
+            {#each SERVER_TEMPLATES as row (row.id)}
+              {@const Icon = row.Icon}
+              <button type="button" class="create-choice" onclick={() => pickTemplate(row.id)}>
+                <span class="create-choice-ico"><Icon size={18} /></span>
+                <strong>{row.label}</strong>
+                <ChevronRight size={18} />
+              </button>
+            {/each}
+          </div>
+          <div class="create-join-foot">
+            <p>Have an invite already?</p>
+            <button type="button" class="btn" onclick={() => (addStep = 'join')}>Join a Server</button>
+          </div>
+        {:else if addStep === 'customize'}
+          <p class="create-lead">Give your new server a name. You can always change it later.</p>
+          <div class="field"><label>Server name</label><input bind:value={name} maxlength="40" placeholder="A name people will remember" /></div>
+          <div class="create-foot">
+            <button type="button" class="create-back" onclick={() => (addStep = 'pick')}><ChevronLeft size={16} /> Back</button>
+            <button class="btn brand" disabled={busy || name.trim().length < 2} onclick={() => go(async () => {
+              const roomKey = newRoomKey();
+              const data = await api('/api/servers', { method: 'POST', body: { name: name.trim(), discover: false, template: addTemplate } });
+              if (data.server) keepServerKey(data.server.id, roomKey);
+              const link = serverInvite(data.slug || data.invite, data.server?.id);
+              try { await navigator.clipboard.writeText(link); } catch (_) {}
+              close();
+              toast('Server created. Invite link copied.');
+              await openServer(data.server.id);
+            })}>Create</button>
+          </div>
+        {:else}
+          <p class="create-lead">Enter an invite below to join an existing server.</p>
+          <div class="field"><label>Invite link</label><input bind:value={code} maxlength="120" placeholder="https://nebulaapp.space/nebula" /></div>
+          <div class="create-foot">
+            <button type="button" class="create-back" onclick={() => (addStep = 'pick')}><ChevronLeft size={16} /> Back</button>
+            <button class="btn brand" disabled={busy || !code.trim()} onclick={() => go(async () => {
+              const slug = inviteSlug(code);
+              if (!slug) throw new Error('Paste an invite link');
+              const data = await api('/api/invites/' + encodeURIComponent(slug) + '/join', { method: 'POST', body: {} });
+              const secret = keyInLink(code);
+              if (secret && data.server) keepServerKey(data.server.id, secret);
+              if (data.pending) { toast('Request sent. An owner has to accept you.'); return; }
+              close();
+              await openServer(data.server.id);
+            })}>Join Server</button>
+          </div>
+        {/if}
 
       {:else if kind === 'invite'}
         {#if vanity}

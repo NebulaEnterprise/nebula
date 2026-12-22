@@ -1719,6 +1719,39 @@ function slugChannel(name) {
     .slice(0, 32);
 }
 
+function serverTemplate(kind, name) {
+  const topic = 'Welcome to ' + name;
+  const cat = (label) => ({ id: uuidv4(), name: label });
+  const ch = (channelName, type, categoryId, channelTopic) => ({
+    id: uuidv4(),
+    name: type === 'voice' ? String(channelName || 'Lobby').slice(0, 32) : (slugChannel(channelName) || 'general'),
+    type: type === 'voice' ? 'voice' : 'text',
+    topic: channelTopic || '',
+    overwrites: [],
+    categoryId: categoryId || '',
+  });
+  const pack = (tags, texts, voices) => {
+    const textCat = cat('Text Channels');
+    const voiceCat = cat('Voice Channels');
+    return {
+      tags,
+      categories: [textCat, voiceCat],
+      channels: [
+        ...texts.map(([channelName, channelTopic]) => ch(channelName, 'text', textCat.id, channelTopic || '')),
+        ...voices.map((channelName) => ch(channelName, 'voice', voiceCat.id)),
+      ],
+    };
+  };
+  const key = String(kind || 'own').toLowerCase();
+  if (key === 'gaming') return pack(['gaming'], [['general', topic], ['clips', 'Share clips'], ['looking-for-group', 'Find a party']], ['Lobby', 'Gaming', 'AFK']);
+  if (key === 'anime') return pack(['anime'], [['general', topic], ['recommendations', 'What should we watch?'], ['spoilers', 'Marked spoiler talk']], ['Watch Party', 'Lounge']);
+  if (key === 'music') return pack(['music'], [['general', topic], ['now-playing', 'What is on?'], ['recommendations', 'Share songs']], ['Listening', 'Karaoke']);
+  if (key === 'tech') return pack(['tech'], [['general', topic], ['help', 'Ask for a second pair of eyes'], ['showcase', 'Show what you built']], ['Pair Programming', 'Lounge']);
+  if (key === 'social') return pack(['social'], [['general', topic], ['introductions', 'Say hi'], ['hangout', 'Off-topic']], ['Lounge', 'Late Night']);
+  if (key === 'education') return pack(['education'], [['general', topic], ['homework', 'Work through it together'], ['resources', 'Notes and links']], ['Study Hall', 'Classroom']);
+  return { tags: [], categories: [], channels: [ch('general', 'text', '', topic)] };
+}
+
 const TAG_ICONS = ['⚡', '💜', '💎', '🔥', '🌸', '💧', '💙', '🍃', '❤️', '💖', '⭐', '👑', '💀', '👻', '🌙', '☀️', '✨', '🍄', '🐾', '🎵', '🎮', '⚔️', '🛡️', '🐱', '🐰', '☁️', '🌈', '❄️', '🎃', '🦋', '🐟', '🪐', '🍀', '♥', '★', '☆', '♡', '✦'];
 const DISCOVER_PRESETS = new Set(['gaming', 'anime', 'music', 'tech', 'social', 'education']);
 const RESERVED_LINKS = new Set(['api', 'invite', 'assets', 'files', 'uploads', 'index', 'nebula', 'sw', 'terms', 'privacy', 'guidelines', 'login', 'register', 'developers', 'sdk', 'docs']);
@@ -5847,6 +5880,7 @@ app.post('/api/servers', auth, (req, res) => {
   const name = String(req.body?.name || '').trim().slice(0, 40);
   if (name.length < 2) return res.status(400).json({ error: 'Server name must be at least 2 characters' });
   const id = uuidv4();
+  const layout = serverTemplate(req.body?.template, name);
   const g = {
     id,
     name,
@@ -5854,7 +5888,9 @@ app.post('/api/servers', auth, (req, res) => {
     color: '#7c5cff',
     ownerIds: [req.user.id],
     roles: [everyoneRole(), ownerRole()],
-    channels: [{ id: uuidv4(), name: 'general', type: 'text', topic: 'Welcome to ' + name, overwrites: [] }],
+    channels: layout.channels,
+    categories: layout.categories,
+    tags: layout.tags,
     members: { [req.user.id]: { roles: ['everyone', 'owner'], joinedAt: new Date().toISOString() } },
     invites: {},
     discover: req.body?.discover === false ? false : true,
