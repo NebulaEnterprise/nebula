@@ -2838,10 +2838,25 @@ html.paint-mention .mention {
   color: #fff;
   outline: none;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  font-family: Outfit, "Segoe UI", sans-serif;
 }
 .look-sec .field select {
-  font-weight: 600;
+  display: block;
+  appearance: none;
+  -webkit-appearance: none;
+  height: 48px;
+  min-height: 48px;
+  padding: 0 40px 0 14px;
+  line-height: 48px;
+  overflow: hidden;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239aa0b4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 16px;
 }
 .look-sec .field textarea,
 .look-panel textarea {
@@ -3274,7 +3289,6 @@ html.paint-mention .mention {
   padding: 12px 14px;
   color: #fff;
   font-weight: 650;
-  font-family: Outfit, "Segoe UI", sans-serif;
 }
 .profile-facts .profile-row strong { max-width: 58%; justify-content: flex-end; overflow-wrap: anywhere; text-align: right; }
 .profile-facts .profile-row:has(.birth-value) { align-items: flex-start; }

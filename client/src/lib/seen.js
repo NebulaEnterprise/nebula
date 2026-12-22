@@ -50,8 +50,8 @@ export function followsDevice(user) {
   return !String(user.timezone || '').trim();
 }
 
-function zoneName(timeZone, style, now = Date.now()) {
-  const options = { hour: 'numeric', timeZoneName: style };
+export function zoneTag(timeZone, now = Date.now()) {
+  const options = { hour: 'numeric', timeZoneName: 'short' };
   if (timeZone) options.timeZone = timeZone;
   try {
     const parts = new Intl.DateTimeFormat('en-US', options).formatToParts(now);
@@ -59,14 +59,6 @@ function zoneName(timeZone, style, now = Date.now()) {
   } catch {
     return '';
   }
-}
-
-export function zoneTag(timeZone, now = Date.now()) {
-  return zoneName(timeZone, 'short', now);
-}
-
-export function zoneTitle(timeZone, now = Date.now()) {
-  return zoneName(timeZone, 'longGeneric', now) || zoneName(timeZone, 'long', now) || zoneTag(timeZone, now);
 }
 
 function clockOptions(timeZone) {
