@@ -104,6 +104,17 @@ export const GUIDE_NAV = [
   },
   { id: 'settings', label: 'Settings', items: [] },
   {
+    id: 'storage',
+    label: 'Storage',
+    items: [
+      { id: 'storage/overview', label: 'Overview' },
+      { id: 'storage/open', label: 'Open Storage' },
+      { id: 'storage/password', label: 'Storage password' },
+      { id: 'storage/save', label: 'Save photos and videos' },
+      { id: 'storage/manage', label: 'View, rename, and delete' },
+    ],
+  },
+  {
     id: 'privacy-settings',
     label: 'Privacy',
     items: [
@@ -138,6 +149,7 @@ const pages = {
         { lead: 'Voice.', text: 'Talk in a voice channel, on a stage, or in a call.', id: 'voice' },
         { lead: 'People.', text: 'Friends, direct messages, and group chats.', id: 'friends' },
         { lead: 'You.', text: 'Profile, badges, settings, and privacy.', id: 'profile' },
+        { lead: 'Storage.', text: 'On the Windows desktop app, a private vault on this computer for photos and videos.', id: 'storage' },
       ]),
       p('You can use Nebula in the browser or in the Windows desktop app. An account needs an email, a password, and a recovery code or passphrase.'),
     ],
@@ -147,7 +159,7 @@ const pages = {
     'The desktop app is a Windows installer. The browser works without an install.',
     [
       h2('Desktop app'),
-      p('On the Nebula home page, choose Download. Save Nebula.exe and run it. The desktop app adds a Desktop app page in settings after it is installed.'),
+      p('On the Nebula home page, choose Download. Save Nebula.exe and run it. The desktop app adds a Desktop app page and a Storage page in settings after it is installed.'),
       h2('Browser'),
       p('Open nebulaapp.space and sign in. The same account works in the browser and in the desktop app. Keep the recovery code or passphrase with you on every device.'),
     ],
@@ -187,9 +199,9 @@ const pages = {
         { lead: 'Friends.', text: 'Your friends, requests, blocked people, and suggestions.' },
         { lead: 'Servers.', text: 'The communities you have joined, plus a way to create one.' },
         { lead: 'Discover.', text: 'Servers that have turned discovery on.' },
-        { lead: 'Storage.', text: 'On the desktop app only. A private vault on this computer for photos and videos you save. It uses its own password, not your account password.' },
         { lead: 'Settings.', text: 'Your account, profile, and app settings. Your picture at the bottom of the rail opens them too.' },
       ]),
+      p('On the desktop app, Storage is a page in Settings. It is not a tab on the left rail.'),
       p('Inside a server, the sidebar is the channel list. The middle is the chat. The right side is the member list when that server shows it. On a phone, the rail, the channel list, and the chat take turns.'),
       p('Ctrl+K opens the quick switcher. Type a channel, a person, or a server and jump there. Alt and the arrow keys move between text channels. Those shortcuts can be changed in Keybinds.'),
     ],
@@ -205,6 +217,7 @@ const pages = {
         { lead: 'Sounds.', text: 'Which events make a sound.' },
         { lead: 'Voice & Audio.', text: 'Microphone, speakers, and whether you join a call muted.' },
         { lead: 'Keybinds.', text: 'Shortcuts, including push to talk, mute, and the quick switcher.' },
+        { lead: 'Storage.', text: 'On the desktop app only. A private vault on this computer for photos and videos.', id: 'storage' },
       ]),
       p('A full list of the settings pages is in Settings.'),
     ],
@@ -405,6 +418,9 @@ const pages = {
     'Click a picture in the chat to open it.',
     [
       p('The viewer can download the picture. Spoiler images stay covered until you reveal them. Profile pictures and banners open the same way when you click them.'),
+      list([
+        { lead: 'Storage.', text: 'On the desktop app, the viewer has Storage in the top right. That copies the picture or video into the vault on this computer. Saving does not ask for a password. Opening Storage in settings does.', id: 'storage' },
+      ]),
     ],
   ),
   'text/gifs': doc(
@@ -688,10 +704,76 @@ const pages = {
         { lead: 'Voice & Audio.', text: 'Microphone, speakers, and whether you join muted.' },
         { lead: 'Keybinds.', text: 'Shortcuts. Click one, then press the keys or mouse button. Esc cancels.' },
         { lead: 'Desktop app.', text: 'Shown in the desktop app.' },
+        { lead: 'Storage.', text: 'On the desktop app only. A private vault on this computer for photos and videos you save.', id: 'storage' },
         { lead: 'Developer.', text: 'Bot accounts and the bot API.', id: 'apps' },
         { lead: 'Switch accounts.', text: 'The other logins saved on this device.', id: 'profile/switch-accounts' },
         { lead: 'Sign out.', text: 'Leaves this account on this device.' },
       ]),
+    ],
+  ),
+  storage: doc(
+    'Storage',
+    'Storage is a private vault on this computer for photos, videos, and audio. It is only in the Windows desktop app, on a page in Settings.',
+    [
+      list([
+        { lead: 'What it is.', text: 'A vault on this machine for files you save. They are not stored on Nebula’s servers.', id: 'storage/overview' },
+        { lead: 'How to open it.', text: 'Settings, then Storage. It asks for the Storage password every time.', id: 'storage/open' },
+        { lead: 'The password.', text: 'It is not your account password or recovery passphrase. Nebula cannot recover it.', id: 'storage/password' },
+        { lead: 'Saving files.', text: 'From a photo or video viewer, or Upload inside Storage. Saving from a viewer does not ask for a password.', id: 'storage/save' },
+        { lead: 'Managing files.', text: 'View, rename, or delete after you unlock Storage.', id: 'storage/manage' },
+      ]),
+    ],
+  ),
+  'storage/overview': doc(
+    'Overview',
+    'Storage keeps copies of photos and videos on this computer. They are not uploaded to Nebula’s servers.',
+    [
+      p('Use it when you want a file from a chat, a profile, or your PC to stay on this machine. The files sit in an encrypted vault. Opening the Storage page in settings asks for a Storage password. Saving a file into Storage does not.'),
+      list([
+        { lead: 'Where it lives.', text: 'Settings, then Storage. It is not on the left rail.' },
+        { lead: 'Who can use it.', text: 'Only the Windows desktop app. The browser does not have Storage.' },
+        { lead: 'What it holds.', text: 'Pictures, videos, and audio you save from a viewer or upload from this computer.' },
+      ]),
+    ],
+  ),
+  'storage/open': doc(
+    'Open Storage',
+    'Install the Windows desktop app, sign in, then open Settings and choose Storage.',
+    [
+      p('On the home page, choose Download, save Nebula.exe, and run it. After the app is installed, Settings shows Storage under the desktop pages, next to Overlay and Desktop app.'),
+      p('Every time you open that page, Nebula asks for the Storage password. Leave the page and it locks again. The files stay on this computer. They are not in the browser copy of Nebula.'),
+    ],
+  ),
+  'storage/password': doc(
+    'Storage password',
+    'The first time you open Storage, you create a password that is only for this vault on this computer.',
+    [
+      p('Use at least 8 characters. Do not reuse your account password or your recovery passphrase. Type it twice to save it. Nebula cannot recover this password if you forget it.'),
+      p('You enter that password every time you open Storage in settings. That is how you view, rename, and delete files.'),
+      p('Saving a photo or video from a viewer does not ask for this password. Upload from your computer, while Storage is already open, also uses the vault that is already unlocked.'),
+    ],
+  ),
+  'storage/save': doc(
+    'Save photos and videos',
+    'You can drop a file into Storage from a picture or video viewer, or upload from this computer.',
+    [
+      h2('From a photo or video'),
+      p('Open a picture or video. On the desktop app, Storage is in the top right of the viewer. Choose it. Nebula copies the file into the vault on this computer. It does not ask for the Storage password.'),
+      h2('From this computer'),
+      p('Open Settings, then Storage, unlock it, and choose Upload. Pick photos, videos, or audio from this PC. They go into the same vault.'),
+      p('A saved file is listed by the date and time it was added, unless you give it a name. Generic names such as image are not used.'),
+    ],
+  ),
+  'storage/manage': doc(
+    'View, rename, and delete',
+    'Unlock Storage in settings to see the files on this computer.',
+    [
+      list([
+        { lead: 'View.', text: 'Select a file and choose View. Pictures, videos, and audio open inside the app. Stop wipes the temporary copy. Leaving Storage does the same.' },
+        { lead: 'Rename.', text: 'Select a file and choose Rename. The list shows your name instead of the date and time. Clear the name and it goes back to the date it was saved.' },
+        { lead: 'Delete.', text: 'Select a file and choose Delete. Nebula wipes that copy on this computer. This cannot be undone.' },
+      ]),
+      p('Files in Storage stay on this device. They are not shared with a server, a friend, or another computer unless you send them yourself.'),
     ],
   ),
   'privacy-settings': doc(
