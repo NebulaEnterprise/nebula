@@ -41,7 +41,6 @@
 </script>
 
 <div class="poll-card">
-  <strong class="poll-kicker">Poll</strong>
   {#if poll.question}<p class="poll-question">{poll.question}</p>{/if}
   <p class="poll-sub">{poll.multi ? 'Select one or more' : 'Select one answer'}</p>
   {#each poll.options as opt, index}
@@ -56,7 +55,7 @@
   {/each}
   <div class="poll-foot">
     <span>
-      <Users size={14} />
+      <Users size={13} />
       {poll.total || 0} {poll.total === 1 ? 'vote' : 'votes'} • {left(poll.endsAt)}
     </span>
     {#if !poll.closed}
