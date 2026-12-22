@@ -50,7 +50,8 @@ export function memberLine(server) {
 }
 
 export function onlineLine(server) {
-  return countLine(onlineCountOf(server), 'Online', 'Online');
+  const n = onlineCountOf(server);
+  return countLine(n < 0 ? 0 : n, 'Online', 'Online');
 }
 
 export function serverBlurb(server) {

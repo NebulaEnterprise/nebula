@@ -2251,6 +2251,7 @@ html.paint-outline .invite-card,
 html.paint-outline .disc-pin,
 html.paint-outline .disc-row,
 html.paint-outline .srv-row,
+html.paint-outline .srv-pop,
 html.paint-outline .srv-activity,
 html.paint-outline .srv-premium,
 html.paint-outline .hub-call,
@@ -4026,7 +4027,7 @@ html.paint-mention .mention {
   .hub { grid-template-columns: 1fr; }
   .disc-pins { grid-template-columns: 1fr; }
   .disc-all { grid-template-columns: 1fr; }
-  .srv-stats { display: none; }
+  .srv-stats { min-width: 0; }
   .hub-create { margin-left: auto; }
   .shell { --chrome: 0px; padding: 0; gap: 0; background: #100818; max-width: 100%; min-width: 0; }
   .desk-title.web { display: none; }
@@ -4147,7 +4148,7 @@ html.paint-mention .mention {
 .hub {
   position: relative;
   height: 100%; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 300px;
-  background: transparent; color: #f4f0ff;
+  background: transparent; color: #f4f0ff; overflow: hidden;
 }
 .hub.discover { grid-template-columns: minmax(0, 1fr); }
 .hub.servers { grid-template-columns: minmax(0, 1fr) minmax(240px, 320px); }
@@ -4335,25 +4336,44 @@ html.paint-mention .mention {
   width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
 }
 .disc-all {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px;
+  display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch;
 }
 .disc-row {
   display: flex; align-items: center; gap: 12px; text-align: left; color: #fff;
-  padding: 8px 8px 8px 8px; border-radius: 20px;
+  width: 340px; max-width: 100%; height: 96px; padding: 0 10px 0 0; overflow: hidden;
+  border-radius: 22px;
   background: rgb(22 10 42 / var(--panel-alpha, 0.55));
   border: 1px solid rgba(198, 146, 255, 0.22);
 }
-.disc-row > span:nth-child(2) { flex: 1; min-width: 0; }
-.disc-row strong {
+.disc-copy { flex: 1; min-width: 0; }
+.disc-row strong, .disc-copy strong {
   display: flex; align-items: center; gap: 4px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .disc-thumb {
-  width: 72px; height: 72px; border-radius: 16px; overflow: hidden; flex-shrink: 0;
-  position: relative;
+  width: 96px; height: 96px; border-radius: 20px; overflow: hidden; flex-shrink: 0;
+  position: relative; display: grid; place-items: center;
+  font-weight: 800; font-size: 28px; color: #fff;
 }
 .disc-thumb :global(img), .disc-thumb :global(video) {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block;
+}
+.disc-hover-pin {
+  opacity: 0; pointer-events: none;
+  display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0;
+  height: 30px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+  background: rgba(12, 6, 24, 0.55); border: 1px solid rgba(255, 255, 255, 0.16); color: #fff;
+}
+.disc-row:hover .disc-hover-pin,
+.disc-row:focus-within .disc-hover-pin,
+.disc-pin:hover .disc-hover-pin,
+.disc-pin:focus-within .disc-hover-pin { opacity: 1; pointer-events: auto; }
+@media (hover: none) {
+  .disc-hover-pin { opacity: 1; pointer-events: auto; }
+}
+.disc-hover-pin.on { background: rgba(124, 77, 255, 0.72); }
+.disc-pin .disc-hover-pin {
+  position: absolute; top: 10px; right: 10px; z-index: 3;
 }
 .disc-go {
   width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
@@ -4402,10 +4422,13 @@ html.desktop-frame .hub-call { top: 4px; }
 }
 .srv-list { display: flex; flex-direction: column; gap: 10px; }
 .srv-row {
-  display: flex; align-items: center; gap: 6px; padding: 10px 10px 10px 12px;
+  display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 8px;
   border-radius: 20px; position: relative;
   background: rgb(22 10 42 / var(--panel-alpha, 0.55));
   border: 1px solid rgba(198, 146, 255, 0.2);
+}
+.srv-row .hub-mini.lg {
+  margin: 0; width: 58px; height: 58px; flex: 0 0 58px; border-radius: 16px;
 }
 .srv-open {
   flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px;
@@ -4419,22 +4442,47 @@ html.desktop-frame .hub-call { top: 4px; }
   color: #c8bdd8; font-style: normal; font-size: 13px;
 }
 .srv-stats {
-  display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex-shrink: 0;
+  display: flex; flex-direction: column; align-items: flex-end; justify-content: center;
+  gap: 2px; flex-shrink: 0; margin-left: 12px; min-width: 108px;
 }
 .srv-stats em { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.srv-stats em:first-child { color: #d8f5e6; font-weight: 700; }
 .srv-stats b {
   min-width: 16px; height: 16px; padding: 0 5px; border-radius: 99px;
   background: #ef4444; color: #fff; font-size: 10px; display: grid; place-items: center;
 }
-.srv-fav, .srv-dots {
+.srv-dots {
   width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
   background: none; color: #b7a8c9; flex-shrink: 0;
 }
-.srv-fav.on { color: #f0c14b; }
-.srv-more { position: relative; }
-.srv-menu {
-  position: absolute; right: 0; top: 36px; z-index: 8; min-width: 180px;
+.srv-pop-back {
+  position: fixed; inset: 0; z-index: 80;
+  display: grid; place-items: center;
+  background: rgba(8, 4, 18, 0.48);
+  padding: 24px;
 }
+.srv-pop {
+  width: min(360px, 100%);
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 14px;
+  border-radius: 20px;
+  background: rgb(22 10 42 / 0.94);
+  border: 1px solid rgba(198, 146, 255, 0.38);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+}
+.srv-pop-head {
+  display: flex; align-items: center; gap: 10px; padding: 6px 8px 10px;
+}
+.srv-pop-head strong { font-size: 16px; }
+.srv-pop > button {
+  width: 100%; display: flex; align-items: center; gap: 10px;
+  padding: 12px 12px; border-radius: 12px; text-align: left; font-weight: 650; color: #fff;
+  background: transparent;
+}
+.srv-pop > button:hover { background: rgba(255, 255, 255, 0.06); }
+.srv-pop > button.danger { color: #f06a6a; }
+.srv-pop-close { color: #c8bdd8 !important; }
 .srv-side {
   background: transparent; padding: 18px 16px 22px; gap: 14px;
   align-items: stretch; text-align: left; overflow: auto;

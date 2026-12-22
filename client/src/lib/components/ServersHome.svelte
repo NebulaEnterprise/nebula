@@ -22,10 +22,12 @@
 
   $effect(() => {
     if (!moreId) return;
-    const close = () => { moreId = ''; };
-    window.addEventListener('click', close);
-    return () => window.removeEventListener('click', close);
+    const onKey = (event) => { if (event.key === 'Escape') moreId = ''; };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   });
+
+  const moreServer = $derived((ui.servers || []).find((server) => String(server.id) === String(moreId)) || null);
 
   const query = $derived(q.trim().toLowerCase());
 
@@ -122,12 +124,6 @@
     ui.dialog = { kind: 'add-server' };
   }
 
-  function star(server, event) {
-    event.stopPropagation();
-    toggleFavoriteServer(server.id);
-    favTick += 1;
-  }
-
   function canManage(server) {
     return !!(server?.owner || hasBit(server?.permissions, PERM.ADMIN) || hasBit(server?.permissions, PERM.MANAGE_SERVER));
   }
@@ -196,31 +192,14 @@
                   <small>{serverBlurb(server) || (server.official ? 'Official Nebula Server' : 'A community on Nebula.')}</small>
                 </span>
                 <span class="srv-stats">
-                  {#if onlineLine(server)}<em><i class="srv-dot"></i> {onlineLine(server)}</em>{/if}
+                  <em><i class="srv-dot"></i> {onlineLine(server)}</em>
                   <em>{memberLine(server) || 'Your server'}</em>
                   {#if note?.mentions}<b>{note.mentions > 99 ? '99+' : note.mentions}</b>{/if}
                 </span>
               </button>
-              <button type="button" class="srv-fav" class:on={isFavoriteServer(server.id)} title={isFavoriteServer(server.id) ? 'Unfavorite' : 'Favorite'} onclick={(event) => star(server, event)}>
-                <Star size={16} />
+              <button type="button" class="srv-dots" title="Server options" onclick={() => (moreId = server.id)}>
+                <MoreVertical size={16} />
               </button>
-              <div class="srv-more">
-                <button type="button" class="srv-dots" title="More" onclick={(event) => { event.stopPropagation(); moreId = moreId === server.id ? '' : server.id; }}>
-                  <MoreVertical size={16} />
-                </button>
-                {#if moreId === server.id}
-                  <div class="menu srv-menu" onclick={(event) => event.stopPropagation()}>
-                    <button type="button" onclick={() => openMenu(server, 'open')}>Open</button>
-                    <button type="button" onclick={() => openMenu(server, 'favorite')}>{isFavoriteServer(server.id) ? 'Remove favorite' : 'Favorite'}</button>
-                    {#if canManage(server)}
-                      <button type="button" onclick={() => openMenu(server, 'settings')}><Settings size={14} /> Server settings</button>
-                    {/if}
-                    {#if !server.official && String(server.id) !== 'nebula-official'}
-                      <button type="button" class="danger" onclick={() => openMenu(server, 'leave')}><LogOut size={14} /> Leave server</button>
-                    {/if}
-                  </div>
-                {/if}
-              </div>
             </div>
           {/each}
         </div>
@@ -265,4 +244,26 @@
       <img src="./premium.jpg" alt="" decoding="async" />
     </button>
   </aside>
+  {#if moreServer}
+    {@const face = serverFace(moreServer)}
+    <div class="srv-pop-back" role="presentation" onclick={() => (moreId = '')}>
+      <div class="srv-pop" role="dialog" aria-label="Server options" onclick={(event) => event.stopPropagation()}>
+        <div class="srv-pop-head">
+          <span class="hub-mini" style="--srv:{face.color}">
+            {#if face.image}<Photo url={face.image} fill />{:else}{face.mark}{/if}
+          </span>
+          <strong>{moreServer.name}</strong>
+        </div>
+        <button type="button" onclick={() => openMenu(moreServer, 'open')}>Open</button>
+        <button type="button" onclick={() => openMenu(moreServer, 'favorite')}>{isFavoriteServer(moreServer.id) ? 'Remove favorite' : 'Favorite'}</button>
+        {#if canManage(moreServer)}
+          <button type="button" onclick={() => openMenu(moreServer, 'settings')}><Settings size={14} /> Server settings</button>
+        {/if}
+        {#if !moreServer.official && String(moreServer.id) !== 'nebula-official'}
+          <button type="button" class="danger" onclick={() => openMenu(moreServer, 'leave')}><LogOut size={14} /> Leave server</button>
+        {/if}
+        <button type="button" class="srv-pop-close" onclick={() => (moreId = '')}>Close</button>
+      </div>
+    </div>
+  {/if}
 </div>
