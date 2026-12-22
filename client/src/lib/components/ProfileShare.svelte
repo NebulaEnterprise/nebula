@@ -114,11 +114,11 @@
 </script>
 
 <div class="share">
-  <div class="paper" aria-hidden="true"></div>
+  <div class="sky" aria-hidden="true"></div>
   <header class="top">
     <button class="brand" type="button" onclick={goHome}>
       <img src="./logo.webp?v=3" alt="" />
-      Nebula
+      <strong>Nebula</strong>
     </button>
     {#if !desktop}
       <a class="get" href={downloadUrl} download="Nebula.exe">{t('Download')}</a>
@@ -168,48 +168,55 @@
     display: flex;
     flex-direction: column;
     color: #f4f5f7;
-    background: #0b0714;
+    background: #05010d;
     font-family: Outfit, Segoe UI, sans-serif;
   }
-  .paper {
+  .sky {
     position: absolute;
     inset: 0;
     pointer-events: none;
-    opacity: 0.55;
-    background-color: #090611;
-    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'><g fill='none' stroke='%23c4a574' stroke-width='1.15' opacity='0.55'><circle cx='28' cy='34' r='9'/><circle cx='28' cy='34' r='3'/><path d='M18 34h-8M38 34h8M28 24v-8M28 44v8'/><path d='M92 18l3 8h9l-7 5 3 8-8-5-8 5 3-8-7-5h9z'/><path d='M168 46c8 0 14 8 12 16-6 2-10-1-12-6-2 5-7 8-13 6 1-8 5-16 13-16z'/><circle cx='54' cy='118' r='11'/><path d='M43 118h-7M65 118h7M54 107v-7M54 129v7'/><circle cx='196' cy='92' r='6'/><path d='M130 96c12 0 18 14 10 22-9 3-16-4-16-12 0 8-6 16-16 12-7-8-1-22 10-22 4 0 8 2 12 0z'/><path d='M24 176l2 6h7l-5 4 2 6-6-4-6 4 2-6-5-4h7z'/><circle cx='108' cy='168' r='8'/><circle cx='108' cy='168' r='3'/><path d='M178 158c10 4 12 16 4 22-8 2-14-4-14-11 0 6-7 12-14 9-6-8 1-18 10-20 5-1 9 0 14 0z'/><path d='M150 198l12-4-4 12'/><path d='M70 54c6-8 16-6 18 2'/><path d='M200 150l8 3'/></g></svg>");
-    background-size: 220px 220px;
+    background:
+      radial-gradient(ellipse at center, transparent 0%, rgba(5, 1, 13, 0.28) 62%, rgba(5, 1, 13, 0.78) 100%),
+      url('./space.png?v=4') center / cover no-repeat;
   }
   .top, .stage, .foot { position: relative; z-index: 1; }
   .top {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-height: 56px;
+    justify-content: flex-end;
+    min-height: 48px;
     padding: 0 18px;
-    background: rgba(12, 8, 22, 0.92);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    background: transparent;
   }
   .brand {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
     display: inline-flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     margin: 0;
     padding: 0;
     border: 0;
     background: none;
     color: inherit;
-    font: 700 18px/1 Outfit, sans-serif;
     cursor: pointer;
   }
   .brand img {
-    width: 32px;
-    height: 32px;
-    border-radius: 9px;
+    width: 22px;
+    height: 22px;
+    display: block;
     object-fit: cover;
+    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--logo, var(--brand)) 95%, transparent)) drop-shadow(0 0 14px color-mix(in srgb, var(--logo, var(--brand)) 75%, transparent));
+  }
+  .brand strong {
+    font: 650 13px/1 Outfit, sans-serif;
+    letter-spacing: -0.03em;
   }
   .get {
+    position: relative;
+    z-index: 1;
     display: inline-flex;
     align-items: center;
     height: 34px;
