@@ -3495,7 +3495,8 @@ export async function revealList(list, whereHint) {
 async function postMessage(payload, target) {
   const content = String(payload.content || '').trim();
   const files = payload.files || [];
-  if (!content && !files.length) return;
+  const poll = payload.poll || null;
+  if (!content && !files.length && !poll) return;
   const where = target || { mode: ui.mode, channelId: ui.channelId, dmUserId: ui.dmUser?.id || '', groupId: ui.group?.id || '', threadId: ui.thread?.id || '' };
   const typingToken = stopTyping(false);
   const body = { typingToken };
@@ -3510,6 +3511,7 @@ async function postMessage(payload, target) {
     if (packed && packed.wraps) body.wraps = packed.wraps;
   }
   if (files.length) body.files = files;
+  if (poll) body.poll = poll;
   if (payload.forwardName) body.forwardName = payload.forwardName;
   const replies = (Array.isArray(payload.replies) ? payload.replies : (payload.reply ? [payload.reply] : []))
     .filter((row) => row && row.id)
@@ -3771,6 +3773,59 @@ export async function sendFiles(list) {
     patchLocal(tempId, () => ({ pending: false, failed: true, error: err.message || 'Could not send' }));
     toast(err.message || 'Could not send that file');
     return false;
+  }
+}
+
+export async function sendPoll(poll) {
+  const question = String(poll?.question || '').trim().slice(0, 300);
+  const options = (Array.isArray(poll?.options) ? poll.options : [])
+    .map((text) => String(text || '').trim().slice(0, 100))
+    .filter(Boolean)
+    .slice(0, 10);
+  if (!question || options.length < 2) throw new Error('Add a question and at least two answers');
+  if ((ui.mode === 'chat' || ui.mode === 'thread') && channelBlocksSend((ui.channels || []).find((row) => row.id === ui.channelId))) return;
+  const hours = [1, 4, 24, 72, 168].includes(Number(poll.hours)) ? Number(poll.hours) : 24;
+  const payload = { question, options, hours, multi: !!poll.multi };
+  const content = ui.composer.trim();
+  const replies = (Array.isArray(ui.reply) ? ui.reply : (ui.reply ? [ui.reply] : [])).filter((row) => row && row.id).slice(0, 5);
+  const roomKey = currentRoom() || ui.channelId;
+  const tempId = 'local-' + Math.random().toString(36).slice(2, 10);
+  ui.composer = '';
+  ui.reply = null;
+  ui.attachOpen = false;
+  ui.messages = [...ui.messages, {
+    id: tempId,
+    clientKey: tempId,
+    pending: true,
+    roomKey,
+    createdAt: new Date().toISOString(),
+    author: messageAuthor(ui.me),
+    content,
+    poll: {
+      question,
+      options: options.map((text, index) => ({ id: String(index + 1), text })),
+      multi: !!poll.multi,
+      endsAt: Date.now() + hours * 3600000,
+      counts: options.map(() => 0),
+      total: 0,
+      mine: [],
+      closed: false,
+    },
+    reply: replies[0] || null,
+    replies,
+  }];
+  noteOpenDm(ui.messages);
+  try {
+    await postMessage({ content, poll: payload, replies, replaceId: tempId });
+  } catch (err) {
+    const tone = deliveryTone(err.message);
+    if (tone) {
+      patchLocal(tempId, () => ({ pending: false, failed: false }));
+      showUndelivered(tone);
+      return;
+    }
+    patchLocal(tempId, () => ({ pending: false, failed: true, error: err.message || 'Could not send' }));
+    toast(err.message);
   }
 }
 

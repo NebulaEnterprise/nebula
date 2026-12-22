@@ -2022,8 +2022,10 @@ html[data-cb="tritan"] { --ok: #f43f5e; --danger: #22d3ee; }
   background: #1e1f22; border: 1px solid var(--line); border-radius: 14px; padding: 18px;
 }
 .poll-answer { display: flex; gap: 8px; margin-bottom: 8px; }
-.poll-answer input { flex: 1; }
+.poll-answer input { flex: 1; min-width: 0; }
+.poll-add { width: 100%; margin: 2px 0 12px; }
 .poll-sheet select, .poll-sheet input { width: 100%; background: #101117; border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+.poll-sheet .row { padding-top: 0; }
 
 .members {
   width: 210px; border-left: 0;
