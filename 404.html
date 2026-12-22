@@ -57,21 +57,27 @@
         var css = document.createElement('link');
         css.rel = 'stylesheet';
         css.crossOrigin = 'anonymous';
-        css.href = 'assets/index-BC7FIHsq.css?v=387';
+        css.href = 'assets/index-BC7FIHsq.css?v=388';
         document.head.appendChild(css);
         var js = document.createElement('script');
         js.type = 'module';
         js.crossOrigin = 'anonymous';
-        js.src = 'assets/index-Cm3W-upw.js?v=387';
+        js.src = 'assets/index-DYQNle8h.js?v=388';
         document.head.appendChild(js);
-        setTimeout(function () {
-          var app = document.getElementById('app');
-          if (app && app.firstElementChild) return;
+        var lastOk = Date.now();
+        setInterval(function () {
+          if (document.querySelector('.shell, .home, .auth, .guide, .boot')) {
+            lastOk = Date.now();
+            return;
+          }
+          if (Date.now() - lastOk < 8000) return;
+          lastOk = Date.now();
           var url = new URL(location.href);
-          if (url.searchParams.get('boot')) return;
-          url.searchParams.set('boot', String(Date.now()));
+          var tries = Number(url.searchParams.get('_try') || '0');
+          if (tries >= 3) return;
+          url.searchParams.set('_try', String(tries + 1));
           location.replace(url.toString());
-        }, 12000);
+        }, 2000);
       })();
     </script>
   </body>

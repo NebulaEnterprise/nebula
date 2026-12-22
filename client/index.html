@@ -27,8 +27,7 @@
       (function () {
         var KEY = 'nebula-blank';
         function alive() {
-          var app = document.getElementById('app');
-          return !!(app && app.firstElementChild);
+          return !!document.querySelector('.shell, .home, .auth, .guide, .boot');
         }
         function showGiveUp() {
           var app = document.getElementById('app');
@@ -41,6 +40,15 @@
           };
         }
         function hardReload() {
+          var desk = window.nebulaDesktop;
+          if (desk && typeof desk.reloadSite === 'function') {
+            desk.reloadSite();
+            return;
+          }
+          if (desk && typeof desk.retry === 'function') {
+            desk.retry();
+            return;
+          }
           var jobs = [];
           var script = document.querySelector('script[src*="assets/index-"], script[src*="/src/main.js"]');
           var css = document.querySelector('link[href*="assets/index-"]');
@@ -58,20 +66,24 @@
           };
           Promise.all(jobs).then(done, done);
         }
-        setTimeout(function () {
+        var lastOk = Date.now();
+        setInterval(function () {
           if (alive()) {
+            lastOk = Date.now();
             try { sessionStorage.removeItem(KEY); } catch (err) {}
             return;
           }
+          if (Date.now() - lastOk < 6000) return;
+          lastOk = Date.now();
           var tries = 0;
           try { tries = Number(sessionStorage.getItem(KEY) || '0'); } catch (err) {}
-          if (tries < 1) {
-            try { sessionStorage.setItem(KEY, '1'); } catch (err) {}
+          if (tries < 3) {
+            try { sessionStorage.setItem(KEY, String(tries + 1)); } catch (err) {}
             hardReload();
             return;
           }
           showGiveUp();
-        }, 12000);
+        }, 2000);
       })();
     </script>
   </body>

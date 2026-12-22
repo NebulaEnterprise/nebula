@@ -4,6 +4,9 @@ contextBridge.exposeInMainWorld('nebulaDesktop', {
   retry() {
     ipcRenderer.send('retry');
   },
+  reloadSite() {
+    ipcRenderer.send('reload-site');
+  },
   openImage(payload) {
     return ipcRenderer.invoke('open-image', payload);
   },

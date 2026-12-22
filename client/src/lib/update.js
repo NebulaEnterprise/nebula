@@ -21,13 +21,33 @@ function runningBuild() {
   return stampFrom(files.join('\n'));
 }
 
+async function filesReady(stamp) {
+  const files = String(stamp || '').split('|').filter(Boolean);
+  if (!files.length) return false;
+  for (const file of files) {
+    try {
+      const url = new URL(file, document.baseURI);
+      const res = await fetch(url.href, { cache: 'no-store', headers: TUNNEL });
+      if (!res.ok) return false;
+    } catch (_) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function reloadFresh() {
   if (reloading) return;
   reloading = true;
   ui.link = 'updating';
+  const desk = typeof window !== 'undefined' ? window.nebulaDesktop : null;
+  if (desk && typeof desk.reloadSite === 'function') {
+    desk.reloadSite();
+    return;
+  }
   const next = new URL(location.href);
   next.searchParams.set('_nebula', String(Date.now()));
-  setTimeout(() => location.replace(next.href), 600);
+  setTimeout(() => location.replace(next.href), 200);
 }
 
 async function check() {
@@ -46,12 +66,13 @@ async function check() {
   }
   const published = stampFrom(html);
   if (!published || published === mine) return;
+  if (!(await filesReady(published))) return;
   reloadFresh();
 }
 
 export function watchForUpdates() {
   const tick = () => { check(); };
-  setTimeout(tick, 3000);
+  setTimeout(tick, 4000);
   setInterval(tick, 15000);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) tick();

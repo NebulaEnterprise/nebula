@@ -228,6 +228,10 @@ let pendingUpdate = false;
 let bootTimer = null;
 let bootTries = 0;
 let recovering = false;
+let watchdog = null;
+let blankSince = 0;
+let loadingSince = 0;
+let recoverAt = 0;
 let picking = null;
 let link = { url: DEFAULT_URL, server: '', config: '' };
 let linkCheckedAt = 0;
@@ -243,13 +247,17 @@ function isPictureLink(url) {
   }
 }
 
+function hostName(value) {
+  return String(value || '').replace(/^www\./, '').toLowerCase();
+}
+
 function isSiteUrl(url) {
   try {
     const parsed = new URL(url);
     if (parsed.protocol !== 'https:') return false;
-    const allowed = new Set(['www.nebulaspace.lol', 'nebulaspace.lol']);
-    try { allowed.add(new URL(link.url).hostname); } catch (_) {}
-    return allowed.has(parsed.hostname);
+    const allowed = new Set(['nebulaapp.space', 'nebulaspace.lol', 'nebulaenterprise.github.io']);
+    try { allowed.add(hostName(new URL(link.url).hostname)); } catch (_) {}
+    return allowed.has(hostName(parsed.hostname));
   } catch (_) {
     return false;
   }
@@ -325,7 +333,8 @@ function scriptName(value) {
 }
 
 async function maybeUpdate() {
-  /* Do not reload the window while someone is using it. */
+  /* A live window is left alone. Blank windows are recovered by the watchdog.
+     Site updates go through reload-site from the page after the new files exist. */
 }
 
 function showError() {
@@ -344,8 +353,7 @@ async function appMounted() {
   if (!contents || contents.isDestroyed()) return false;
   try {
     return await contents.executeJavaScript(`(() => {
-      const app = document.getElementById('app');
-      return !!(app && app.firstElementChild);
+      return !!(document.querySelector('.shell, .home, .auth, .guide, .boot'));
     })()`, true);
   } catch (_) {
     return false;
@@ -355,8 +363,13 @@ async function appMounted() {
 async function openFresh() {
   const contents = page();
   if (!contents || contents.isDestroyed()) return;
+  recovering = true;
+  recoverAt = Date.now();
+  blankSince = 0;
   try { await contents.session.clearCache(); } catch (_) {}
-  contents.loadURL(pageUrl(link));
+  const url = new URL(pageUrl(link));
+  url.searchParams.set('boot', String(Date.now()));
+  contents.loadURL(url.toString());
 }
 
 function watchBoot() {
@@ -370,18 +383,65 @@ function watchBoot() {
     if (await appMounted()) {
       bootTries = 0;
       recovering = false;
+      blankSince = 0;
       return;
     }
-    if (bootTries < 1) {
-      bootTries += 1;
-      recovering = true;
-      await openFresh();
-      return;
-    }
+    recoverBlank().catch(() => {});
+  }, 8000);
+}
+
+async function recoverBlank() {
+  const contents = page();
+  if (!contents || contents.isDestroyed() || quitting) return;
+  if (recovering && Date.now() - recoverAt < 4000) return;
+  bootTries += 1;
+  if (bootTries > 5) {
     bootTries = 0;
     recovering = false;
     showError();
-  }, 12000);
+    return;
+  }
+  if (bootTries >= 3) {
+    try {
+      contents.forcefullyCrashRenderer();
+      return;
+    } catch (_) {}
+  }
+  await openFresh();
+}
+
+async function recoverIfBlank() {
+  const contents = page();
+  if (!contents || contents.isDestroyed() || quitting) return;
+  const url = contents.getURL();
+  if (!url || url.startsWith('file:') || !isSiteUrl(url)) return;
+  if (typeof contents.isLoading === 'function' && contents.isLoading()) {
+    if (loadingSince && Date.now() - loadingSince > 20000) {
+      loadingSince = Date.now();
+      await recoverBlank();
+    }
+    return;
+  }
+  if (await appMounted()) {
+    bootTries = 0;
+    blankSince = 0;
+    recovering = false;
+    if (pendingUpdate && !(await inCall())) {
+      pendingUpdate = false;
+      bootTries = 0;
+      await openFresh();
+    }
+    return;
+  }
+  if (!blankSince) blankSince = Date.now();
+  if (Date.now() - blankSince < 4000) return;
+  blankSince = Date.now();
+  await recoverBlank();
+}
+
+function startWatchdog() {
+  if (watchdog) clearInterval(watchdog);
+  watchdog = setInterval(() => { recoverIfBlank().catch(() => {}); }, 2500);
 }
 
 function openSite() {
@@ -442,10 +502,12 @@ function createWindow() {
       shell.openExternal(url);
     }
   });
+  contents.on('did-start-loading', () => { loadingSince = Date.now(); });
+  contents.on('did-stop-loading', () => { loadingSince = 0; });
   contents.on('did-fail-load', (_event, code, _desc, _url, isMainFrame) => {
     if (!isMainFrame || code === -3) return;
     clearBootTimer();
-    showError();
+    recoverBlank().catch(() => showError());
   });
   contents.on('unresponsive', () => {
     if (!isSiteUrl(contents.getURL())) return;
@@ -460,13 +522,7 @@ function createWindow() {
   contents.on('render-process-gone', () => {
     if (!mainWindow || mainWindow.isDestroyed() || quitting) return;
     recovering = false;
-    if (bootTries < 1) {
-      bootTries += 1;
-      openFresh().catch(() => showError());
-      return;
-    }
-    bootTries = 0;
-    showError();
+    recoverBlank().catch(() => showError());
   });
   contents.on('did-finish-load', async () => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
@@ -480,8 +536,16 @@ function createWindow() {
     contents.focus();
     sendChromeState();
     watchBoot();
+    if (await appMounted()) {
+      bootTries = 0;
+      recovering = false;
+      blankSince = 0;
+    }
   });
-  mainWindow.on('show', () => { watchBoot(); });
+  mainWindow.on('show', () => {
+    watchBoot();
+    recoverIfBlank().catch(() => {});
+  });
 
   mainWindow.on('resize', layout);
   mainWindow.on('maximize', sendChromeState);
@@ -499,6 +563,7 @@ function createWindow() {
   });
 
   layout();
+  startWatchdog();
   contents.loadFile(path.join(__dirname, 'splash.html')).then(async () => {
     await refreshLink(true);
     openSite();
@@ -510,7 +575,7 @@ function buildMenu() {
     {
       label: 'Reload',
       accelerator: 'CmdOrCtrl+R',
-      click: () => { const contents = page(); if (contents) contents.reload(); },
+      click: () => { bootTries = 0; openFresh().catch(() => {}); },
     },
     { type: 'separator' },
     { role: 'resetZoom' },
@@ -649,14 +714,17 @@ ipcMain.handle('open-image', async (_event, payload) => {
   return !opened;
 });
 
-ipcMain.on('retry', async () => {
+async function reloadFromPage() {
   bootTries = 0;
   recovering = false;
-  const contents = page();
-  try { if (contents && !contents.isDestroyed()) await contents.session.clearCache(); } catch (_) {}
+  blankSince = 0;
+  pendingUpdate = false;
   await refreshLink(true);
-  openSite();
-});
+  await openFresh();
+}
+
+ipcMain.on('retry', () => { reloadFromPage().catch(() => {}); });
+ipcMain.on('reload-site', () => { reloadFromPage().catch(() => {}); });
 ipcMain.on('win-min', () => { if (mainWindow) mainWindow.minimize(); });
 ipcMain.on('win-max', () => {
   if (!mainWindow) return;
