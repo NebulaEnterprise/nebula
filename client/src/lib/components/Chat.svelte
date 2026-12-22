@@ -7,7 +7,7 @@
   import Picker from './Picker.svelte';
   import PollCard from './PollCard.svelte';
   import Attachment from './Attachment.svelte';
-  import { ui, nowClock, sendMessage, sendFiles, sendPoll, openPopout, peekProfile, noteTyping, noteKeyDown, noteKeyUp, noteTypingBlur, typingLine, mentionsMessage, loadMembers, reactTo, removeMessage, forwardMessage, dismissLocal, toast, pinMessage, muteRoom, roomMuted, channelNotify, setChannelNotify, leaveThread, developerMode, copyText, messageLink, markUnread, relation, friendAct, pollActivity, hasPerm, channelBlocksSend, openServer, openVoiceRoom, openDm, openGroup, openMemberMenu } from '../state.svelte.js';
+  import { ui, nowClock, sendMessage, sendFiles, sendPoll, openPopout, peekProfile, noteTyping, noteKeyDown, noteKeyUp, noteTypingBlur, typingLine, mentionsMessage, loadMembers, reactTo, removeMessage, forwardMessage, dismissLocal, toast, pinMessage, muteRoom, roomMuted, channelNotify, setChannelNotify, leaveThread, developerMode, copyText, messageLink, markUnread, relation, friendAct, pollActivity, hasPerm, channelBlocksSend, openServer, openVoiceRoom, openDm, openGroup, openMemberMenu, previewSeeMembers } from '../state.svelte.js';
   import { seenPhrase } from '../seen.js';
   import { startCall, joinOpenCall, joinVoice, leaveVoice, toggleMute, toggleDeafen, toggleShare, changeShare, setWatching, localScreen, remoteScreen, partnerInCall, callDevices, setCallMic, setCallSpeaker, setCallProcessing, takeClip, stageAct, canRunStage } from '../voice.js';
   import Dock from './Dock.svelte';
@@ -35,6 +35,11 @@
     const ch = ui.channels.find((row) => row.id === ui.channelId);
     return channelBlocksSend(ch);
   });
+  const asRole = $derived(!!ui.previewAs);
+  const hideHistory = $derived(asRole && (ui.mode === 'chat' || ui.mode === 'thread') && !hasPerm(PERM.READ_HISTORY));
+  const canAttach = $derived(!asRole || hasPerm(PERM.ATTACH));
+  const canMakePoll = $derived(!asRole || hasPerm(PERM.POLLS));
+  const canVoiceMsg = $derived(!asRole || hasPerm(PERM.VOICE_MSG));
   let shownBlocked = $state({});
 
   function authorBlocked(msg) {
@@ -49,6 +54,7 @@
   }
 
   const chatRows = $derived.by(() => {
+    if (hideHistory) return [];
     const list = ui.messages || [];
     const open = shownBlocked;
     const out = [];
@@ -1750,7 +1756,7 @@
     {#if ui.mode === 'chat' || ui.mode === 'thread'}
       <button type="button" class="bar-tool" class:on={ui.dock === 'threads'} title="Threads" onclick={() => toggleDock('threads')}><MessagesSquare size={18} /></button>
     {/if}
-    {#if (ui.mode !== 'chat' && ui.mode !== 'thread') || ui.seeMembers !== false}
+    {#if (ui.mode !== 'chat' && ui.mode !== 'thread') || previewSeeMembers()}
       <button type="button" class="bar-tool" class:on={(ui.mode === 'chat' || ui.mode === 'thread') ? ui.showMembers !== false : ui.dock === (ui.mode === 'group' ? 'group' : 'profile')} title={ui.mode === 'chat' || ui.mode === 'thread' ? 'Members' : 'Profile'} onclick={togglePeople}><UserRound size={18} /></button>
     {/if}
     <label class="top-search">
@@ -2022,6 +2028,11 @@
           <i style="width:{width}%"></i>
         </div>
       {/each}
+    </div>
+  {:else if hideHistory}
+    <div class="welcome">
+      <h2>No message history</h2>
+      <p>This role cannot read message history in this channel.</p>
     </div>
   {:else if !ui.messages.length}
     <div class="welcome">
@@ -2391,20 +2402,24 @@
         {/if}
       </div>
     {:else}
+    {#if canAttach || canMakePoll}
     <button type="button" class="btn icon attach-toggle" title="Attach" disabled={locked} onclick={() => { ui.attachOpen = !ui.attachOpen; ui.picker = ''; }}>
       <Plus size={20} />
     </button>
     {#if ui.attachOpen}
       <div class="attach-menu">
+        {#if canAttach}
         <label class="attach-file" for="nebula-file">
           <FileUp size={16} /> Upload a File
         </label>
-        {#if !ui.editing}
+        {/if}
+        {#if !ui.editing && canMakePoll}
           <button type="button" onclick={openPoll}>
             <ChartColumn size={16} /> Create a Poll
           </button>
         {/if}
       </div>
+    {/if}
     {/if}
     <textarea
       bind:this={composerEl}
@@ -2422,7 +2437,7 @@
       placeholder=""
     ></textarea>
     {#if prefs.emojiSuggestions !== false}<button type="button" class="btn icon picker-toggle" title="Emoji, stickers, and GIFs" disabled={locked} onclick={() => openPicker('emoji')}><Smile size={20} /></button>{/if}
-    <button type="button" class="btn icon mic-btn" title="Voice message" disabled={locked} onclick={startVoice}><Mic size={18} /></button>
+    {#if canVoiceMsg}<button type="button" class="btn icon mic-btn" title="Voice message" disabled={locked} onclick={startVoice}><Mic size={18} /></button>{/if}
     {/if}
     <input id="nebula-file" class="file-input" type="file" accept="image/*,video/*,audio/*,.gif,.png,.jpg,.jpeg,.webp,.mp4,.webm,.mov,.mp3,.m4a,.wav,.ogg" multiple onchange={onFiles} />
     {#if callDock}

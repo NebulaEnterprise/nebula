@@ -8,7 +8,7 @@
   import Name from './Name.svelte';
   import Photo from './Photo.svelte';
   import { joinVoice, partnerInCall } from '../voice.js';
-  import { ui, hasPerm, serverMuted, showFriends, openDm, openGroup, warmDm, warmChannel, pickChannel, openServerSettings, openServer, toast, chatClosed, closeConversation, openIdMenu, openMemberMenu, pinnedChats, phoneChat, placeChannel, placeChannelIn, openVoiceRoom, isVoiceRoom, guildAction, reloadSettings, orderedSections } from '../state.svelte.js';
+  import { ui, hasPerm, serverMuted, showFriends, openDm, openGroup, warmDm, warmChannel, pickChannel, openServerSettings, openServer, toast, chatClosed, closeConversation, openIdMenu, openMemberMenu, pinnedChats, phoneChat, placeChannel, placeChannelIn, openVoiceRoom, isVoiceRoom, guildAction, reloadSettings, orderedSections, channelVisible } from '../state.svelte.js';
   import { recentServerIds, serverFace } from '../serverface.js';
   import { PERM } from '../format.js';
   import { t } from '../i18n.svelte.js';
@@ -55,10 +55,10 @@
   }
 
   function channelsIn(cat, type) {
-    return ui.channels.filter((c) => c.type === type && (c.categoryId || '') === cat.id && !isVoiceRoom(c));
+    return ui.channels.filter((c) => c.type === type && (c.categoryId || '') === cat.id && !isVoiceRoom(c) && channelVisible(c));
   }
 
-  const ownsServer = $derived(!!ui.serverMeta?.owner);
+  const ownsServer = $derived(!!ui.serverMeta?.owner && !ui.previewAs);
   const items = $derived.by(() => {
     if (!ownsServer) {
       const list = [
@@ -332,6 +332,7 @@
         {@const cat = section.fixed ? { id: '' } : section}
         {@const texts = section.fixed === 'voice' ? [] : channelsIn(cat, 'text')}
         {@const voices = section.fixed === 'text' ? [] : channelsIn(cat, 'voice')}
+        {#if texts.length || voices.length || (!ui.previewAs && canChannels)}
         <div class="cat-block" class:drop-before={dropId === 'before:' + section.id} class:drop-after={dropId === 'after:' + section.id} class:drop-into={dropId === 'into:' + section.id} class:dragging={dragCat === section.id} ondragover={(e) => dragCatOver(e, section)} ondrop={(e) => dragCatDrop(e, section)}>
           <div class="cat" draggable={canChannels} ondragstart={(e) => dragCatStart(e, section)} ondragend={() => { dragCat = ''; dropId = ''; }} oncontextmenu={(e) => openChannelMenu(e, { categoryId: section.id, fixed: section.fixed })}>
             <span>{section.fixed === 'text' ? t('text channels') : section.fixed === 'voice' ? t('voice channels') : section.name}</span>
@@ -401,6 +402,7 @@
               {/if}
             {/each}
         </div>
+        {/if}
       {/each}
     </div>
   {:else}

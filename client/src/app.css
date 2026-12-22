@@ -231,6 +231,33 @@ img { max-width: 100%; }
 }
 .shell.storage-open .side { display: none; }
 .shell.storage-open .main { flex: 1; min-width: 0; }
+.shell.as-role { padding-top: calc(var(--chrome) + 52px); }
+.preview-bar {
+  position: fixed; z-index: 86; left: 8px; right: 8px; top: 56px;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  min-height: 42px; padding: 6px 12px; border-radius: 12px;
+  background: rgb(76 29 149 / 0.92); border: 1px solid rgba(198, 146, 255, 0.55);
+  color: #fff; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+}
+.preview-bar strong { font-size: 13px; }
+.preview-who { color: rgba(255, 255, 255, 0.82); font-size: 13px; margin-right: auto; }
+.preview-bar .btn.sm { background: rgba(255, 255, 255, 0.1); border-color: transparent; color: #fff; }
+.preview-bar .btn.sm.on, .preview-bar .btn.sm:hover { background: rgba(255, 255, 255, 0.18); }
+.preview-bar .btn.sm.brand { background: #fff; color: #3b0764; }
+.preview-pick {
+  position: absolute; top: calc(100% + 8px); right: 12px; z-index: 2;
+  width: min(320px, calc(100vw - 24px)); max-height: min(70vh, 480px);
+  display: flex; flex-direction: column; padding: 12px;
+  background: rgb(28 12 48 / 0.96); border: 1px solid rgba(198, 146, 255, 0.45);
+  border-radius: 14px; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.4); color: var(--text);
+}
+.preview-pick-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.preview-search { display: flex; align-items: center; gap: 8px; margin: 8px 0; padding: 8px 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.28); }
+.preview-search input { flex: 1; min-width: 0; background: transparent; border: 0; color: inherit; font: inherit; outline: none; }
+.preview-list { overflow: auto; display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+.preview-role { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; cursor: pointer; }
+.preview-role.on, .preview-role:hover { background: rgba(255, 255, 255, 0.06); }
+.preview-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
 .rail, .side, .main, .members {
   background: rgb(28 12 48 / var(--panel-alpha, 0.42));
   border: 1px solid rgba(255, 255, 255, 0.06);
