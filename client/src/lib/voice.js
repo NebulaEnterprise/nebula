@@ -1,7 +1,7 @@
 import { api, getApiBase } from './api.js';
 import { PERM } from './format.js';
 import { openCall, sealCall } from './seal.js';
-import { ui, toast, hasPerm, callTone, gateCall, postCallNote, sealCallStart, writeCallNote, guardPreview } from './state.svelte.js';
+import { ui, toast, hasPerm, callTone, gateCall, postCallNote, sealCallStart, writeCallNote } from './state.svelte.js';
 import { playEvent } from './sounds.js';
 
 const ICE = [
@@ -1149,7 +1149,6 @@ export async function stageAct(channelId, body) {
 
 export async function joinVoice(channel, opts = {}) {
   if (!channel || channel.type !== 'voice') return;
-  if (guardPreview()) return;
   const stage = !!channel.stage;
   const same = ui.voice && ui.voice.channelId === channel.id && ui.voice.serverId === ui.serverId;
   if (stage && !opts.speaker) opts = { ...opts, muted: true };

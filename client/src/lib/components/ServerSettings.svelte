@@ -2,11 +2,11 @@
   import {
     X, Search, Image, Palette, Hash, Calendar, Smile, Sticker, UserRound, Bell, Shield,
     Flag, ScrollText, Trash2, Users, Crown, Ban, Bot, Webhook, DoorOpen, Plus, ChevronLeft,
-    Copy, Pencil, Clock, MoreHorizontal, GripVertical, ChevronUp, ChevronDown, Upload, Info, Eye,
+    Copy, Pencil, Clock, MoreHorizontal, GripVertical, ChevronUp, ChevronDown, Upload, Info,
   } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Select from './Select.svelte';
-  import { ui, guildAction, reloadSettings, toast, loadMembers, keepServerKey, ensureServerRoomKey, serverInvite, openServer, hasPerm, placeChannel, placeChannelIn, orderedSections, startPreview, canPreviewServer } from '../state.svelte.js';
+  import { ui, guildAction, reloadSettings, toast, loadMembers, keepServerKey, ensureServerRoomKey, serverInvite, openServer, hasPerm, placeChannel, placeChannelIn, orderedSections } from '../state.svelte.js';
   import Events from './Events.svelte';
   import { PERM, PERM_GROUPS, TAG_ICONS, hasBit, setBit, initial } from '../format.js';
   import { readSmallImage } from '../image.js';
@@ -1208,12 +1208,7 @@
                   <h3>Roles</h3>
                   <p class="hint">Group your members and hand out permissions. Members use the colour of their highest role.</p>
                 </div>
-                <div class="gset-inline">
-                  {#if canPreviewServer()}
-                    <button type="button" class="btn" onclick={() => startPreview(['everyone'])}><Eye size={16} /> Preview Server As</button>
-                  {/if}
-                  <button type="button" class="btn brand" onclick={createRole}>Create role</button>
-                </div>
+                <button type="button" class="btn brand" onclick={createRole}>Create role</button>
               </div>
               <button type="button" class="gset-role-row" onclick={() => openRole((s.roles || []).find((role) => role.id === 'everyone'))}>
                 <span class="gset-dot"></span>
@@ -1253,9 +1248,6 @@
                 <div class="gset-split">
                   <strong>Edit role — {editName || editing.name}</strong>
                   <div class="gset-inline">
-                    {#if canPreviewServer()}
-                      <button type="button" class="btn" onclick={() => startPreview(editing.id === 'everyone' ? ['everyone'] : [editing.id])}><Eye size={16} /> Preview Server As</button>
-                    {/if}
                     <button type="button" class="btn" onclick={() => { navigator.clipboard.writeText(String(editing.id)); toast('Copied'); }}>Copy role ID</button>
                     {#if editing.id !== 'everyone' && editing.id !== 'here' && editing.id !== 'owner'}
                       <button type="button" class="btn danger" onclick={() => deleteRole(editing)}>Delete role</button>

@@ -4,13 +4,12 @@
   import Name from './Name.svelte';
   import NameExtras from './NameExtras.svelte';
   import { shortBio, playingName } from '../format.js';
-  import { ui, nowClock, openPopout, peekProfile, openMemberMenu, previewLook } from '../state.svelte.js';
+  import { ui, nowClock, openPopout, peekProfile, openMemberMenu } from '../state.svelte.js';
   import { presenceDot, countsAsOnline } from '../seen.js';
   import { t } from '../i18n.svelte.js';
   import { prefs } from '../prefs.svelte.js';
   function shown(m) {
     if (m.id === ui.me?.id && ui.me) {
-      const look = ui.previewAs ? previewLook() : null;
       return {
         ...m,
         username: ui.me.username || m.username,
@@ -22,11 +21,10 @@
         avatarColor: ui.me.avatarColor || m.avatarColor,
         bio: ui.me.bio ?? m.bio,
         activity: ui.me.activity || m.activity || '',
-        roleIcon: look ? look.icon : (m.roleIcon || ''),
-        roleColor: look && look.color ? look.color : m.roleColor,
+        roleIcon: m.roleIcon || '',
         showcase: ui.me.showcase || null,
         showcaseBadge: ui.me.showcaseBadge || '',
-        serverOwner: look ? false : !!m.serverOwner,
+        serverOwner: !!m.serverOwner,
         badges: ui.me.badges || m.badges,
         staff: ui.me.staff || m.staff,
         developer: !!(ui.me.developer || m.developer),
@@ -35,7 +33,6 @@
     return m;
   }
   function previewRoleColor(m) {
-    if (ui.previewAs && m.id === ui.me?.id) return previewLook().color || '';
     const preview = ui.roleColorPreview;
     if (!preview?.roleId) return m.roleColor || '';
     const roles = [...(m.roles || [])].sort((a, b) => (b.position || 0) - (a.position || 0));
@@ -49,7 +46,6 @@
     return previewRoleColor(m) || m.accentColor || 'inherit';
   }
   function hoistOf(member) {
-    if (ui.previewAs && member?.id === ui.me?.id) return previewLook().hoist;
     const saved = new Map((ui.roles || []).map((role) => [role.id, role]));
     const roles = (member?.roles || []).map((role) => {
       const full = saved.get(role?.id);

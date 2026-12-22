@@ -1,7 +1,7 @@
 <script>
   import { Hash, Lock, Megaphone, MessageSquare, Volume2, VolumeX, X } from '@lucide/svelte';
   import ChannelEditor from './ChannelEditor.svelte';
-  import { ui, guildAction, openServer, reloadSettings, toast, notifyMode, serverMuted, loadMembers, openDm, openGroup, relation, friendAct, keepServerKey, serverInvite, openThread, channelNotify, setChannelNotify, guardPreview } from '../state.svelte.js';
+  import { ui, guildAction, openServer, reloadSettings, toast, notifyMode, serverMuted, loadMembers, openDm, openGroup, relation, friendAct, keepServerKey, serverInvite, openThread, channelNotify, setChannelNotify } from '../state.svelte.js';
   import { api, uploadFile } from '../api.js';
   import { PERM, inviteSlug } from '../format.js';
   import { keyInLink, newRoomKey } from '../vault.js';
@@ -163,7 +163,6 @@
   }
 
   async function go(fn) {
-    if (guardPreview()) return;
     busy = true;
     try { await fn(); }
     catch (err) { toast(err.message); }

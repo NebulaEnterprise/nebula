@@ -92,7 +92,6 @@ export const ui = $state({
   userPage: 'profile',
   serverSettings: false,
   roleColorPreview: null,
-  previewAs: null,
   settingsPage: 'overview',
   settings: null,
   settingsTick: 0,
@@ -132,131 +131,8 @@ export const ui = $state({
 let pollTimer = null;
 
 export function hasPerm(flag) {
-  if (ui.previewAs) {
-    const bits = previewBits();
-    if (hasBit(bits, PERM.ADMIN)) return true;
-    return hasBit(bits, flag);
-  }
   if (hasBit(ui.serverPerms, PERM.ADMIN)) return true;
   return hasBit(ui.serverPerms, flag);
-}
-
-export function canPreviewServer() {
-  if (!ui.serverId) return false;
-  if (ui.serverMeta?.owner || Number(ui.me?.uid) === 1) return true;
-  return hasBit(ui.serverPerms, PERM.ADMIN) || hasBit(ui.serverPerms, PERM.MANAGE_ROLES);
-}
-
-function previewRoleIdSet() {
-  const ids = new Set(['everyone']);
-  for (const id of ui.previewAs?.roleIds || []) {
-    if (id && id !== 'here') ids.add(String(id));
-  }
-  return ids;
-}
-
-export function previewBits() {
-  let bits = 0;
-  const ids = previewRoleIdSet();
-  for (const role of ui.roles || []) {
-    if (role && ids.has(role.id)) bits = unionPerm(bits, role.permissions);
-  }
-  return bits;
-}
-
-function channelBits(channel) {
-  let bits = previewBits();
-  if (hasBit(bits, PERM.ADMIN)) return bits;
-  const ids = previewRoleIdSet();
-  const rows = [...(channel && channel.overwrites || [])].sort((a, b) => Number(a.roleId !== 'everyone') - Number(b.roleId !== 'everyone'));
-  for (const ow of rows) {
-    if (!ow || !ids.has(ow.roleId)) continue;
-    bits = applyChannelOverwrite(bits, ow.allow, ow.deny);
-  }
-  return bits;
-}
-
-export function channelVisible(channel) {
-  if (!channel) return false;
-  if (!ui.previewAs) return true;
-  return hasBit(channelBits(channel), PERM.VIEW);
-}
-
-export function previewLook() {
-  const ids = previewRoleIdSet();
-  const roles = (ui.roles || [])
-    .filter((role) => role && ids.has(role.id) && role.id !== 'everyone' && role.id !== 'here')
-    .sort((a, b) => (b.position || 0) - (a.position || 0));
-  const top = roles[0] || (ui.roles || []).find((role) => role && role.id === 'everyone') || null;
-  return {
-    color: top && top.id !== 'everyone' ? (top.color || '') : '',
-    icon: roles.find((role) => role.icon)?.icon || '',
-    hoist: roles.find((role) => role.hoist) || null,
-    roles,
-  };
-}
-
-export function previewSeeMembers() {
-  if (!ui.previewAs) return ui.seeMembers !== false;
-  if (!ui.hideMembers) return true;
-  const bits = previewBits();
-  return hasBit(bits, PERM.ADMIN) || hasBit(bits, PERM.SEE_MEMBERS);
-}
-
-export function previewNames() {
-  const extras = (ui.previewAs?.roleIds || [])
-    .map((id) => (ui.roles || []).find((role) => role && role.id === id))
-    .filter((role) => role && role.id !== 'everyone' && role.id !== 'here');
-  if (!extras.length) return ['@everyone'];
-  return extras.map((role) => role.name || 'Role');
-}
-
-function settlePreviewChannel() {
-  const visible = (ui.channels || []).filter((ch) => channelVisible(ch));
-  const here = visible.find((ch) => ch.id === ui.channelId && ch.type === 'text');
-  if (here) return;
-  const next = visible.find((ch) => ch.type === 'text' && !isVoiceRoom(ch)) || visible.find((ch) => ch.type === 'text');
-  if (next) pickChannel(next);
-}
-
-export function startPreview(roleIds) {
-  if (!canPreviewServer()) return;
-  const ids = [...new Set((roleIds || []).map((id) => String(id || '')).filter((id) => id && id !== 'here'))];
-  ui.previewAs = {
-    serverId: ui.serverId,
-    roleIds: ids.length ? ids : ['everyone'],
-    picker: false,
-  };
-  ui.serverSettings = false;
-  ui.menuOpen = false;
-  ui.dialog = null;
-  settlePreviewChannel();
-}
-
-export function stopPreview() {
-  ui.previewAs = null;
-}
-
-export function togglePreviewRole(roleId) {
-  if (!ui.previewAs || !roleId || roleId === 'here') return;
-  const id = String(roleId);
-  if (id === 'everyone') {
-    ui.previewAs = { ...ui.previewAs, roleIds: ['everyone'], picker: true };
-    settlePreviewChannel();
-    return;
-  }
-  const have = new Set((ui.previewAs.roleIds || []).filter((row) => row !== 'everyone'));
-  if (have.has(id)) have.delete(id);
-  else have.add(id);
-  const next = have.size ? [...have] : ['everyone'];
-  ui.previewAs = { ...ui.previewAs, roleIds: next };
-  settlePreviewChannel();
-}
-
-export function guardPreview() {
-  if (!ui.previewAs) return false;
-  toast('Disable Preview Server As to do that.');
-  return true;
 }
 
 function unionPerm(bits, extra) {
@@ -279,14 +155,6 @@ function applyChannelOverwrite(bits, allow, deny) {
 function localChannelSend(channel) {
   const me = ui.me;
   if (!me || !channel) return true;
-  if (ui.previewAs) {
-    const bits = channelBits(channel);
-    if (hasBit(bits, PERM.ADMIN)) return true;
-    if (!hasBit(bits, PERM.SEND)) return false;
-    if (!channel.readOnly || hasBit(bits, PERM.MANAGE_CHANNELS)) return true;
-    const ids = previewRoleIdSet();
-    return (channel.overwrites || []).some((ow) => ow && ow.roleId !== 'everyone' && ids.has(ow.roleId) && hasBit(ow.allow, PERM.SEND));
-  }
   if (Number(me.uid) === 1) return true;
   if (ui.serverMeta && ui.serverMeta.owner) return true;
   if (hasBit(ui.serverPerms, PERM.ADMIN)) return true;
@@ -783,7 +651,6 @@ export async function verify(code) {
 }
 
 function resetSession() {
-  ui.previewAs = null;
   stopTyping();
   roomLogs.clear();
   droppedIds.clear();
@@ -1690,7 +1557,6 @@ export async function leaveThread() {
 }
 
 export async function pinMessage(id, on) {
-  if (guardPreview()) return;
   const data = await api('/api/messages/' + encodeURIComponent(id) + '/pin', { method: 'POST', body: { on } });
   const opened = data.message ? await revealMessage(data.message) : null;
   if (opened && !isSealedText(opened.content)) ui.messages = ui.messages.map((msg) => msg.id === id ? opened : msg);
@@ -1727,7 +1593,6 @@ export function setChannelNotify(channelId, level) {
 }
 
 export async function openServer(id, opts = {}) {
-  if (id && ui.previewAs && id !== ui.previewAs.serverId) ui.previewAs = null;
   const voiceLeave = id && ui.voice && id !== ui.serverId && !opts.keepVoice;
   const prev = currentRoom();
   const fromServer = ui.serverId;
@@ -3681,7 +3546,6 @@ async function postMessage(payload, target) {
 }
 
 export async function sendMessage() {
-  if (guardPreview()) return;
   const content = ui.composer.trim();
   if (ui.editing) {
     if (!content) return;
@@ -3737,14 +3601,12 @@ export async function sendMessage() {
 }
 
 export async function reactTo(messageId, emoji) {
-  if (guardPreview()) return;
   const data = await api('/api/messages/' + encodeURIComponent(messageId) + '/reactions', { method: 'POST', body: { emoji } });
   const opened = data.message ? await revealMessage(data.message) : null;
   if (opened && !isSealedText(opened.content)) ui.messages = ui.messages.map((msg) => msg.id === messageId ? opened : msg);
 }
 
 export async function removeMessage(messageId) {
-  if (guardPreview()) return;
   const id = String(messageId || '');
   const roomKey = currentRoom() || '';
   let snapshot = (ui.messages || []).find((msg) => msg && String(msg.id) === id) || null;
@@ -3831,7 +3693,6 @@ export async function sendDmVoice(userId, file) {
 }
 
 export async function sendFiles(list) {
-  if (guardPreview()) return false;
   const files = [...(list || [])].slice(0, 10).map((item) => {
     if (typeof File !== 'undefined' && item instanceof File) return { file: item, name: item.name || 'file', alt: '', spoiler: false };
     return {
@@ -3916,7 +3777,6 @@ export async function sendFiles(list) {
 }
 
 export async function sendPoll(poll) {
-  if (guardPreview()) return;
   const question = String(poll?.question || '').trim().slice(0, 300);
   const options = (Array.isArray(poll?.options) ? poll.options : [])
     .map((text) => String(text || '').trim().slice(0, 100))
@@ -3970,7 +3830,6 @@ export async function sendPoll(poll) {
 }
 
 export async function votePoll(messageId, options) {
-  if (guardPreview()) return;
   const data = await api('/api/polls/' + encodeURIComponent(messageId) + '/vote', { method: 'POST', body: { options } });
   ui.messages = ui.messages.map((msg) => msg.id === messageId ? { ...msg, poll: data.poll } : msg);
 }
@@ -4109,7 +3968,6 @@ export function orderedSections(categories, order) {
 }
 
 export async function guildAction(body) {
-  if (guardPreview()) return;
   const data = await api('/api/servers/' + ui.serverId + '/action', { method: 'POST', body });
   if (data && data.pending && (body?.type === 'kick' || body?.type === 'ban')) {
     syncRoomKey('server', ui.serverId).catch(() => {});

@@ -1,8 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import { UserRound, Flag, Hash, FolderPlus, Bell, Pencil, Trash2, MicOff, HeadphoneOff, MessageSquare, Clock, Phone, PhoneOff, X, Ban, DoorOpen, ChevronUp, ChevronDown, Volume2 } from '@lucide/svelte';
-  import { ui, boot, unlockSound, copyText, staffReport, applySiteTitle, openPopout, muteRoom, roomMuted, togglePin, closeConversation, pinnedChats, developerMode, markChannelRead, deleteChannel, openVoiceRoom, catchUpVisible, confirmSwitch, cancelSwitch, canModerateMembers, guildAction, loadMembers, toast, stepTextChannel, markServerRead, reloadSettings, hasPerm, previewSeeMembers } from './lib/state.svelte.js';
-  import PreviewBar from './lib/components/PreviewBar.svelte';
+  import { ui, boot, unlockSound, copyText, staffReport, applySiteTitle, openPopout, muteRoom, roomMuted, togglePin, closeConversation, pinnedChats, developerMode, markChannelRead, deleteChannel, openVoiceRoom, catchUpVisible, confirmSwitch, cancelSwitch, canModerateMembers, guildAction, loadMembers, toast, stepTextChannel, markServerRead, reloadSettings, hasPerm } from './lib/state.svelte.js';
   import { pullSharedTheme } from './lib/look.svelte.js';
   import { answerCall, declineCall, joinVoice, toggleMute, toggleDeafen, moderateVoice, userVolume, setUserVolume } from './lib/voice.js';
   import { PERM } from './lib/format.js';
@@ -359,7 +358,6 @@
       ui.dmMenu = null;
       ui.memberMenu = null;
       ui.channelMenu = null;
-      if (ui.previewAs) ui.previewAs = { ...ui.previewAs, picker: false };
     };
     const stopMouseHistory = (e) => {
       if (e.button !== 3 && e.button !== 4) return;
@@ -387,7 +385,6 @@
       if (!inside('.member-menu') && Date.now() - (ui.memberMenu?.openedAt || 0) > 400) ui.memberMenu = null;
       if (!inside('.channel-menu')) ui.channelMenu = null;
       if (!inside('.inbox-pop') && !inside('.inbox-btn')) ui.inboxOpen = false;
-      if (!inside('.preview-bar') && ui.previewAs) ui.previewAs = { ...ui.previewAs, picker: false };
     };
     const onGesture = () => unlockSound();
     const onLink = (e) => {
@@ -463,8 +460,7 @@
     <Home />
   {/if}
 {:else}
-  {#if ui.previewAs}<PreviewBar />{/if}
-  <div class="shell" class:as-role={!!ui.previewAs} class:directory={ui.mode === 'friends' || ui.mode === 'add' || ui.mode === 'servers' || ui.mode === 'discover'} class:phone-browse={ui.phone === 'browse'} class:phone-chat={ui.phone === 'chat'} class:phone-people={ui.phone === 'people'}>
+  <div class="shell" class:directory={ui.mode === 'friends' || ui.mode === 'add' || ui.mode === 'servers' || ui.mode === 'discover'} class:phone-browse={ui.phone === 'browse'} class:phone-chat={ui.phone === 'chat'} class:phone-people={ui.phone === 'people'}>
     <Rail />
     <Sidebar />
     <main class="main">
@@ -483,7 +479,7 @@
         <Chat />
       {/if}
     </main>
-    {#if (ui.mode === 'chat' || ui.mode === 'thread') && ui.showMembers !== false && previewSeeMembers()}
+    {#if (ui.mode === 'chat' || ui.mode === 'thread') && ui.showMembers !== false && ui.seeMembers !== false}
       <Members />
     {/if}
   </div>
