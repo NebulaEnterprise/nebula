@@ -114,7 +114,6 @@
 </script>
 
 <div class="share">
-  <div class="sky" aria-hidden="true"><img src="./space.png?v=4" alt="" /></div>
   <header class="top">
     <button class="brand" type="button" onclick={goHome}>
       <img src="./logo.webp?v=3" alt="" />
@@ -170,26 +169,6 @@
     color: #f4f5f7;
     background: #05010d;
     font-family: Outfit, Segoe UI, sans-serif;
-  }
-  .sky {
-    position: absolute;
-    inset: 0;
-    overflow: hidden;
-    pointer-events: none;
-    background: #05010d;
-  }
-  .sky img {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-  .sky::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(ellipse at center, transparent 0%, rgba(5, 1, 13, 0.22) 58%, rgba(5, 1, 13, 0.62) 100%);
   }
   .top, .stage, .foot { position: relative; z-index: 1; }
   .top {
