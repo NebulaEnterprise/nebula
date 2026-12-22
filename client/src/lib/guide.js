@@ -257,8 +257,8 @@ const pages = {
     'Community Discovery',
     'Discover lists servers that turned discovery on.',
     [
-      p('Open Discover on the left rail. Search by name, or filter by All, Gaming, Anime, Music, Tech, Social, Education, or Other. Join adds you to a server you are not in. Open takes you into one you already belong to.'),
-      p('A server appears here only when its owner turns discovery on. An invite still works for a server that is hidden from Discover.'),
+      p('Open Discover on the left rail. Search by name or description, or filter by All, Gaming, Anime, Music, Tech, Social, Education, or Other. Join adds you to a server you are not in. Open takes you into one you already belong to.'),
+      p('A server appears here only when its owner turns discovery on. Owners pick tags in server settings. Gaming, Anime, Music, Tech, Social, and Education use those tabs. A custom tag shows under Other and All. An invite still works for a server that is hidden from Discover.'),
     ],
   ),
   'communities/join': doc(

@@ -415,6 +415,44 @@ export function visibleBadges(user) {
 
 export const TAG_ICONS = ['⚡', '💜', '💎', '🔥', '🌸', '💧', '💙', '🍃', '❤️', '💖', '⭐', '👑', '💀', '👻', '🌙', '☀️', '✨', '🍄', '🐾', '🎵', '🎮', '⚔️', '🛡️', '🐱', '🐰', '☁️', '🌈', '❄️', '🎃', '🦋', '🐟', '🪐', '🍀', '♥', '★', '☆', '♡', '✦'];
 
+export const DISCOVER_PRESETS = [
+  { id: 'gaming', label: 'Gaming' },
+  { id: 'anime', label: 'Anime' },
+  { id: 'music', label: 'Music' },
+  { id: 'tech', label: 'Tech' },
+  { id: 'social', label: 'Social' },
+  { id: 'education', label: 'Education' },
+];
+export const DISCOVER_PRESET_IDS = new Set(DISCOVER_PRESETS.map((row) => row.id));
+
+export function cleanDiscoverTag(value) {
+  return String(value || '')
+    .toLowerCase()
+    .replace(/[_/]+/g, ' ')
+    .replace(/[^a-z0-9 +#-]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 24);
+}
+
+export function cleanDiscoverTags(list) {
+  const source = Array.isArray(list) ? list : String(list || '').split(',');
+  const out = [];
+  for (const raw of source) {
+    const tag = cleanDiscoverTag(raw);
+    if (!tag || tag === 'all' || tag === 'other') continue;
+    if (!DISCOVER_PRESET_IDS.has(tag) && tag.length < 2) continue;
+    if (!out.includes(tag)) out.push(tag);
+    if (out.length >= 8) break;
+  }
+  return out;
+}
+
+export function discoverTagLabel(tag) {
+  const preset = DISCOVER_PRESETS.find((row) => row.id === tag);
+  return preset ? preset.label : tag;
+}
+
 export const SITE_ORIGIN = 'https://nebulaapp.space';
 
 const INVITE_SKIP = new Set(['api', 'assets', 'files', 'uploads', 'index', 'index.html', 'sw', 'sw.js', 'look', 'theme', 'invite', 'favicon.png', 'favicon.svg', 'icons.svg', 'logo.webp', 'space.jpg', 'space.png', 'voice.js', 'server.js', '404.html', 'developers', 'sdk', 'terms', 'privacy', 'guidelines', 'login', 'register', 'docs', 'preview', 'desktop', 'client', 'badges', 'fx', 'home']);

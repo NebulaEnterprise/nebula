@@ -8,7 +8,7 @@
   import Select from './Select.svelte';
   import { ui, guildAction, reloadSettings, toast, loadMembers, keepServerKey, ensureServerRoomKey, serverInvite, openServer, hasPerm, placeChannel, placeChannelIn, orderedSections } from '../state.svelte.js';
   import Events from './Events.svelte';
-  import { PERM, PERM_GROUPS, TAG_ICONS, hasBit, setBit, initial } from '../format.js';
+  import { PERM, PERM_GROUPS, TAG_ICONS, DISCOVER_PRESETS, DISCOVER_PRESET_IDS, hasBit, setBit, initial, cleanDiscoverTag, cleanDiscoverTags } from '../format.js';
   import { readSmallImage } from '../image.js';
   import { api, webhookUrl } from '../api.js';
 
@@ -16,7 +16,7 @@
   const TAG_COLORS = ['#5865f2', '#57f287', '#fee75c', '#eb459e', '#ed4245', '#f47b67', '#9b59b6', '#3498db', '#e67e22', '#1abc9c'];
   const NAV = [
     { label: 'Overview', pages: [
-      { id: 'overview', label: 'Overview', icon: Image, keys: 'profile icon banner name tag discovery description invite vanity template links rules tickets clips transfer delete hide server list' },
+      { id: 'overview', label: 'Overview', icon: Image, keys: 'profile icon banner name tag discovery description tags gaming anime music tech social education other custom invite vanity template links rules tickets clips transfer delete hide server list' },
       { id: 'theme', label: 'Theme', icon: Palette, keys: 'accent colour color tint background' },
       { id: 'channels', label: 'Channels', icon: Hash, keys: 'category reorder text voice' },
     ]},
@@ -62,7 +62,8 @@
   let assetName = $state('');
   let q = $state('');
   let navQuery = $state('');
-  let tags = $state(Array.isArray(ui.settings?.tags) ? ui.settings.tags.join(', ') : (ui.settings?.tags || ''));
+  let tagList = $state(cleanDiscoverTags(ui.settings?.tags));
+  let customTag = $state('');
   let links = $state(Array.isArray(ui.settings?.links) ? ui.settings.links.map((item) => ({ label: item.label || '', url: item.url || '' })) : []);
   let rulesId = $state(ui.settings?.rulesChannelId || '');
   let tickets = $state(!!ui.settings?.tickets);
@@ -194,7 +195,7 @@
     about = settings.about || '';
     tagline = settings.tagline || '';
     discover = settings.discover === true;
-    tags = Array.isArray(settings.tags) ? settings.tags.join(', ') : (settings.tags || '');
+    tagList = cleanDiscoverTags(settings.tags);
     links = Array.isArray(settings.links) ? settings.links.map((item) => ({ label: item.label || '', url: item.url || '' })) : [];
     rulesId = settings.rulesChannelId || '';
     tickets = !!settings.tickets;
@@ -366,11 +367,28 @@
   const liveIcon = $derived(iconTouched ? iconUrl : (s.iconUrl || ''));
   const liveBanner = $derived(bannerTouched ? bannerUrl : (s.bannerUrl || ''));
 
+  function toggleTag(id) {
+    const tag = cleanDiscoverTag(id);
+    if (!tag) return;
+    if (tagList.includes(tag)) tagList = tagList.filter((row) => row !== tag);
+    else if (tagList.length < 8) tagList = [...tagList, tag];
+  }
+
+  function addCustomTag() {
+    const tag = cleanDiscoverTag(customTag);
+    if (!tag) return;
+    if (!tagList.includes(tag) && tagList.length < 8) tagList = [...tagList, tag];
+    customTag = '';
+  }
+
+  const customTags = $derived(tagList.filter((tag) => !DISCOVER_PRESET_IDS.has(tag)));
+
   async function saveProfile() {
     const body = {
       name,
       about: String(about || '').slice(0, 1024),
       tagline: String(tagline || '').slice(0, 64),
+      tags: tagList,
       color: accent,
       theme: { accent, tint: '' },
     };
@@ -760,9 +778,29 @@
             </div>
             <label class="srv-desc">
               <span>Description <em>{about.length}/1024</em></span>
-              <small>Tell members what your server is about.</small>
+              <small>Tell members what your server is about. This shows on Discover.</small>
               <textarea bind:value={about} maxlength="1024" rows="4" placeholder="A community on Nebula."></textarea>
             </label>
+            <section class="srv-tags">
+              <span>Discover tags <em>{tagList.length}/8</em></span>
+              <small>Pick Gaming, Anime, Music, and the rest, or add your own. Custom tags show under Other and All.</small>
+              <div class="disc-tags">
+                {#each DISCOVER_PRESETS as row}
+                  <button type="button" class:on={tagList.includes(row.id)} onclick={() => toggleTag(row.id)}>{row.label}</button>
+                {/each}
+              </div>
+              {#if customTags.length}
+                <div class="disc-custom">
+                  {#each customTags as tag}
+                    <button type="button" onclick={() => toggleTag(tag)}>{tag} <X size={12} /></button>
+                  {/each}
+                </div>
+              {/if}
+              <div class="gset-inline disc-add">
+                <input bind:value={customTag} maxlength="24" placeholder="Add your own tag" onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCustomTag(); } }} />
+                <button type="button" class="btn" onclick={addCustomTag} disabled={!cleanDiscoverTag(customTag) || tagList.length >= 8}>Add tag</button>
+              </div>
+            </section>
             <section class="srv-hide">
               <i class="shield"><Shield size={18} /></i>
               <div>
@@ -815,17 +853,6 @@
             {:else}
               <p class="hint">This server needs 5 members before it can have a tag. It has {s.memberCount || 0}.</p>
             {/if}
-          </section>
-
-          <section class="gset-card">
-            <h3>Discovery</h3>
-            <p class="hint">Tags help people find this server when Hide server is off. It is listed once you have 5 members (you have {s.memberCount || 0}).</p>
-            <div class="field"><label>Tags</label>
-              <div class="gset-inline">
-                <input bind:value={tags} maxlength="80" placeholder="Up to 5, comma-separated: gaming, music, art" />
-                <button type="button" class="btn brand" onclick={() => run(() => guildAction({ type: 'settings', tags: tags.split(',').map((item) => item.trim()).filter(Boolean).slice(0, 5) }))}>Save</button>
-              </div>
-            </div>
           </section>
 
           <p class="gset-kicker">Invites and sharing</p>

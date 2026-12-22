@@ -4201,7 +4201,7 @@ html.paint-mention .mention {
 }
 .pop-grid small { padding: 0; }
 .pop-grid button {
-  margin-top: 8px; width: 100%; border-radius: 12px; background: #7c4dff; color: #fff; font-weight: 700; padding: 8px;
+  margin-top: auto; width: 100%; border-radius: 12px; background: #7c4dff; color: #fff; font-weight: 700; padding: 8px;
 }
 .hub-mini.lg { flex: 0 0 54px; width: 54px; height: 54px; margin-bottom: 6px; border-radius: 50%; }
 .discover-side { background: transparent; padding: 18px 16px; gap: 14px; align-items: stretch; text-align: left; }
@@ -4331,7 +4331,7 @@ html.paint-mention .mention {
 .gset-chan img { width: 36px; height: 36px; object-fit: contain; }
 .srv-profile { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
 .srv-media { display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 12px; }
-.srv-media-card, .srv-fields label, .srv-desc, .srv-hide {
+.srv-media-card, .srv-fields label, .srv-desc, .srv-tags, .srv-hide {
   background: rgba(0, 0, 0, 0.28);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 16px;
@@ -4359,17 +4359,34 @@ html.paint-mention .mention {
 .srv-remove { background: none; border: 0; padding: 0; color: #ddd4ea; font-weight: 650; }
 .srv-remove:hover { color: #fff; }
 .srv-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.srv-fields label, .srv-desc { display: flex; flex-direction: column; gap: 8px; padding: 14px; min-width: 0; }
-.srv-fields label > span, .srv-desc > span {
+.srv-fields label, .srv-desc, .srv-tags { display: flex; flex-direction: column; gap: 8px; padding: 14px; min-width: 0; }
+.srv-fields label > span, .srv-desc > span, .srv-tags > span {
   display: flex; align-items: center; gap: 6px; font-weight: 750; color: #fff;
 }
-.srv-fields label > span em, .srv-desc > span em {
+.srv-fields label > span em, .srv-desc > span em, .srv-tags > span em {
   margin-left: auto; color: var(--faint); font-style: normal; font-size: 12px; font-weight: 650;
 }
 .srv-opt { color: var(--faint); font-style: normal; font-weight: 600; }
 .srv-fields svg, .srv-desc svg { color: var(--faint); flex-shrink: 0; }
-.srv-desc small { color: var(--muted); font-size: 13px; }
+.srv-desc small, .srv-tags small { color: var(--muted); font-size: 13px; }
 .srv-desc textarea { min-height: 112px; }
+.disc-tags, .disc-custom { display: flex; flex-wrap: wrap; gap: 8px; }
+.disc-tags button, .disc-custom button {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 7px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); color: inherit; font-weight: 650;
+}
+.disc-tags button.on { background: #7c4dff; color: #fff; }
+.disc-custom button { background: #2d1c48; color: #d8c6ff; }
+.disc-add { margin: 0; }
+.pop-about {
+  margin: 2px 0 0; color: #c8bdd8; font-size: 13px; line-height: 1.35;
+  display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.pop-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.pop-tags em {
+  font-style: normal; font-size: 11px; font-weight: 650;
+  padding: 3px 8px; border-radius: 999px; background: #2d1c48; color: #d8c6ff;
+}
 .srv-hide { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
 .srv-hide .shield {
   width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0;

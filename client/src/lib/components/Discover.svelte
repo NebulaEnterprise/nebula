@@ -2,6 +2,7 @@
   import { ChevronLeft, Compass, Flame, Gamepad2, GraduationCap, LayoutGrid, Music, Plus, Search, Star, Users } from '@lucide/svelte';
   import { ui, openServer } from '../state.svelte.js';
   import { memberLine, serverFace } from '../serverface.js';
+  import { DISCOVER_PRESET_IDS, cleanDiscoverTags, discoverTagLabel } from '../format.js';
   import { api, primeMedia } from '../api.js';
   import Photo from './Photo.svelte';
 
@@ -40,20 +41,27 @@
     ['education', 'Education', GraduationCap],
     ['other', 'Other', Plus],
   ];
-  const words = ['gaming', 'anime', 'music', 'tech', 'social', 'education'];
-
   function blob(server) {
     return ((server.name || '') + ' ' + (server.tagline || '') + ' ' + (server.about || '') + ' ' + (server.topic || '')).toLowerCase();
+  }
+
+  function tagsOf(server) {
+    return cleanDiscoverTags(server?.tags);
+  }
+
+  function blurb(server) {
+    return String(server?.about || server?.tagline || '').replace(/\s+/g, ' ').trim();
   }
 
   const list = $derived.by(() => {
     const query = q.trim().toLowerCase();
     return listed.filter((server) => {
-      const text = blob(server);
+      const tags = tagsOf(server);
+      const text = blob(server) + ' ' + tags.join(' ');
       if (query && !text.includes(query) && !(server.name || '').toLowerCase().includes(query)) return false;
       if (cat === 'all') return true;
-      if (cat === 'other') return !words.some((word) => text.includes(word));
-      return text.includes(cat);
+      if (cat === 'other') return !tags.some((tag) => DISCOVER_PRESET_IDS.has(tag));
+      return tags.includes(cat);
     });
   });
 
@@ -110,6 +118,14 @@
                 {#if face.image}<Photo url={face.image} fill />{:else}{face.mark}{/if}
               </span>
               <strong>{server.name}</strong>
+              {#if blurb(server)}<p class="pop-about">{blurb(server)}</p>{/if}
+              {#if tagsOf(server).length}
+                <div class="pop-tags">
+                  {#each tagsOf(server).slice(0, 4) as tag}
+                    <em>{discoverTagLabel(tag)}</em>
+                  {/each}
+                </div>
+              {/if}
               <small>{memberLine(server) || 'A server you are in'}</small>
               <button type="button" onclick={() => joinListed(server)}>{(ui.servers || []).some((row) => row.id === server.id) ? 'Open' : 'Join'}</button>
             </article>

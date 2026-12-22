@@ -1673,6 +1673,7 @@ function hydrateGuild(g) {
   if (g.iconUrl == null) { g.iconUrl = ''; changed = true; }
   if (g.bannerUrl == null) { g.bannerUrl = ''; changed = true; }
   if (g.tagline == null) { g.tagline = ''; changed = true; }
+  if (!Array.isArray(g.tags)) { g.tags = []; changed = true; }
   if (!g.lockedUntil) g.lockedUntil = 0;
   if (!Array.isArray(g.webhooks)) { g.webhooks = []; changed = true; }
   if (!Array.isArray(g.links)) { g.links = []; changed = true; }
@@ -1719,7 +1720,27 @@ function slugChannel(name) {
 }
 
 const TAG_ICONS = ['⚡', '💜', '💎', '🔥', '🌸', '💧', '💙', '🍃', '❤️', '💖', '⭐', '👑', '💀', '👻', '🌙', '☀️', '✨', '🍄', '🐾', '🎵', '🎮', '⚔️', '🛡️', '🐱', '🐰', '☁️', '🌈', '❄️', '🎃', '🦋', '🐟', '🪐', '🍀', '♥', '★', '☆', '♡', '✦'];
+const DISCOVER_PRESETS = new Set(['gaming', 'anime', 'music', 'tech', 'social', 'education']);
 const RESERVED_LINKS = new Set(['api', 'invite', 'assets', 'files', 'uploads', 'index', 'nebula', 'sw', 'terms', 'privacy', 'guidelines', 'login', 'register', 'developers', 'sdk', 'docs']);
+
+function cleanDiscoverTags(list) {
+  const source = Array.isArray(list) ? list : String(list || '').split(',');
+  const out = [];
+  for (const raw of source) {
+    const tag = String(raw || '')
+      .toLowerCase()
+      .replace(/[_/]+/g, ' ')
+      .replace(/[^a-z0-9 +#-]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 24);
+    if (!tag || tag === 'all' || tag === 'other') continue;
+    if (!DISCOVER_PRESETS.has(tag) && tag.length < 2) continue;
+    if (!out.includes(tag)) out.push(tag);
+    if (out.length >= 8) break;
+  }
+  return out;
+}
 
 function memberCount(g) {
   return Object.keys((g && g.members) || {}).length;
@@ -1948,6 +1969,7 @@ function publicServer(g, user) {
     iconUrl: g.iconUrl || '',
     tagline: g.tagline || '',
     about: g.about || '',
+    tags: Array.isArray(g.tags) ? g.tags : [],
     owner: user ? isOwner(g, user) : false,
     permissions: user ? basePerms(g, user) : 0,
     discover: listed,
@@ -5867,6 +5889,7 @@ app.get('/api/channels', auth, (req, res) => {
     onboarding: (g.onboarding && g.onboarding.enabled && g.members[req.user.id] && g.members[req.user.id].onboarded === false) ? g.onboarding : null,
     showLobby: !!g.showLobby,
     about: g.about || '',
+    tags: Array.isArray(g.tags) ? g.tags : [],
     links: Array.isArray(g.links) ? g.links : [],
     hideMembers: !!g.hideMembers,
     seeMembers: canSeeMemberList(g, req.user),
@@ -8145,6 +8168,7 @@ function settingsView(g, user) {
     memberCount: memberCount(g),
     canCustomize: canCustomize(g),
     about: g.about || '',
+    tags: Array.isArray(g.tags) ? g.tags : [],
     showLobby: !!g.showLobby,
     links: Array.isArray(g.links) ? g.links : [],
     hideMembers: !!g.hideMembers,
@@ -8289,6 +8313,7 @@ app.post('/api/servers/:id/action', auth, (req, res) => {
       }
     }
     if (b.about != null) g.about = clip(b.about, 1024);
+    if (b.tags != null) g.tags = cleanDiscoverTags(b.tags);
     if (b.showLobby != null) g.showLobby = !!b.showLobby;
     if (Array.isArray(b.links)) {
       g.links = b.links.slice(0, 8).map((item) => ({
