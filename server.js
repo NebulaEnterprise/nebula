@@ -4009,12 +4009,16 @@ function cleanNameColors(input) {
   return out;
 }
 
+function usernameHasPeriod(name) {
+  return String(name || '').replace(/^@+/, '').includes('.');
+}
+
 function normalizeUsername(name) {
   return String(name || '')
     .trim()
     .replace(/^@+/, '')
     .toLowerCase()
-    .replace(/[^a-z0-9._]/g, '')
+    .replace(/[^a-z0-9_]/g, '')
     .slice(0, 32);
 }
 
@@ -4149,7 +4153,8 @@ app.post('/api/auth/request-code', async (req, res) => {
   if (!email || !username || !password) {
     return res.status(400).json({ error: 'email, username, and password required' });
   }
-  const cleanUser = String(username).trim().toLowerCase().replace(/[^a-z0-9._]/g, '').slice(0, 32);
+  if (usernameHasPeriod(username)) return res.status(400).json({ error: 'Usernames cannot include a period' });
+  const cleanUser = normalizeUsername(username);
   const cleanEmail = String(email).trim().toLowerCase();
   if (cleanUser.length < 1) return res.status(400).json({ error: 'Username required' });
   if (reservedUsername(cleanUser)) return res.status(400).json({ error: 'That username is reserved' });
@@ -4341,6 +4346,11 @@ app.post('/api/auth/verify', (req, res) => {
   }
   if (String(code).trim() !== entry.code) {
     return res.status(400).json({ error: 'Invalid code' });
+  }
+  if (usernameHasPeriod(entry.username)) {
+    delete codes[found[0]];
+    save(CODES_FILE, codes);
+    return res.status(400).json({ error: 'Usernames cannot include a period' });
   }
   entry.codeId = found[0];
   res.json(createAccount(entry, req));
@@ -5391,6 +5401,7 @@ app.post('/api/seen', auth, (req, res) => {
 });
 
 app.get('/api/username-available', auth, (req, res) => {
+  if (usernameHasPeriod(req.query.name)) return res.json({ ok: true, username: '', available: false, reason: 'period' });
   const clean = normalizeUsername(req.query.name);
   if (!clean) return res.json({ ok: true, username: '', available: false, reason: 'invalid' });
   if (usernameKey(req.user.username) === clean) return res.json({ ok: true, username: clean, available: true, reason: 'yours' });
@@ -5415,6 +5426,7 @@ app.patch('/api/me', auth, (req, res) => {
   }
 
   if (username !== undefined) {
+    if (usernameHasPeriod(username)) return res.status(400).json({ error: 'Usernames cannot include a period' });
     const clean = normalizeUsername(username);
     if (clean.length < 1) return res.status(400).json({ error: 'Username required' });
     if (reservedUsername(clean)) return res.status(400).json({ error: 'That username is reserved' });
@@ -6996,9 +7008,13 @@ app.post('/api/friends/request', auth, (req, res) => {
   if (uid != null && String(uid).trim() !== '') {
     target = Object.values(users).find((u) => String(u.uid) === String(uid).trim());
   } else if (username) {
+    const folded = String(username).trim().replace(/^@+/, '').toLowerCase();
     const clean = normalizeUsername(username);
-    if (!clean) return res.status(400).json({ error: 'Invalid username' });
-    target = Object.values(users).find((u) => u && usernameKey(u.username) === clean);
+    target = Object.values(users).find((u) => u && (
+      String(u.username || '').toLowerCase() === folded
+      || (clean && usernameKey(u.username) === clean)
+    ));
+    if (!folded && !clean) return res.status(400).json({ error: 'Invalid username' });
   } else {
     return res.status(400).json({ error: 'Provide username or uid' });
   }
@@ -8796,6 +8812,7 @@ function spareUsername(user) {
 }
 
 function applyStaffUsername(user, raw) {
+  if (usernameHasPeriod(raw)) return 'Usernames cannot include a period';
   const clean = normalizeUsername(raw);
   if (!clean) return 'Username required';
   if (reservedUsername(clean)) return 'That username is reserved';
@@ -9222,10 +9239,16 @@ app.get('/api/online', (req, res) => {
 });
 
 app.get('/api/public/profile/:name', (req, res) => {
-  const name = usernameKey(req.params.name);
+  const raw = String(req.params.name || '').trim().replace(/^@+/, '');
+  const name = usernameKey(raw);
+  const folded = raw.toLowerCase();
   res.set('Cache-Control', 'no-store');
-  if (!name) return res.status(404).json({ error: 'User not found' });
-  const user = Object.values(users).find((row) => row && !row.deleted && !row.disabled && !row.globalBan && usernameKey(row.username) === name);
+  const user = Object.values(users).find((row) => {
+    if (!row || row.deleted || row.disabled || row.globalBan) return false;
+    const stored = String(row.username || '').toLowerCase();
+    if (stored && stored === folded) return true;
+    return !!(name && usernameKey(row.username) === name);
+  });
   if (!user) return res.status(404).json({ error: 'User not found' });
   res.json({
     ok: true,
@@ -10154,7 +10177,7 @@ function makeBotToken() {
 }
 
 function botUsername(name, selfId) {
-  let base = String(name || '').toLowerCase().replace(/[^a-z0-9._]/g, '').slice(0, 24);
+  let base = String(name || '').toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 24);
   if (!/^[a-z]/.test(base)) base = ('bot' + base).slice(0, 24);
   if (base.length < 2) base = 'bot';
   let candidate = base;

@@ -126,7 +126,7 @@
   let nameSlot = $state(0);
 
   function cleanName(value) {
-    return String(value || '').trim().toLowerCase().replace(/[^a-z0-9._]/g, '').slice(0, 32);
+    return String(value || '').trim().toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 32);
   }
 
   const nameMessage = $derived(
@@ -134,7 +134,8 @@
     : nameStatus === 'taken' ? t('That username is taken.')
     : nameStatus === 'yours' ? t('This is your current username.')
     : nameStatus === 'checking' ? t('Checking that username…')
-    : nameStatus === 'invalid' ? t('Use letters, numbers, dots, or underscores.')
+    : nameStatus === 'period' ? t('Usernames cannot include a period.')
+    : nameStatus === 'invalid' ? t('Use letters, numbers, or underscores.')
     : nameStatus === 'reserved' ? t('That username is reserved.')
     : ''
   );
@@ -170,9 +171,11 @@
 
   async function saveUsername() {
     const username = cleanName(draftUser);
+    if (String(draftUser || '').includes('.')) return toast(t('Usernames cannot include a period.'));
     if (!username) return toast(t('Username required'));
     if (nameStatus === 'taken') return toast(t('That username is taken'));
     if (nameStatus === 'reserved') return toast(t('That username is reserved'));
+    if (nameStatus === 'period' || nameStatus === 'invalid') return toast(t('Use letters, numbers, or underscores.'));
     if (nameStatus === 'checking') return;
     accountBusy = true;
     try {
@@ -283,6 +286,10 @@
     const typed = draftUser;
     const clean = cleanName(typed);
     nameClean = clean;
+    if (String(typed || '').includes('.')) {
+      nameStatus = 'period';
+      return;
+    }
     if (!clean) {
       nameStatus = 'invalid';
       return;
@@ -1776,17 +1783,17 @@
         </div>
         {#if accountDialog === 'username'}
           <p class="hint">{t('This is the name people use to find you.')}</p>
-          <div class="field name-check" class:ok={nameStatus === 'available' || nameStatus === 'yours'} class:bad={nameStatus === 'taken' || nameStatus === 'invalid' || nameStatus === 'reserved'}>
+          <div class="field name-check" class:ok={nameStatus === 'available' || nameStatus === 'yours'} class:bad={nameStatus === 'taken' || nameStatus === 'invalid' || nameStatus === 'period' || nameStatus === 'reserved'}>
             <label>{t('Username')}</label>
             <div class="name-field">
               <input bind:value={draftUser} maxlength="32" autocomplete="off" spellcheck="false" />
               {#if nameStatus === 'available' || nameStatus === 'yours'}
                 <span class="name-mark ok" aria-label={t('Available')}><Check size={14} strokeWidth={3} /></span>
-              {:else if nameStatus === 'taken' || nameStatus === 'invalid' || nameStatus === 'reserved'}
+              {:else if nameStatus === 'taken' || nameStatus === 'invalid' || nameStatus === 'period' || nameStatus === 'reserved'}
                 <span class="name-mark bad" aria-label={t('Unavailable')}><X size={14} strokeWidth={3} /></span>
               {/if}
             </div>
-            {#if nameMessage}<p class="name-status" class:ok={nameStatus === 'available' || nameStatus === 'yours'} class:bad={nameStatus === 'taken' || nameStatus === 'invalid' || nameStatus === 'reserved'}>{nameMessage}</p>{/if}
+            {#if nameMessage}<p class="name-status" class:ok={nameStatus === 'available' || nameStatus === 'yours'} class:bad={nameStatus === 'taken' || nameStatus === 'invalid' || nameStatus === 'period' || nameStatus === 'reserved'}>{nameMessage}</p>{/if}
           </div>
           <div class="modify-actions">
             <button type="button" class="btn" onclick={() => (accountDialog = '')}>{t('Cancel')}</button>
