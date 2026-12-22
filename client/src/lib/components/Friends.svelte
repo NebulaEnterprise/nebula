@@ -1,5 +1,5 @@
 <script>
-  import { Ban, ChevronLeft, Clock, Gamepad2, MessageSquare, MoreHorizontal, Search, Server, User, UserPlus, Users, Check, X } from '@lucide/svelte';
+  import { AtSign, Ban, ChevronLeft, Circle, Clock, Gamepad2, MessageSquare, MoreHorizontal, Search, Smile, Tags, User, UserPlus, Users, Check, X } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
   import NameExtras from './NameExtras.svelte';
@@ -9,6 +9,7 @@
   import DevBadge from './DevBadge.svelte';
   import SongButton from './SongButton.svelte';
   import ProfileEffect from './ProfileEffect.svelte';
+  import ProfileFacts from './ProfileFacts.svelte';
   import { ui, nowClock, showFriends, showAddFriend, openDm, openPopout, peekProfile, friendAct, toast, relation } from '../state.svelte.js';
   import { seenPhrase, countsAsOnline, presenceDot, profileSeen } from '../seen.js';
   import { playingName, shortBio, visibleBadges, bannerFocus } from '../format.js';
@@ -40,9 +41,8 @@
   });
 
   const picked = $derived.by(() => {
-    if (adding) return null;
-    const rows = list || [];
-    return rows.find((u) => String(u.id) === String(pickId)) || rows[0] || null;
+    if (adding || !pickId) return null;
+    return (list || []).find((u) => String(u.id) === String(pickId)) || null;
   });
 
   $effect(() => {
@@ -57,12 +57,19 @@
     });
   });
 
-  const showSide = $derived(!adding);
+  const showSide = $derived(!!card && !adding);
   const shades = $derived(Array.isArray(card?.profileColors) && card.profileColors.length >= 2 ? card.profileColors : ['#7c3aed', '#c084fc']);
   const skin = $derived(['solid', 'glow', 'rainbow'].includes(card?.profileStyle) ? card.profileStyle : 'gradient');
   const rel = $derived(card ? relation(card.id) : 'none');
   const statusName = { online: 'Online', idle: 'Idle', dnd: 'Do not disturb', offline: 'Offline' };
   const statusColor = { online: '#3ecf8e', idle: '#f0b429', dnd: '#f06a6a', offline: '#8b8e98' };
+
+  function joinedLabel(value) {
+    if (!value) return '—';
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return '—';
+    return d.toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' });
+  }
 
   async function add() {
     const raw = name.trim();
@@ -112,7 +119,7 @@
   }
 </script>
 
-<div class="pal" class:add-only={adding}>
+<div class="pal" class:add-only={adding || !showSide}>
   <header class="pal-top">
     <button type="button" class="phone-back" title="Back" onclick={() => (ui.phone = 'browse')}><ChevronLeft size={22} /></button>
     <div>
@@ -293,71 +300,73 @@
   {/if}
 </div>
 {#if showSide}
+  {@const person = card}
   <aside class="pal-side">
-    {#if card}
-      {@const person = card}
-      <div class="pal-card profile-card skin-{skin}" style="--shade-a:{shades[0]};--shade-b:{shades[1]}">
-        {#if person.profileEffect}<ProfileEffect kind={person.profileEffect} />{/if}
-        <div class="pop-banner" style="background:{person.bannerColor || person.accentColor || shades[0]}">
-          {#if person.bannerUrl}
-            <Photo url={person.bannerUrl} fill pan focus={bannerFocus(person)} />
-          {/if}
-        </div>
-        <div class="pop-body">
-          <div class="profile-hero">
-            <div class="profile-face">
-              <div class="song-av">
-                <div class="pop-av profile-av" style="background:{person.avatarColor || shades[0]}">
-                  {#if person.avatarUrl}<Photo url={person.avatarUrl} />{:else}{(person.displayName || person.username || '?').charAt(0).toUpperCase()}{/if}
-                </div>
-                <SongButton file={person.songFile} start={person.songStart} />
+    <div class="pal-card profile-card skin-{skin}" style="--shade-a:{shades[0]};--shade-b:{shades[1]}">
+      {#if person.profileEffect}<ProfileEffect kind={person.profileEffect} />{/if}
+      <div class="pop-banner" style="background:{person.bannerColor || person.accentColor || 'var(--brand)'}">
+        {#if person.bannerUrl}
+          <Photo url={person.bannerUrl} fill pan focus={bannerFocus(person)} />
+        {/if}
+        {#if rel !== 'self'}
+          <div class="pop-actions">
+            <button class="pop-msg" title="Message" onclick={() => openDm(person)}><MessageSquare size={16} /></button>
+            <button class="pop-more" title="More" onclick={() => openPopout(person)}><MoreHorizontal size={14} /></button>
+          </div>
+        {/if}
+      </div>
+      <div class="pop-body">
+        <div class="profile-hero">
+          <div class="profile-face">
+            <div class="song-av">
+              <div class="pop-av profile-av" style="background:{person.avatarColor || 'var(--brand)'}">
+                {#if person.avatarUrl}<Photo url={person.avatarUrl} />{:else}{(person.displayName || person.username || '?').charAt(0).toUpperCase()}{/if}
               </div>
-              <i class="profile-dot" style="background:{statusColor[presenceDot(person, nowClock.t)] || statusColor.offline}"></i>
-              {#if playingName(person)}
-                <div class="bio-bubble"><span>Playing {playingName(person)}</span></div>
-              {:else if shortBio(person.bio)}
-                <div class="bio-bubble"><span>{shortBio(person.bio)}</span></div>
-              {/if}
+              <SongButton file={person.songFile} start={person.songStart} />
             </div>
-            <h3><Name user={person} />{#if person.bot}<span class="bot-tag">BOT</span>{/if}</h3>
-            <div class="profile-idline">
-              <p class="handle"><span>@{person.username}</span></p>
-              <span class="profile-badges">
-                {#if visibleBadges(person).includes('early')}<MoonBadge />{/if}
-                {#if visibleBadges(person).includes('staff')}<StaffBadge rank={person.staff} />{/if}
-                {#if visibleBadges(person).includes('developer')}<DevBadge on={true} />{/if}
-              </span>
-            </div>
+            <i class="profile-dot" style="background:{statusColor[person.status] || statusColor.offline}"></i>
             {#if playingName(person)}
-              <p class="profile-status playing"><Gamepad2 size={14} /> Playing {playingName(person)}</p>
-            {:else}
-              <p class="profile-status">{person.customStatus || statusName[presenceDot(person, nowClock.t)] || profileSeen(person, nowClock.t)}</p>
+              <div class="bio-bubble"><span>Playing {playingName(person)}</span></div>
+            {:else if shortBio(person.bio)}
+              <div class="bio-bubble"><span>{shortBio(person.bio)}</span></div>
             {/if}
           </div>
-          <section class="profile-panel">
-            <div class="profile-row"><span><Server size={14} /> Mutual Servers</span><strong>{person.mutualServers ?? '—'}</strong></div>
-            <div class="profile-row"><span><Users size={14} /> Mutual Friends</span><strong>{person.mutualFriends ?? '—'}</strong></div>
-          </section>
-        </div>
-        <div class="pal-acts">
-          {#if rel === 'friends' || rel === 'none' || rel === 'outgoing'}
-            <button type="button" class="pal-act" onclick={() => openDm(person)}><MessageSquare size={16} /> Send Message</button>
-          {/if}
-          <button type="button" class="pal-act ghost" onclick={() => openPopout(person)}><User size={16} /> View Profile</button>
-          {#if rel === 'friends'}
-            <button type="button" class="pal-act danger" onclick={() => friendAct('block', { userId: person.id })}><Ban size={16} /> Block</button>
-          {:else if rel === 'blocked'}
-            <button type="button" class="pal-act" onclick={() => friendAct('unblock', { userId: person.id })}>Unblock</button>
-          {:else if rel === 'none'}
-            <button type="button" class="pal-act" onclick={() => requestUser(person)}>Add friend</button>
+          <h3><Name user={person} />{#if person.bot}<span class="bot-tag">BOT</span>{/if}</h3>
+          <div class="profile-idline">
+            <p class="handle"><span>@{person.username}</span></p>
+            <span class="profile-badges">
+              {#if visibleBadges(person).includes('early')}<MoonBadge />{/if}
+              {#if visibleBadges(person).includes('staff')}<StaffBadge rank={person.staff} />{/if}
+              {#if visibleBadges(person).includes('developer')}<DevBadge on={true} />{/if}
+            </span>
+          </div>
+          {#if playingName(person)}
+            <p class="profile-status playing"><Gamepad2 size={14} /> Playing {playingName(person)}</p>
+          {:else if person.aboutMe}
+            <p class="profile-status">{person.aboutMe}</p>
           {/if}
         </div>
+        <section class="profile-panel">
+          <div class="profile-row"><span><User size={14} /> Display name</span><strong>{person.displayName || person.username}</strong></div>
+          <div class="profile-row"><span><AtSign size={14} /> Username</span><strong>@{person.username}</strong></div>
+          {#if (person.aliases || []).length}
+            <div class="profile-row alias-row"><span><Tags size={14} /> Aliases</span><strong class="alias-names">@{person.aliases.join(', @')}</strong></div>
+          {/if}
+          {#if String(person.pronouns || '').trim()}
+            <div class="profile-row"><span><Smile size={14} /> Pronouns</span><strong>{person.pronouns}</strong></div>
+          {/if}
+        </section>
+        <ProfileFacts birthday={person.birthday} showZodiac={person.showZodiac !== false} location={person.location} languages={person.languages} website={person.website} occupation={person.occupation} relationship={person.relationship} />
+        <section class="profile-panel">
+          <div class="profile-row"><span><Clock size={14} /> Last seen</span><strong>{profileSeen(person, nowClock.t)}</strong></div>
+          <div class="profile-row"><span><Circle size={14} /> Online status</span><strong><i style="background:{statusColor[person.status] || statusColor.offline}"></i>{statusName[person.status] || 'Offline'}</strong></div>
+        </section>
+        <div class="pop-meta">
+          <div><span>Member since</span><strong>{joinedLabel(person.createdAt)}</strong></div>
+          <div><span>User id</span><strong>{person.uid != null ? '#' + person.uid : '—'}</strong></div>
+        </div>
       </div>
-    {:else}
-      <div class="pal-card pal-card-empty">
-        <p class="hint">Pick a friend to see their profile.</p>
-      </div>
-    {/if}
+    </div>
   </aside>
 {/if}
   </div>
