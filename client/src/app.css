@@ -4539,8 +4539,21 @@ html.desktop-frame .hub-call { top: auto; bottom: 16px; }
   background: none; border: 0; color: #fff; text-align: left; padding: 0;
 }
 .srv-copy { min-width: 0; }
-.srv-copy strong, .srv-act strong {
-  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+.srv-copy strong, .srv-act strong, .srv-pop-head strong {
+  display: flex; align-items: center; gap: 6px;
+  min-width: 0; overflow: hidden; white-space: nowrap;
+}
+.srv-copy strong span, .srv-act strong span, .srv-pop-head strong span {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis;
+}
+.gold-star {
+  color: #f5c542 !important;
+  fill: #f5c542 !important;
+  flex-shrink: 0;
+}
+.srv-filters button.on .gold-star {
+  color: #f5c542 !important;
+  fill: #f5c542 !important;
 }
 .srv-copy small, .srv-act small, .srv-stats em {
   color: #c8bdd8; font-style: normal; font-size: 13px;

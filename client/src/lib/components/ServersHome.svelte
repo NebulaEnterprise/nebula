@@ -170,7 +170,7 @@
       </label>
       <div class="srv-filters">
         <button type="button" class:on={filter === 'all'} onclick={() => (filter = 'all')}><Plus size={14} /> All</button>
-        <button type="button" class:on={filter === 'favorites'} onclick={() => (filter = 'favorites')}><Star size={14} /> Favorites</button>
+        <button type="button" class:on={filter === 'favorites'} onclick={() => (filter = 'favorites')}><Star size={14} class="gold-star" color="#f5c542" fill="#f5c542" /> Favorites</button>
         <button type="button" class:on={filter === 'online'} onclick={() => (filter = 'online')}><i class="srv-dot"></i> Online</button>
         <button type="button" class:on={filter === 'active'} onclick={() => (filter = 'active')}><Activity size={14} /> Most Active</button>
       </div>
@@ -189,7 +189,10 @@
                   {#if face.image}<Photo url={face.image} fill />{:else}{face.mark}{/if}
                 </span>
                 <span class="srv-copy">
-                  <strong>{server.name}</strong>
+                  <strong>
+                    <span>{server.name}</span>
+                    {#if isFavoriteServer(server.id)}<Star size={13} class="gold-star" color="#f5c542" fill="#f5c542" />{/if}
+                  </strong>
                   <small>{serverBlurb(server) || (server.official ? 'Official Nebula Server' : 'A community on Nebula.')}</small>
                 </span>
               </button>
@@ -225,7 +228,10 @@
               {#if face.image}<Photo url={face.image} fill />{:else}{face.mark}{/if}
             </span>
             <span>
-              <strong>{row.name}</strong>
+              <strong>
+                <span>{row.name}</span>
+                {#if row.serverId && isFavoriteServer(row.serverId)}<Star size={12} class="gold-star" color="#f5c542" fill="#f5c542" />{/if}
+              </strong>
               <small>{row.line}</small>
             </span>
           </button>
@@ -254,7 +260,10 @@
           <span class="hub-mini" style="--srv:{face.color}">
             {#if face.image}<Photo url={face.image} fill />{:else}{face.mark}{/if}
           </span>
-          <strong>{moreServer.name}</strong>
+          <strong>
+            <span>{moreServer.name}</span>
+            {#if isFavoriteServer(moreServer.id)}<Star size={13} class="gold-star" color="#f5c542" fill="#f5c542" />{/if}
+          </strong>
         </div>
         <button type="button" onclick={() => openMenu(moreServer, 'open')}>Open</button>
         <button type="button" onclick={() => openMenu(moreServer, 'favorite')}>{isFavoriteServer(moreServer.id) ? 'Remove favorite' : 'Favorite'}</button>
