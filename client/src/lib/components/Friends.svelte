@@ -33,11 +33,27 @@
 
   const adding = $derived(ui.mode === 'add');
   const list = $derived.by(() => {
-    let rows = ui.friendsTab === 'blocked' ? ui.blocked : ui.friendsTab === 'suggested' ? ui.suggested : ui.friends;
-    if (ui.friendsTab === 'online') rows = rows.filter((u) => countsAsOnline(u, nowClock.t));
+    let rows = [];
+    if (ui.friendsTab === 'blocked') rows = ui.blocked || [];
+    else if (ui.friendsTab === 'suggested') rows = ui.suggested || [];
+    else if (ui.friendsTab === 'pending') rows = [...(ui.incoming || []), ...(ui.outgoing || [])];
+    else {
+      rows = ui.friends || [];
+      if (ui.friendsTab === 'online') rows = rows.filter((u) => countsAsOnline(u, nowClock.t));
+    }
     const query = q.trim().toLowerCase();
     if (query && !adding) rows = rows.filter((u) => ((u.username || '') + ' ' + (u.displayName || '')).toLowerCase().includes(query));
     return rows;
+  });
+
+  let seenTab = $state('');
+  $effect(() => {
+    const tab = ui.friendsTab || '';
+    if (seenTab === tab) return;
+    seenTab = tab;
+    pickId = '';
+    card = null;
+    moreId = '';
   });
 
   const picked = $derived.by(() => {
@@ -227,8 +243,8 @@
         {/if}
       {:else if ui.friendsTab === 'pending'}
         {#each ui.incoming as u (u.id)}
-          <div class="pal-row">
-            <button type="button" class="pal-open" onclick={() => openPopout(u)}>
+          <div class="pal-row" class:on={picked?.id === u.id}>
+            <button type="button" class="pal-open" onclick={() => pick(u)}>
               <i class="pal-dot {presenceDot(u, nowClock.t)}"></i>
               <Avatar user={u} size={44} dot={false} />
               <span class="pal-copy">
@@ -243,8 +259,8 @@
           </div>
         {/each}
         {#each ui.outgoing as u (u.id)}
-          <div class="pal-row">
-            <button type="button" class="pal-open" onclick={() => openPopout(u)}>
+          <div class="pal-row" class:on={picked?.id === u.id}>
+            <button type="button" class="pal-open" onclick={() => pick(u)}>
               <i class="pal-dot {presenceDot(u, nowClock.t)}"></i>
               <Avatar user={u} size={44} dot={false} />
               <span class="pal-copy">

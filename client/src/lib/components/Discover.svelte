@@ -130,7 +130,7 @@
                   {#if face.image}<Photo url={face.image} fill />{:else}{face.mark}{/if}
                 </span>
                 <span>
-                  <strong>{server.name}{#if server.official} <BadgeCheck size={14} />{/if}</strong>
+                  <strong>{server.name}{#if server.official} <BadgeCheck size={14} class="official-check" color="#4da3ff" />{/if}</strong>
                   <small><i class="srv-dot"></i> {memberLine(server) || 'A community on Nebula'}</small>
                 </span>
               </span>
@@ -173,7 +173,7 @@
                     {#if face.image}<Photo url={face.image} fill />{:else}{face.mark}{/if}
                   </span>
                   <span>
-                    <strong>{server.name}{#if server.official} <BadgeCheck size={14} />{/if}</strong>
+                    <strong>{server.name}{#if server.official} <BadgeCheck size={14} class="official-check" color="#4da3ff" />{/if}</strong>
                     <small><i class="srv-dot"></i> {memberLine(server) || 'A community on Nebula'}</small>
                   </span>
                 </span>
@@ -184,7 +184,7 @@
                   {#if face.image}<Photo url={face.image} fill />{:else}<b>{face.mark}</b>{/if}
                 </span>
                 <span class="disc-copy">
-                  <strong>{server.name}{#if server.official} <BadgeCheck size={14} />{/if}</strong>
+                  <strong>{server.name}{#if server.official} <BadgeCheck size={14} class="official-check" color="#4da3ff" />{/if}</strong>
                   <small><i class="srv-dot"></i> {memberLine(server) || (mine(server) ? 'Your server' : 'A community on Nebula')}</small>
                 </span>
                 <span class="disc-hover-pin" class:on={pinnedOn} onclick={(event) => pin(server, event)}>

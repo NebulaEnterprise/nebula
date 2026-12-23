@@ -4410,6 +4410,13 @@ html.paint-mention .mention {
   display: flex; align-items: center; gap: 4px; font-size: 14px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+.disc-pin-meta strong svg,
+.disc-copy strong svg,
+.disc-row strong svg,
+.official-check {
+  color: #4da3ff !important;
+  flex-shrink: 0;
+}
 .disc-pin-meta small, .disc-row small {
   display: flex; align-items: center; gap: 6px; color: #d8c6ff; padding: 0;
 }
