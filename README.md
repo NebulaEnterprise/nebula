@@ -9,6 +9,7 @@
   <img src="https://github.com/user-attachments/assets/438eda77-6830-405a-89ea-baa019c534ec" width="100%" alt="Nebula Screenshot 2">
 </p>
 
+
 <p align="center">
   <img src="https://github.com/user-attachments/assets/8f99b6f9-7513-4d15-85b4-18dbcecc2e3f" width="100%" alt="Nebula Screenshot 3">
 </p>
@@ -47,6 +48,10 @@
 
 <p align="center">
   <img src="https://github.com/user-attachments/assets/dc49d61a-c8a1-4402-8812-1cdc9836646b" width="100%" alt="Nebula Screenshot 12">
+</p>
+
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/68417ab2-6ad6-40ac-bdde-6ff2002ed5c1" width="100%" alt="Nebula Screenshot 13">
 </p>
 
 ---
