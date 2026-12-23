@@ -7,6 +7,7 @@
   import { api } from '../api.js';
   import { openServer, toast, ui } from '../state.svelte.js';
   import { cleanDiscoverTags, discoverTagLabel } from '../format.js';
+  import { clipBlurb } from '../serverface.js';
   import Photo from './Photo.svelte';
 
   const CHIP_ICONS = {
@@ -55,7 +56,8 @@
     ) || null;
   });
   const bannerUrl = $derived(String(card?.bannerUrl || extra?.bannerUrl || '').trim());
-  const blurb = $derived(String(card?.about || extra?.about || card?.tagline || extra?.tagline || '').replace(/\s+/g, ' ').trim());
+  const about = $derived(String(card?.about || extra?.about || card?.tagline || extra?.tagline || '').replace(/\s+/g, ' ').trim());
+  const blurb = $derived(clipBlurb(about));
   const official = $derived(!!(card?.official || extra?.official));
   const chips = $derived.by(() => {
     const tags = cleanDiscoverTags(card?.tags?.length ? card.tags : extra?.tags);
@@ -105,7 +107,7 @@
             {card.name}
             {#if official}<BadgeCheck size={16} />{/if}
           </strong>
-          <p class="invite-about">{blurb || 'A community on Nebula.'}</p>
+          <p class="invite-about" title={about || 'A community on Nebula.'}>{blurb || 'A community on Nebula.'}</p>
         </div>
       </div>
       <div class="invite-stats">

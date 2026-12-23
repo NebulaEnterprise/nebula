@@ -54,8 +54,22 @@ export function onlineLine(server) {
   return countLine(n < 0 ? 0 : n, 'Online', 'Online');
 }
 
-export function serverBlurb(server) {
+export function serverAbout(server) {
   return String(server?.about || server?.tagline || '').replace(/\s+/g, ' ').trim();
+}
+
+export function clipBlurb(text, max = 42) {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return '';
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max);
+  const at = cut.lastIndexOf(' ');
+  const body = (at > 16 ? cut.slice(0, at) : cut).replace(/[,.;:!?]+$/, '');
+  return body + '…';
+}
+
+export function serverBlurb(server) {
+  return clipBlurb(serverAbout(server));
 }
 
 const PIN_KEY = 'nebula-pinned-servers';
