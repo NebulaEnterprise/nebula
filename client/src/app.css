@@ -2290,12 +2290,6 @@ html.paint-primary .disc-grid.on,
 html.paint-primary .disc-hover-pin.on,
 html.paint-primary .disc-pin-star.on,
 html.paint-primary .srv-premium-copy b { background: var(--btn-primary) !important; }
-html.paint-primary .hub-top h1,
-html.paint-primary .hub-top h1 svg,
-html.paint-primary .pal-top h1,
-html.paint-primary .pal-top h1 svg,
-html.paint-primary .hub-label,
-html.paint-primary .hub-label svg { color: var(--btn-primary) !important; }
 html.paint-secondary .btn:not(.brand):not(.danger):not(.danger-fill):not(.icon):not(.ghost) {
   background: var(--btn-secondary) !important; color: #fff; border-color: transparent;
 }
@@ -4243,9 +4237,9 @@ html.paint-mention .mention {
 }
 .hub-main { min-width: 0; min-height: 0; overflow: auto; padding: 18px 20px 28px; }
 .hub-top { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
-.hub-top h1 { margin: 0; font-size: 26px; display: flex; align-items: center; gap: 8px; flex: 1; color: var(--btn-primary, var(--brand)); }
-.hub-top h1 svg { color: var(--btn-primary, var(--brand)); }
-.hub-top p { margin: 4px 0 0; color: var(--muted, #b7a8c9); font-size: 13px; }
+.hub-top h1 { margin: 0; font-size: 26px; display: flex; align-items: center; gap: 8px; flex: 1; color: var(--brand); }
+.hub-top h1 svg { color: var(--brand); }
+.hub-top p { margin: 4px 0 0; color: #b7a8c9; font-size: 13px; }
 .hub-create, .feature b, .pal-invite button {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; cursor: pointer;
   background: var(--btn-primary, var(--brand)); color: #fff; font-weight: 700; border-radius: 999px; padding: 8px 14px;
@@ -4258,9 +4252,8 @@ html.paint-mention .mention {
 .hub-search input { flex: 1; min-width: 0; background: none; border: 0; outline: none; color: #fff; }
 .hub-label {
   display: flex; align-items: center; gap: 8px; margin: 8px 0 12px;
-  color: var(--btn-primary, var(--brand)); font-weight: 700;
+  color: #efeaf8; font-weight: 700;
 }
-.hub-label svg { color: var(--btn-primary, var(--brand)); }
 .hub-label em {
   min-width: 18px; height: 18px; padding: 0 6px; border-radius: 99px; background: #7c4dff;
   font-style: normal; font-size: 11px; display: inline-grid; place-items: center;
@@ -4694,9 +4687,9 @@ html.desktop-frame .hub-call { top: auto; bottom: 16px; }
 .pal.add-only { grid-template-columns: minmax(0, 1fr); }
 .pal-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 10px 18px 0; overflow: auto; grid-column: 1; grid-row: 2; }
 .pal-top { display: flex; align-items: center; gap: 12px; padding: 18px 18px 8px; grid-column: 1; grid-row: 1; }
-.pal-top h1 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 26px; color: var(--btn-primary, var(--brand)); }
-.pal-top h1 svg { color: var(--btn-primary, var(--brand)); }
-.pal-top p { margin: 4px 0 0; color: var(--muted, #b7a8c9); font-size: 13px; }
+.pal-top h1 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 26px; color: var(--brand); }
+.pal-top h1 svg { color: var(--brand); }
+.pal-top p { margin: 4px 0 0; color: #b7a8c9; font-size: 13px; }
 .pal-top .hub-create { margin-left: auto; }
 .pal-pills { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 14px; }
 .pal-pills button {
