@@ -62,10 +62,11 @@ function readTransparency(raw, theme, blur) {
 
 const initialTheme = ['dark', 'light', 'amoled'].includes(saved.theme) ? saved.theme : 'dark';
 const initialBlur = saved.blur !== false;
+export const DEFAULT_ACCENT = '#c026d3';
 
 export const look = $state({
   theme: initialTheme,
-  accent: hexOk(saved.accent) ? saved.accent : '#ff4f9a',
+  accent: hexOk(saved.accent) ? saved.accent : DEFAULT_ACCENT,
   logo: hexOk(saved.logo) ? saved.logo : '',
   background: typeof saved.background === 'string' ? saved.background : '',
   blur: initialBlur,
@@ -166,7 +167,7 @@ function paintColor(key) {
 
 export function myAccent() {
   if (look.paint === 'one' && hexOk(look.one)) return look.one;
-  return look.accent || '#ff4f9a';
+  return look.accent || DEFAULT_ACCENT;
 }
 
 function hexHue(hex) {
@@ -408,7 +409,7 @@ export function normalizePack(raw) {
   return {
     name,
     theme: ['dark', 'light', 'amoled'].includes(raw.theme) ? raw.theme : 'dark',
-    accent: hexOk(raw.accent) ? raw.accent : '#ff4f9a',
+    accent: hexOk(raw.accent) ? raw.accent : DEFAULT_ACCENT,
     logo: hexOk(raw.logo) ? raw.logo : '',
     blur: raw.blur !== false,
     transparency: readTransparency(raw, ['dark', 'light', 'amoled'].includes(raw.theme) ? raw.theme : 'dark', raw.blur !== false),

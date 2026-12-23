@@ -13,7 +13,7 @@
   import { api, primeMedia } from '../api.js';
   import Photo from './Photo.svelte';
 
-  const SORT_TAGS = [...DISCOVER_PRESETS, { id: 'other', label: 'Other' }];
+  const SORT_TAGS = [{ id: '', label: 'All' }, ...DISCOVER_PRESETS, { id: 'other', label: 'Other' }];
 
   let listed = $state([]);
   let ready = $state(false);
@@ -144,8 +144,8 @@
       <div class="hub-label disc-head">
         <Flame size={15} /> All Servers
         <div class="disc-sort">
-          {#each SORT_TAGS as row (row.id)}
-            <button type="button" class:on={tag === row.id} onclick={() => (tag = tag === row.id ? '' : row.id)}>{row.label}</button>
+          {#each SORT_TAGS as row (row.id || 'all')}
+            <button type="button" class:on={tag === row.id} onclick={() => (tag = row.id)}>{row.label}</button>
           {/each}
         </div>
       </div>

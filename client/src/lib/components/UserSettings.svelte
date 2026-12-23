@@ -33,7 +33,7 @@
   import AdminPanel from './AdminPanel.svelte';
   import Select from './Select.svelte';
   import { fileToDataUrl, shrinkGif } from '../image.js';
-  import { look, wall, saveWallpaper, setLook, savedThemes, createTheme, deleteTheme, useTheme, themeShareLink } from '../look.svelte.js';
+  import { look, wall, saveWallpaper, setLook, savedThemes, createTheme, deleteTheme, useTheme, themeShareLink, DEFAULT_ACCENT } from '../look.svelte.js';
 
   const timeZones = typeof Intl !== 'undefined' && Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : ['UTC', 'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles', 'Europe/London', 'Europe/Paris', 'Asia/Tokyo', 'Australia/Sydney'];
   const deviceZoneTag = zoneTag();
@@ -768,6 +768,9 @@
     setLook({
       paint: 'theme',
       textSize: 'normal',
+      accent: DEFAULT_ACCENT,
+      logo: '',
+      one: '#a855f7',
       colors: { button: '', secondary: '', danger: '', menu: '', outline: '', voice: '', highlight: '', mention: '', text: '', muted: '', rail: '', side: '', chat: '', members: '' },
     });
   }
