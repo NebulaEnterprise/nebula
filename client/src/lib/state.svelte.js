@@ -1178,6 +1178,41 @@ export async function loadGroups() {
   } catch (_) {}
 }
 
+export function applyGroup(group, extra = {}) {
+  if (!group || !group.id) return;
+  const me = String(ui.me?.id || '');
+  const removed = extra.removedId && String(extra.removedId) === me;
+  const mine = (group.members || []).some((row) => String(row.id) === me);
+  if (removed || ((group.members || []).length && !mine)) {
+    ui.groups = (ui.groups || []).filter((row) => String(row.id) !== String(group.id));
+    if (ui.group && String(ui.group.id) === String(group.id)) showFriends();
+    return;
+  }
+  const next = [...(ui.groups || [])];
+  const idx = next.findIndex((row) => String(row.id) === String(group.id));
+  if (idx >= 0) next[idx] = { ...next[idx], ...group };
+  else next.unshift(group);
+  ui.groups = next;
+  if (ui.group && String(ui.group.id) === String(group.id)) ui.group = { ...ui.group, ...group };
+}
+
+export async function shareGroupKey(group) {
+  if (!group?.id) return;
+  try {
+    const key = await syncRoomKey('group', group.id);
+    if (!key) return;
+    const vault = liveVault();
+    if (!vault) return;
+    const wraps = {};
+    wraps[ui.me.id] = await wrapKeyFor(key, vault.pub);
+    for (const member of group.members || []) {
+      if (!member?.id || !member.vaultPub || String(member.id) === String(ui.me.id)) continue;
+      wraps[member.id] = await wrapKeyFor(key, member.vaultPub);
+    }
+    await api('/api/groups/' + encodeURIComponent(group.id) + '/key-wraps', { method: 'PUT', body: { wraps } });
+  } catch (_) {}
+}
+
 let seenUploaded = '';
 let activityListSig = '';
 
@@ -2050,7 +2085,7 @@ async function pullLive(query, signal) {
   if (query.startsWith('groupId=')) {
     const id = decodeURIComponent(query.slice('groupId='.length).split('&')[0]);
     const data = await api('/api/groups/' + id + '/messages', { signal });
-    return { messages: data.messages || [], typers: [] };
+    return { messages: data.messages || [], typers: [], group: data.group || null };
   }
   if (query.startsWith('threadId=')) {
     const id = decodeURIComponent(query.slice('threadId='.length).split('&')[0]);
@@ -2406,6 +2441,13 @@ function applySocket(packet) {
     import('./voice.js').then((mod) => mod.applyVoiceSnapshot(data)).catch(() => {});
     return;
   }
+  if (type === 'GROUP') {
+    applyGroup(data.group, data);
+    if (ui.mode === 'group' && ui.group && data.group && String(ui.group.id) === String(data.group.id)) {
+      loadMessages(true).catch(() => {});
+    }
+    return;
+  }
   if (type === 'PRESENCE') applyRemotePresence(data);
 }
 
@@ -2613,6 +2655,7 @@ export async function loadMessages(quiet, live) {
   const mode = ui.mode;
   const channelId = ui.channelId;
   const dmId = ui.dmUser?.id || '';
+  const groupId = ui.group?.id || '';
   try {
     let data;
     const signal = live && live.signal;
@@ -2639,7 +2682,8 @@ export async function loadMessages(quiet, live) {
       data = await pullLive('channelId=' + encodeURIComponent(ui.channelId) + '&serverId=' + encodeURIComponent(ui.serverId || '') + wait, signal);
     }
     if (serial !== pulseSerial) return 'skip';
-    if (ui.mode !== mode || ui.channelId !== channelId || (ui.dmUser?.id || '') !== dmId) return 'skip';
+    if (ui.mode !== mode || ui.channelId !== channelId || (ui.dmUser?.id || '') !== dmId || (ui.group?.id || '') !== groupId) return 'skip';
+    if (mode === 'group' && data.group) applyGroup(data.group);
     if ((mode === 'chat' || mode === 'thread') && data.members && data.members !== memberStamp) {
       memberStamp = data.members;
       loadMembers(true);

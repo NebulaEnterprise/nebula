@@ -11,6 +11,7 @@
   import { ui, hasPerm, serverMuted, showFriends, showAddFriend, openDm, openGroup, warmDm, warmChannel, pickChannel, openServerSettings, toast, chatClosed, closeConversation, openIdMenu, openMemberMenu, pinnedChats, phoneChat, placeChannel, placeChannelIn, openVoiceRoom, isVoiceRoom, guildAction, reloadSettings, orderedSections } from '../state.svelte.js';
   import { PERM } from '../format.js';
   import { t } from '../i18n.svelte.js';
+  import { fileUrl } from '../api.js';
 
   const sections = $derived(orderedSections(ui.categories, ui.categoryOrder));
   const noChats = $derived(!(ui.dms || []).some((dm) => dm.other && !chatClosed('dm:' + dm.other.id, dm.lastId)) && !(ui.groups || []).some((group) => !chatClosed('group:' + group.id, group.lastId)));
@@ -116,6 +117,40 @@
     const id = 'dm:' + [ui.me.id, other.id].sort().join(':');
     return (ui.voiceRooms[id] || []).some((person) => person.sharing && String(person.id) !== String(ui.me.id));
   }
+
+  const inboxRows = $derived.by(() => {
+    const q = dmQuery.trim().toLowerCase();
+    const rows = [];
+    for (const group of ui.groups || []) {
+      if (chatClosed('group:' + group.id, group.lastId)) continue;
+      if (q && !(group.name || '').toLowerCase().includes(q) && !(group.preview || '').toLowerCase().includes(q)) continue;
+      rows.push({
+        kind: 'group',
+        key: 'group:' + group.id,
+        at: Number(group.updatedAt) || 0,
+        pin: pinnedChats().includes('group:' + group.id),
+        group,
+      });
+    }
+    for (const dm of ui.dms || []) {
+      if (!dm.other) continue;
+      if (chatClosed('dm:' + dm.other.id, dm.lastId) && !ui.activity.dms[dm.other.id]) continue;
+      if (q && !((dm.other.displayName || '') + ' ' + (dm.other.username || '')).toLowerCase().includes(q)) continue;
+      rows.push({
+        kind: 'dm',
+        key: 'dm:' + dm.other.id,
+        at: Number(dm.updatedAt) || 0,
+        pin: pinnedChats().includes('dm:' + dm.other.id),
+        dm,
+      });
+    }
+    rows.sort((a, b) => {
+      const pin = (a.pin ? 0 : 1) - (b.pin ? 0 : 1);
+      if (pin) return pin;
+      return b.at - a.at;
+    });
+    return rows;
+  });
 
   async function menu(act) {
     ui.menuOpen = false;
@@ -396,26 +431,26 @@
       <input placeholder={t('Search DMs...')} bind:value={dmQuery} />
     </label>
     <div class="scroll">
-      {#each ui.groups || [] as group (group.id)}
-        {#if !chatClosed('group:' + group.id, group.lastId) && (!dmQuery.trim() || (group.name || '').toLowerCase().includes(dmQuery.trim().toLowerCase()))}
-          <div class="dm-item msg-row" role="button" tabindex="0" class:on={ui.group?.id === group.id} onclick={() => openGroup(group)} onkeydown={(e) => { if (e.key === 'Enter') openGroup(group); }}>
-            <span class="group-mark">{(group.name || 'G').slice(0, 1)}</span>
+      {#each inboxRows as row (row.key)}
+        {#if row.kind === 'group'}
+          {@const group = row.group}
+          <div class="dm-item msg-row" role="button" tabindex="0" class:on={ui.group?.id === group.id} class:pinned={row.pin} onclick={() => openGroup(group)} onkeydown={(e) => { if (e.key === 'Enter') openGroup(group); }}>
+            <span class="group-mark">
+              {#if group.iconUrl}<img src={fileUrl(group.iconUrl)} alt="" />{:else}{(group.name || 'G').slice(0, 1)}{/if}
+            </span>
             <span class="dm-copy">
-              <span class="msg-top"><span class="ch-name">{group.name}</span></span>
-              <span class="msg-preview">{t('Group')}</span>
+              <span class="msg-top">
+                <span class="ch-name">{group.name}</span>
+                <time>{dmWhen(group.updatedAt)}</time>
+              </span>
+              <span class="msg-preview">{dmLine(group.preview) || t('Group')}</span>
             </span>
             <button class="dm-x" title="Close" onclick={(e) => { e.stopPropagation(); closeConversation('group:' + group.id, group.lastId); }}><X size={14} /></button>
           </div>
-        {/if}
-      {/each}
-      {#each [...ui.dms].sort((a, b) => {
-        const pin = (pinnedChats().includes('dm:' + a.other?.id) ? 0 : 1) - (pinnedChats().includes('dm:' + b.other?.id) ? 0 : 1);
-        if (pin) return pin;
-        return (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0);
-      }) as dm (dm.id)}
-        {#if dm.other && (!dmQuery.trim() || ((dm.other.displayName || '') + ' ' + (dm.other.username || '')).toLowerCase().includes(dmQuery.trim().toLowerCase())) && (!chatClosed('dm:' + dm.other.id, dm.lastId) || ui.activity.dms[dm.other.id])}
+        {:else}
+          {@const dm = row.dm}
           {@const note = ui.activity.dms[dm.other?.id]}
-          <div class="dm-item msg-row" role="button" tabindex="0" class:on={ui.dmUser?.id === dm.other?.id} class:unread={!!note && ui.dmUser?.id !== dm.other?.id} class:pinned={pinnedChats().includes('dm:' + dm.other.id)} onpointerenter={() => warmDm(dm.other?.id)} onclick={() => openDm(dm.other)} oncontextmenu={(e) => { e.preventDefault(); e.stopPropagation(); ui.dmMenu = { x: e.clientX, y: e.clientY, user: dm.other, notify: false }; }} onkeydown={(e) => { if (e.key === 'Enter') openDm(dm.other); }}>
+          <div class="dm-item msg-row" role="button" tabindex="0" class:on={ui.dmUser?.id === dm.other?.id} class:unread={!!note && ui.dmUser?.id !== dm.other?.id} class:pinned={row.pin} onpointerenter={() => warmDm(dm.other?.id)} onclick={() => openDm(dm.other)} oncontextmenu={(e) => { e.preventDefault(); e.stopPropagation(); ui.dmMenu = { x: e.clientX, y: e.clientY, user: dm.other, notify: false }; }} onkeydown={(e) => { if (e.key === 'Enter') openDm(dm.other); }}>
             <Avatar user={dm.other} size={34} />
             <span class="dm-copy" class:sharing={dmSharing(dm.other) || partnerInCall(dm.other) || !!(ui.dmTyping && ui.dmTyping[dm.other.id])}>
               <span class="msg-top">

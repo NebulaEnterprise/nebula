@@ -7595,8 +7595,54 @@ function appendRoomMessage(roomId, req) {
   return { message: msg };
 }
 
+function groupMemberIds(group) {
+  return (group && group.memberIds ? group.memberIds : []).map(String);
+}
+
+function inGroup(group, userId) {
+  return groupMemberIds(group).includes(String(userId));
+}
+
+function groupDisplayName(user) {
+  return String((user && (user.displayName || user.username)) || 'Someone');
+}
+
+function groupSystem(group, user, content) {
+  if (!group || !user) return null;
+  const roomId = 'group:' + group.id;
+  const msg = {
+    id: uuidv4(),
+    channelId: roomId,
+    authorId: user.id,
+    author: slimAuthor(user),
+    content: String(content || '').slice(0, 400),
+    files: [],
+    createdAt: new Date().toISOString(),
+    system: true,
+  };
+  rememberMessage(roomId, msg);
+  spreadMessage(roomId, msg, user, roomId, null, peersOfRoom(roomId, user.id));
+  return msg;
+}
+
+function joinNames(list) {
+  const names = (list || []).filter(Boolean);
+  if (!names.length) return 'someone';
+  if (names.length === 1) return names[0];
+  if (names.length === 2) return names[0] + ' and ' + names[1];
+  return names.slice(0, -1).join(', ') + ', and ' + names[names.length - 1];
+}
+
+function pushGroup(group, user, extra) {
+  if (!hub || !group) return;
+  const payload = Object.assign({ group: publicGroup(group, user) }, extra || {});
+  const ids = groupMemberIds(group);
+  if (extra && extra.removedId) ids.push(String(extra.removedId));
+  hub.users([...new Set(ids)], 'GROUP', payload);
+}
+
 function publicGroup(group, viewer) {
-  const memberIds = (group.memberIds || []).map(String);
+  const memberIds = groupMemberIds(group);
   const members = memberIds.map((id) => publicUser(users[id], viewer)).filter(Boolean);
   const room = messages['group:' + group.id] || [];
   const last = room[room.length - 1];
@@ -7604,7 +7650,7 @@ function publicGroup(group, viewer) {
     id: group.id,
     name: group.name || 'Group',
     iconUrl: group.iconUrl || '',
-    ownerId: group.ownerId,
+    ownerId: String(group.ownerId || ''),
     memberCount: members.length,
     members,
     createdAt: group.createdAt,
@@ -7699,7 +7745,7 @@ app.get('/api/groups', auth, (req, res) => {
   const mine = Object.values(groups)
     .filter((group) => group && (group.memberIds || []).map(String).includes(String(req.user.id)))
     .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
-    .map(publicGroup);
+    .map((group) => publicGroup(group, req.user));
   res.json({ ok: true, groups: mine });
 });
 
@@ -7736,6 +7782,7 @@ app.post('/api/groups', auth, (req, res) => {
     system: true,
   }];
   save(MESSAGES_FILE, messages);
+  pushGroup(group, req.user);
   res.json({ ok: true, group: publicGroup(group, req.user) });
 });
 
@@ -7788,44 +7835,85 @@ app.get('/api/groups/:id/messages', auth, (req, res) => {
 
 app.post('/api/groups/:id/members', auth, (req, res) => {
   const group = groups[req.params.id];
-  if (!group || !(group.memberIds || []).map(String).includes(String(req.user.id))) {
-    return res.status(404).json({ error: 'Group not found' });
-  }
-  const userId = String(req.body?.userId || '');
-  if (!users[userId]) return res.status(404).json({ error: 'User not found' });
-  if (!canAddToGroup(req.user, users[userId])) return res.status(400).json({ error: groupBlockReason(users[userId]) });
-  if (!group.memberIds.map(String).includes(userId)) {
-    if (group.memberIds.length >= 10) return res.status(400).json({ error: 'This group is full' });
+  if (!group || !inGroup(group, req.user.id)) return res.status(404).json({ error: 'Group not found' });
+  const raw = Array.isArray(req.body?.userIds) ? req.body.userIds : (req.body?.userId ? [req.body.userId] : []);
+  const ids = [...new Set(raw.map(String).filter((id) => id && id !== String(req.user.id) && users[id]))];
+  if (!ids.length) return res.status(400).json({ error: 'Pick at least one friend' });
+  const added = [];
+  for (const userId of ids) {
+    if (inGroup(group, userId)) continue;
+    if (!canAddToGroup(req.user, users[userId])) return res.status(400).json({ error: groupBlockReason(users[userId]) });
+    if (groupMemberIds(group).length >= 10) return res.status(400).json({ error: 'This group is full' });
     group.memberIds.push(userId);
+    added.push(groupDisplayName(users[userId]));
+  }
+  if (added.length) {
     group.updatedAt = Date.now();
     save(GROUPS_FILE, groups);
+    groupSystem(group, req.user, groupDisplayName(req.user) + ' added ' + joinNames(added) + '.');
+    pushGroup(group, req.user);
   }
+  res.json({ ok: true, group: publicGroup(group, req.user) });
+});
+
+app.post('/api/groups/:id/kick', auth, (req, res) => {
+  const group = groups[req.params.id];
+  if (!group || !inGroup(group, req.user.id)) return res.status(404).json({ error: 'Group not found' });
+  if (String(group.ownerId) !== String(req.user.id)) return res.status(403).json({ error: 'Only the group owner can remove members' });
+  const userId = String(req.body?.userId || '');
+  if (!userId || userId === String(req.user.id)) return res.status(400).json({ error: 'Pick someone to remove' });
+  if (!inGroup(group, userId)) return res.status(400).json({ error: 'They are not in this group' });
+  const target = users[userId];
+  group.memberIds = groupMemberIds(group).filter((id) => id !== userId);
+  group.updatedAt = Date.now();
+  save(GROUPS_FILE, groups);
+  groupSystem(group, req.user, groupDisplayName(req.user) + ' removed ' + groupDisplayName(target) + '.');
+  pushGroup(group, req.user, { removedId: userId });
+  res.json({ ok: true, group: publicGroup(group, req.user) });
+});
+
+app.post('/api/groups/:id/owner', auth, (req, res) => {
+  const group = groups[req.params.id];
+  if (!group || !inGroup(group, req.user.id)) return res.status(404).json({ error: 'Group not found' });
+  if (String(group.ownerId) !== String(req.user.id)) return res.status(403).json({ error: 'Only the group owner can transfer ownership' });
+  const userId = String(req.body?.userId || '');
+  if (!inGroup(group, userId) || userId === String(req.user.id)) return res.status(400).json({ error: 'Pick a member of this group' });
+  group.ownerId = userId;
+  group.updatedAt = Date.now();
+  save(GROUPS_FILE, groups);
+  groupSystem(group, req.user, groupDisplayName(req.user) + ' made ' + groupDisplayName(users[userId]) + ' the group owner.');
+  pushGroup(group, req.user);
   res.json({ ok: true, group: publicGroup(group, req.user) });
 });
 
 app.post('/api/groups/:id/leave', auth, (req, res) => {
   const group = groups[req.params.id];
-  if (!group) return res.status(404).json({ error: 'Group not found' });
-  group.memberIds = (group.memberIds || []).map(String).filter((id) => id !== String(req.user.id));
+  if (!group || !inGroup(group, req.user.id)) return res.status(404).json({ error: 'Group not found' });
+  const wasOwner = String(group.ownerId) === String(req.user.id);
+  groupSystem(group, req.user, groupDisplayName(req.user) + ' left the group.');
+  group.memberIds = groupMemberIds(group).filter((id) => id !== String(req.user.id));
   group.updatedAt = Date.now();
   if (!group.memberIds.length) delete groups[group.id];
-  else if (String(group.ownerId) === String(req.user.id)) group.ownerId = group.memberIds[0];
+  else if (wasOwner) group.ownerId = group.memberIds[0];
   save(GROUPS_FILE, groups);
+  if (groups[req.params.id]) pushGroup(groups[req.params.id], req.user, { removedId: String(req.user.id) });
   res.json({ ok: true });
 });
 
 app.post('/api/groups/:id', auth, (req, res) => {
   const group = groups[req.params.id];
-  if (!group || !(group.memberIds || []).map(String).includes(String(req.user.id))) {
-    return res.status(404).json({ error: 'Group not found' });
-  }
+  if (!group || !inGroup(group, req.user.id)) return res.status(404).json({ error: 'Group not found' });
   if (req.body && typeof req.body.name === 'string') {
     const name = req.body.name.trim().slice(0, 80);
-    if (name) group.name = name;
+    if (name && name !== group.name) {
+      group.name = name;
+      groupSystem(group, req.user, groupDisplayName(req.user) + ' named the group ' + name + '.');
+    }
   }
   if (req.body && typeof req.body.iconUrl === 'string') group.iconUrl = req.body.iconUrl.slice(0, 300);
   group.updatedAt = Date.now();
   save(GROUPS_FILE, groups);
+  pushGroup(group, req.user);
   res.json({ ok: true, group: publicGroup(group, req.user) });
 });
 

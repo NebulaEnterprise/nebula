@@ -1,7 +1,8 @@
 <script>
-  import { ChevronLeft, ChevronRight, Cpu, Gamepad2, GraduationCap, Hash, Lock, Megaphone, MessageSquare, Music, Plus, Star, Users, Volume2, VolumeX, X } from '@lucide/svelte';
+  import { ChevronLeft, ChevronRight, Cpu, Gamepad2, GraduationCap, Hash, Lock, Megaphone, MessageSquare, Music, Plus, Search, Star, UserPlus, Users, Volume2, VolumeX, X } from '@lucide/svelte';
   import ChannelEditor from './ChannelEditor.svelte';
-  import { ui, guildAction, openServer, reloadSettings, toast, notifyMode, serverMuted, loadMembers, openDm, openGroup, relation, friendAct, keepServerKey, serverInvite, openThread, channelNotify, setChannelNotify } from '../state.svelte.js';
+  import Avatar from './Avatar.svelte';
+  import { ui, guildAction, openServer, reloadSettings, toast, notifyMode, serverMuted, loadMembers, openDm, openGroup, relation, friendAct, keepServerKey, serverInvite, openThread, channelNotify, setChannelNotify, applyGroup, shareGroupKey, loadMessages } from '../state.svelte.js';
   import { api, uploadFile } from '../api.js';
   import { PERM, inviteSlug } from '../format.js';
   import { keyInLink, newRoomKey } from '../vault.js';
@@ -60,25 +61,63 @@
     return channelKind === 'voice' ? 'Voice Channels' : 'Text Channels';
   });
 
+  const kind = $derived(ui.dialog?.kind);
+  const addingTo = $derived(kind === 'add-group' ? (ui.dialog?.group || ui.group) : null);
+  const groupCap = $derived(addingTo ? Math.max(0, 10 - ((addingTo.members || []).length || addingTo.memberCount || 1)) : 9);
   const friendChoices = $derived((ui.friends || []).filter((person) => {
+    if (addingTo && (addingTo.members || []).some((member) => String(member.id) === String(person.id))) return false;
     const q = groupQuery.trim().toLowerCase();
     if (!q) return true;
     return ((person.username || '') + ' ' + (person.displayName || '')).toLowerCase().includes(q);
   }));
+  let groupToken = '';
 
   function togglePick(id) {
-    if (picked.includes(id)) picked = picked.filter((row) => row !== id);
-    else if (picked.length < 9) picked = [...picked, id];
+    const key = String(id);
+    if (picked.includes(key)) picked = picked.filter((row) => row !== key);
+    else if (picked.length < groupCap) picked = [...picked, key];
   }
 
-  async function nextGroup() {
+  function defaultGroupName(ids) {
+    const names = ids.map((id) => {
+      const person = (ui.friends || []).find((row) => String(row.id) === String(id));
+      return person?.displayName || person?.username || 'Friend';
+    }).filter(Boolean).slice(0, 3);
+    return names.join(', ').slice(0, 80) || 'Group';
+  }
+
+  async function submitGroup() {
+    if (!picked.length) return;
+    if (kind === 'add-group') {
+      const group = addingTo;
+      if (!group?.id) return;
+      const data = await api('/api/groups/' + encodeURIComponent(group.id) + '/members', {
+        method: 'POST',
+        body: { userIds: picked },
+      });
+      close();
+      if (data.group) {
+        applyGroup(data.group);
+        shareGroupKey(data.group);
+        if (ui.mode === 'group' && String(ui.group?.id) === String(data.group.id)) {
+          loadMessages(true).catch(() => {});
+        }
+      }
+      toast(picked.length === 1 ? 'Added to the group' : 'Added to the group');
+      return;
+    }
     if (picked.length === 1) {
-      const friend = (ui.friends || []).find((row) => row.id === picked[0]);
+      const friend = (ui.friends || []).find((row) => String(row.id) === String(picked[0]));
       close();
       if (friend) await openDm(friend);
       return;
     }
-    groupStep = 2;
+    const data = await api('/api/groups', {
+      method: 'POST',
+      body: { name: defaultGroupName(picked), memberIds: picked, iconUrl },
+    });
+    close();
+    if (data.group) await openGroup(data.group);
   }
 
   async function setGroupIcon(event) {
@@ -88,8 +127,6 @@
     const uploaded = await uploadFile(file);
     iconUrl = uploaded.url || '';
   }
-
-  const kind = $derived(ui.dialog?.kind);
 
   $effect(() => {
     if (kind === 'invite') loadInvites();
@@ -125,6 +162,19 @@
     } else {
       addToken = '';
     }
+    if (kind === 'group' || kind === 'add-group') {
+      const token = kind + ':' + (ui.dialog?.group?.id || ui.group?.id || 'new');
+      if (token !== groupToken) {
+        groupToken = token;
+        picked = [];
+        groupQuery = '';
+        groupStep = 1;
+        iconUrl = '';
+        name = '';
+      }
+    } else {
+      groupToken = '';
+    }
   });
 
   async function loadInvites() {
@@ -154,6 +204,11 @@
     addStep = 'pick';
     addTemplate = 'own';
     addToken = '';
+    picked = [];
+    groupQuery = '';
+    groupStep = 1;
+    iconUrl = '';
+    groupToken = '';
   }
 
   function defaultServerName() {
@@ -234,9 +289,51 @@
       {/if}
     </div>
   </div>
+{:else if kind === 'group' || kind === 'add-group'}
+  {@const adding = kind === 'add-group'}
+  <div class="overlay modal" role="presentation" onclick={close}>
+    <div class="add-mem" role="dialog" aria-labelledby="add-mem-title" onclick={(e) => e.stopPropagation()}>
+      <header class="add-mem-h">
+        <span class="add-mem-ico"><Users size={22} /></span>
+        <div>
+          <h3 id="add-mem-title">{adding ? 'Add Members' : 'New Group'}</h3>
+          <p>{adding ? 'Add friends to this group.' : 'Pick friends to start a group chat.'}</p>
+        </div>
+        <button type="button" class="btn icon add-mem-x" title="Close" onclick={close}><X size={18} /></button>
+      </header>
+      <label class="add-mem-search">
+        <Search size={16} />
+        <input placeholder="Search friends..." bind:value={groupQuery} />
+      </label>
+      <div class="add-mem-list">
+        {#each friendChoices as friend (friend.id)}
+          {@const on = picked.includes(String(friend.id))}
+          <button type="button" class="add-mem-row" class:on onclick={() => togglePick(friend.id)}>
+            <Avatar user={friend} size={36} />
+            <strong>{friend.displayName || friend.username}</strong>
+            <span class="add-mem-check" class:on aria-hidden="true"></span>
+          </button>
+        {:else}
+          <p class="add-mem-empty">{adding ? 'Everyone you can add is already here.' : 'No friends match.'}</p>
+        {/each}
+      </div>
+      <footer class="add-mem-foot">
+        <span>{picked.length} selected</span>
+        <button
+          type="button"
+          class="btn brand"
+          disabled={busy || !picked.length || (adding && !groupCap)}
+          onclick={() => go(submitGroup)}
+        >
+          <UserPlus size={16} />
+          {adding ? 'Add' : picked.length === 1 ? 'Chat' : 'Create'}
+        </button>
+      </footer>
+    </div>
+  </div>
 {:else}
 <div class="overlay modal" role="presentation" onclick={close}>
-  <div class="sheet" class:wide-sheet={kind === 'group'} class:channel-sheet={kind === 'edit-channel'} class:create-channel={kind === 'channel' || kind === 'discussion'} class:create-server={kind === 'add-server'} class:report-sheet={kind === 'user-report'} class:confirm-sheet={kind === 'delete-channel'} role="dialog" onclick={(e) => e.stopPropagation()}>
+  <div class="sheet" class:channel-sheet={kind === 'edit-channel'} class:create-channel={kind === 'channel' || kind === 'discussion'} class:create-server={kind === 'add-server'} class:report-sheet={kind === 'user-report'} class:confirm-sheet={kind === 'delete-channel'} role="dialog" onclick={(e) => e.stopPropagation()}>
     <div class="sheet-h">
       <h3>
         {#if kind === 'add-server'}{addStep === 'join' ? 'Join a Server' : addStep === 'customize' ? 'Customize Your Server' : 'Create Your Server'}
@@ -254,7 +351,6 @@
         {:else if kind === 'pings'}Ping roles
         {:else if kind === 'edit-channel'}Edit channel
         {:else if kind === 'onboarding'}Before you chat
-        {:else if kind === 'group'}{groupStep === 1 ? 'Select friends' : 'Customize your group'}
         {:else if kind === 'user-report'}Report {ui.dialog.user?.displayName || ui.dialog.user?.username || 'user'}
         {:else if kind === 'leave'}Leave Nebula
         {:else if kind === 'leave-server'}Leave server
@@ -264,43 +360,7 @@
       {#if kind !== 'user-report'}<button class="btn icon" onclick={close}><X size={16} /></button>{/if}
     </div>
     <div class="body">
-      {#if kind === 'group'}
-        {#if groupStep === 1}
-          <p class="hint">Pick one to DM, or a few to make a group.</p>
-          <input class="search group-search" placeholder="Type the username of a friend" bind:value={groupQuery} />
-          <p class="hint">You can add {Math.max(0, 9 - picked.length)} more</p>
-          <div class="group-picks">
-            {#each friendChoices as friend (friend.id)}
-              <label class="pick-row">
-                <input type="checkbox" checked={picked.includes(friend.id)} onchange={() => togglePick(friend.id)} />
-                <span>{friend.displayName || friend.username}</span>
-                <em>@{friend.username}</em>
-              </label>
-            {:else}
-              <p class="hint">No friends match.</p>
-            {/each}
-          </div>
-          <div class="group-actions">
-            <button class="btn" type="button" onclick={close}>Cancel</button>
-            <button class="btn brand" type="button" disabled={!picked.length} onclick={nextGroup}>Next</button>
-          </div>
-        {:else}
-          <p class="hint">You can always change these later.</p>
-          <label class="group-icon">
-            {#if iconUrl}<img src={iconUrl} alt="" />{:else}<span>Icon</span>{/if}
-            <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange={setGroupIcon} />
-          </label>
-          <div class="field"><label>Group name</label><input bind:value={name} maxlength="80" placeholder="My group" /></div>
-          <div class="group-actions">
-            <button class="btn" type="button" onclick={() => (groupStep = 1)}>Back</button>
-            <button class="btn brand" type="button" disabled={busy} onclick={() => go(async () => {
-              const data = await api('/api/groups', { method: 'POST', body: { name: name.trim() || 'Group', memberIds: picked, iconUrl } });
-              close();
-              if (data.group) await openGroup(data.group);
-            })}>Create group</button>
-          </div>
-        {/if}
-      {:else if kind === 'add-server'}
+      {#if kind === 'add-server'}
         {#if addStep === 'pick'}
           <p class="create-lead">Your server is where you and your friends hang out. Make yours and start talking.</p>
           <button type="button" class="create-choice" onclick={() => pickTemplate('own')}>

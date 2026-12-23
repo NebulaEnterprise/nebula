@@ -1,5 +1,5 @@
 <script>
-  import { X, Pin, Image as ImageIcon, Search, UserPlus, User, AtSign, Tags, Smile, Clock, Circle, Gamepad2 } from '@lucide/svelte';
+  import { X, Pin, Image as ImageIcon, Search, UserPlus, User, AtSign, Tags, Smile, Clock, Circle, Gamepad2, Crown } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
   import Photo from './Photo.svelte';
@@ -13,7 +13,7 @@
   import ProfileEffect from './ProfileEffect.svelte';
   import { shortBio, visibleBadges, playingName, bannerFocus, gifUrls } from '../format.js';
   import { t } from '../i18n.svelte.js';
-  import { ui, nowClock, openThread, pinMessage, friendAct, toast, showFriends, loadProfile, revealList } from '../state.svelte.js';
+  import { ui, nowClock, openThread, pinMessage, friendAct, toast, showFriends, loadProfile, revealList, applyGroup } from '../state.svelte.js';
   import { isSealedText } from '../vault.js';
   import { profileSeen } from '../seen.js';
   import { api, uploadFile, fileUrl } from '../api.js';
@@ -27,7 +27,7 @@
   let threadName = $state('');
   let threadBody = $state('');
   let busy = $state(false);
-  let addId = $state('');
+  let groupName = $state('');
   let profileLoaded = '';
   let full = $state('');
 
@@ -191,13 +191,34 @@
     }
   }
 
-  async function addMember() {
-    if (!addId || !ui.group) return;
+  async function kickMember(person) {
+    if (!ui.group || !person?.id) return;
     try {
-      const data = await api('/api/groups/' + ui.group.id + '/members', { method: 'POST', body: { userId: addId } });
-      if (data.group) ui.group = data.group;
-      addId = '';
-      toast('Added to the group');
+      const data = await api('/api/groups/' + encodeURIComponent(ui.group.id) + '/kick', { method: 'POST', body: { userId: person.id } });
+      if (data.group) applyGroup(data.group);
+      toast('Removed from the group');
+    } catch (err) {
+      toast(err.message);
+    }
+  }
+
+  async function makeOwner(person) {
+    if (!ui.group || !person?.id) return;
+    try {
+      const data = await api('/api/groups/' + encodeURIComponent(ui.group.id) + '/owner', { method: 'POST', body: { userId: person.id } });
+      if (data.group) applyGroup(data.group);
+      toast((person.displayName || person.username || 'They') + ' is now the group owner');
+    } catch (err) {
+      toast(err.message);
+    }
+  }
+
+  async function saveGroupName() {
+    const name = groupName.trim().slice(0, 80);
+    if (!ui.group || !name || name === ui.group.name) return;
+    try {
+      const data = await api('/api/groups/' + encodeURIComponent(ui.group.id), { method: 'POST', body: { name } });
+      if (data.group) applyGroup(data.group);
     } catch (err) {
       toast(err.message);
     }
@@ -220,13 +241,17 @@
     try {
       const uploaded = await uploadFile(file);
       const data = await api('/api/groups/' + ui.group.id, { method: 'POST', body: { iconUrl: uploaded.url || '' } });
-      if (data.group) ui.group = data.group;
+      if (data.group) applyGroup(data.group);
     } catch (err) {
       toast(err.message);
     }
   }
 
-  const addable = $derived((ui.friends || []).filter((person) => !(ui.group?.members || []).some((member) => member.id === person.id)));
+  const ownsGroup = $derived(!!ui.group && String(ui.group.ownerId) === String(ui.me?.id));
+
+  $effect(() => {
+    groupName = ui.group?.name || '';
+  });
 </script>
 
 <aside class="dock" class:profile-dock={ui.dock === 'profile' && !!ui.dmUser}>
@@ -336,31 +361,31 @@
       {/if}
     {:else if ui.dock === 'group' && ui.group}
       <div class="group-hero">
-        {#if ui.group.iconUrl}
-          <img src={fileUrl(ui.group.iconUrl)} alt="" />
-        {:else}
-          <span>{(ui.group.name || 'G').slice(0, 1)}</span>
-        {/if}
-        <strong>{ui.group.name}</strong>
+        <label class="group-icon">
+          {#if ui.group.iconUrl}
+            <img src={fileUrl(ui.group.iconUrl)} alt="" />
+          {:else}
+            <span>{(ui.group.name || 'G').slice(0, 1)}</span>
+          {/if}
+          <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange={changeIcon} />
+        </label>
         <p>Click or tap the picture to change it</p>
-        <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange={changeIcon} />
+        <input class="group-name" bind:value={groupName} maxlength="80" onblur={saveGroupName} onkeydown={(e) => { if (e.key === 'Enter') { e.currentTarget.blur(); } }} />
       </div>
-      <div class="dock-label">Add people
-        <div class="add-row">
-          <select bind:value={addId}>
-            <option value="">Choose a friend</option>
-            {#each addable as person}
-              <option value={person.id}>{person.displayName || person.username}</option>
-            {/each}
-          </select>
-          <button class="btn sm" disabled={!addId} onclick={addMember}><UserPlus size={14} /> Add</button>
-        </div>
-      </div>
+      <button class="btn brand dock-go" type="button" onclick={() => (ui.dialog = { kind: 'add-group', group: ui.group })}><UserPlus size={14} /> Add Members</button>
       <div class="cat">Members — {ui.group.memberCount || (ui.group.members || []).length}</div>
       {#each ui.group.members || [] as person (person.id)}
-        <div class="friend">
+        {@const owner = String(person.id) === String(ui.group.ownerId)}
+        <div class="gmem">
           <Avatar user={person} size={32} />
           <div class="meta"><strong><Name user={person} /></strong><span>@{person.username}</span></div>
+          {#if owner}<span class="crown"><Crown size={14} /></span>{/if}
+          {#if ownsGroup && String(person.id) !== String(ui.me?.id)}
+            <div class="gmem-acts">
+              <button type="button" onclick={() => makeOwner(person)}>Make owner</button>
+              <button type="button" onclick={() => kickMember(person)}>Remove</button>
+            </div>
+          {/if}
         </div>
       {/each}
       <button class="btn danger dock-go" onclick={leaveGroup}>Leave group</button>

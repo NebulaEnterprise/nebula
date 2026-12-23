@@ -1,6 +1,6 @@
 <script>
   import { onMount, tick } from 'svelte';
-  import { AtSign, Hash, Plus, Smile, Sticker, FileUp, Trash2, MoreHorizontal, Reply, Pencil, Forward, SmilePlus, Eye, EyeOff, Search, Phone, PhoneOff, Bell, Pin, Image as ImageIcon, MessagesSquare, UserRound, ChevronLeft, Mic, MicOff, Headphones, HeadphoneOff, Monitor, Link, Flag, Mail, X, Maximize2, PictureInPicture2, Settings, Video, AudioLines, Scissors, Volume2, Square, Megaphone, Hand, ChartColumn } from '@lucide/svelte';
+  import { AtSign, Hash, Plus, Smile, Sticker, FileUp, Trash2, MoreHorizontal, Reply, Pencil, Forward, SmilePlus, Eye, EyeOff, Search, Phone, PhoneOff, Bell, Pin, Image as ImageIcon, MessagesSquare, UserRound, UserPlus, Users, ChevronLeft, Mic, MicOff, Headphones, HeadphoneOff, Monitor, Link, Flag, Mail, X, Maximize2, PictureInPicture2, Settings, Video, AudioLines, Scissors, Volume2, Square, Megaphone, Hand, ChartColumn } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
   import NameExtras from './NameExtras.svelte';
@@ -1700,7 +1700,7 @@
 {#if fileDrop}
   <div class="file-drop"><strong>Drop files to attach</strong></div>
 {/if}
-<div class="top" class:dm-bar={ui.mode === 'dm'}>
+<div class="top" class:dm-bar={ui.mode === 'dm' || ui.mode === 'group'}>
   <button type="button" class="phone-back" title="Back" onclick={() => (ui.phone = 'browse')}><ChevronLeft size={22} /></button>
   {#if ui.mode === 'thread'}
     <button class="crumb" title="Back to channel" onclick={leaveThread}><ChevronLeft size={16} /> #{ui.thread?.channelName || channel?.name || 'channel'}</button>
@@ -1719,11 +1719,19 @@
         <span class="status-word">{statusLabel}</span>
       {/if}
     </div>
+  {:else if ui.mode === 'group'}
+    {#if ui.group?.iconUrl}
+      <img class="group-face" src={fileUrl(ui.group.iconUrl)} alt="" />
+    {:else}
+      <span class="group-face">{(ui.group?.name || 'G').slice(0, 1)}</span>
+    {/if}
+    <div class="dm-id">
+      <h2>{titleName}</h2>
+      <span class="status-word">{ui.group?.memberCount || (ui.group?.members || []).length || 0} members</span>
+    </div>
   {:else}
     <h2>{titleName}</h2>
-    {#if ui.mode === 'group'}
-      <span class="topic">{ui.group?.memberCount || (ui.group?.members || []).length || 0} members</span>
-    {:else if ui.mode !== 'thread'}
+    {#if ui.mode !== 'thread'}
       <span class="topic">{voiceChat ? 'Voice chat' : (channel?.topic || '')}</span>
     {:else}
       <span class="topic"></span>
@@ -1741,8 +1749,14 @@
       <AtSign size={18} />
       {#if inboxBadge}<em class="inbox-badge">{inboxBadge > 99 ? '99+' : inboxBadge}</em>{/if}
     </button>
+    {#if ui.mode === 'group'}
+      <button type="button" class="bar-tool" title="Start a video call" onclick={startCall}><Video size={18} /></button>
+    {/if}
     {#if ui.mode === 'dm' || ui.mode === 'group'}
       <button type="button" class="bar-tool" title="Start a call" onclick={startCall}><Phone size={18} /></button>
+    {/if}
+    {#if ui.mode === 'group'}
+      <button type="button" class="bar-tool" title="Add members" onclick={() => (ui.dialog = { kind: 'add-group', group: ui.group })}><UserPlus size={18} /></button>
     {/if}
     <button type="button" class="bar-tool" class:on={muted} title="Notifications" onclick={() => (bell = !bell)}><Bell size={18} /></button>
     <button type="button" class="bar-tool" class:on={ui.dock === 'pins'} title="Pinned messages" onclick={() => toggleDock('pins')}><Pin size={18} /></button>
@@ -2062,6 +2076,12 @@
           <p class="clyde-only"><Eye size={14} /> Only you can see this · <button type="button" onclick={() => dismissLocal(msg.id)}>Dismiss message</button></p>
         </div>
       </article>
+    {:else if msg.system}
+      <div class="call-note group-note">
+        <Users size={16} />
+        <span>{msg.content}</span>
+        <time>{time(msg.createdAt)}</time>
+      </div>
     {:else if msg.kind === 'call'}
       <div class="call-note">
         <Phone size={16} />
