@@ -231,6 +231,7 @@
             </button>
             <span class="pal-tools">
               <button type="button" class="btn icon" title="Message" onclick={() => openDm(u)}><MessageSquare size={16} /></button>
+              <button type="button" class="btn icon" title="Call" onclick={() => callFriend(u)}><Phone size={16} /></button>
               <button type="button" class="btn sm" onclick={() => requestUser(u)}>Add friend</button>
             </span>
           </div>
@@ -297,6 +298,7 @@
             </button>
             <span class="pal-tools">
               <button class="btn icon" title="Message" onclick={() => openDm(u)}><MessageSquare size={16} /></button>
+              <button class="btn icon" title="Call" onclick={() => callFriend(u)}><Phone size={16} /></button>
               <button class="btn icon" title="More" onclick={(event) => { event.stopPropagation(); moreId = moreId === u.id ? '' : u.id; }}><MoreHorizontal size={16} /></button>
             </span>
             {#if moreId === u.id}
