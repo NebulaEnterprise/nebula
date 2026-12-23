@@ -9,7 +9,6 @@
     onlineCountOf,
     onlineLine,
     recentServerIds,
-    serverAbout,
     serverBlurb,
     serverFace,
     toggleFavoriteServer,
@@ -199,7 +198,7 @@
                     <strong>{server.name}</strong>
                     {#if fav}<span class="fav-mark" title="Favorite">★</span>{/if}
                   </span>
-                  <small title={serverAbout(server) || (server.official ? 'Official Nebula Server' : 'A community on Nebula.')}>{serverBlurb(server) || (server.official ? 'Official Nebula Server' : 'A community on Nebula.')}</small>
+                  <small>{serverBlurb(server) || (server.official ? 'Official Nebula Server' : 'A community on Nebula.')}</small>
                 </span>
               </button>
               <span class="srv-stats">

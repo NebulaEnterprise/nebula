@@ -69,7 +69,7 @@ export function clipBlurb(text, max = 42) {
 }
 
 export function serverBlurb(server) {
-  return clipBlurb(serverAbout(server));
+  return serverAbout(server);
 }
 
 const PIN_KEY = 'nebula-pinned-servers';

@@ -4576,7 +4576,9 @@ html.desktop-frame .hub-call { top: auto; bottom: 16px; }
   color: #c8bdd8; font-style: normal; font-size: 13px;
 }
 .srv-copy small {
-  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  display: block;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 .srv-stats {
   display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
