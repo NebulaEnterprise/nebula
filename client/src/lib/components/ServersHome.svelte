@@ -28,6 +28,10 @@
   });
 
   const moreServer = $derived((ui.servers || []).find((server) => String(server.id) === String(moreId)) || null);
+  const favIds = $derived.by(() => {
+    favTick;
+    return new Set(favoriteServerIds().map(String));
+  });
 
   const query = $derived(q.trim().toLowerCase());
 
@@ -183,16 +187,17 @@
           {#each yours as server (server.id)}
             {@const face = serverFace(server)}
             {@const note = ui.activity.servers[server.id]}
+            {@const fav = favIds.has(String(server.id))}
             <div class="srv-row" class:on={ui.serverId === server.id}>
               <button type="button" class="srv-open" onclick={() => openServer(server.id)}>
                 <span class="hub-mini lg" style="--srv:{face.color}">
                   {#if face.image}<Photo url={face.image} fill />{:else}{face.mark}{/if}
                 </span>
                 <span class="srv-copy">
-                  <strong>
-                    <span>{server.name}</span>
-                    {#if isFavoriteServer(server.id)}<Star size={13} class="gold-star" color="#f5c542" fill="#f5c542" />{/if}
-                  </strong>
+                  <span class="srv-name">
+                    <strong>{server.name}</strong>
+                    {#if fav}<span class="fav-mark" title="Favorite">★</span>{/if}
+                  </span>
                   <small>{serverBlurb(server) || (server.official ? 'Official Nebula Server' : 'A community on Nebula.')}</small>
                 </span>
               </button>
@@ -228,10 +233,10 @@
               {#if face.image}<Photo url={face.image} fill />{:else}{face.mark}{/if}
             </span>
             <span>
-              <strong>
-                <span>{row.name}</span>
-                {#if row.serverId && isFavoriteServer(row.serverId)}<Star size={12} class="gold-star" color="#f5c542" fill="#f5c542" />{/if}
-              </strong>
+              <span class="srv-name">
+                <strong>{row.name}</strong>
+                {#if row.serverId && favIds.has(String(row.serverId))}<span class="fav-mark" title="Favorite">★</span>{/if}
+              </span>
               <small>{row.line}</small>
             </span>
           </button>
@@ -260,9 +265,9 @@
           <span class="hub-mini" style="--srv:{face.color}">
             {#if face.image}<Photo url={face.image} fill />{:else}{face.mark}{/if}
           </span>
-          <strong>
+          <strong class="srv-name">
             <span>{moreServer.name}</span>
-            {#if isFavoriteServer(moreServer.id)}<Star size={13} class="gold-star" color="#f5c542" fill="#f5c542" />{/if}
+            {#if favIds.has(String(moreServer.id))}<span class="fav-mark" title="Favorite">★</span>{/if}
           </strong>
         </div>
         <button type="button" onclick={() => openMenu(moreServer, 'open')}>Open</button>

@@ -4538,13 +4538,21 @@ html.desktop-frame .hub-call { top: auto; bottom: 16px; }
   min-width: 0; display: flex; align-items: center; gap: 12px;
   background: none; border: 0; color: #fff; text-align: left; padding: 0;
 }
-.srv-copy { min-width: 0; }
-.srv-copy strong, .srv-act strong, .srv-pop-head strong {
+.srv-copy { min-width: 0; flex: 1; }
+.srv-name {
   display: flex; align-items: center; gap: 6px;
-  min-width: 0; overflow: hidden; white-space: nowrap;
+  min-width: 0; max-width: 100%;
 }
-.srv-copy strong span, .srv-act strong span, .srv-pop-head strong span {
-  min-width: 0; overflow: hidden; text-overflow: ellipsis;
+.srv-name strong, .srv-name > span:not(.fav-mark) {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.fav-mark {
+  flex: none;
+  color: #f5c542;
+  font-size: 14px;
+  line-height: 1;
+  font-style: normal;
+  font-weight: 700;
 }
 .gold-star {
   color: #f5c542 !important;
