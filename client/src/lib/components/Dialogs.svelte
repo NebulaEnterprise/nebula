@@ -2,7 +2,7 @@
   import { ChevronLeft, ChevronRight, Cpu, Gamepad2, GraduationCap, Hash, Lock, Megaphone, MessageSquare, Music, Plus, Search, Star, UserPlus, Users, Volume2, VolumeX, X } from '@lucide/svelte';
   import ChannelEditor from './ChannelEditor.svelte';
   import Avatar from './Avatar.svelte';
-  import { ui, guildAction, openServer, reloadSettings, toast, notifyMode, serverMuted, loadMembers, openDm, openGroup, relation, friendAct, keepServerKey, serverInvite, openThread, channelNotify, setChannelNotify, applyGroup, shareGroupKey, loadMessages } from '../state.svelte.js';
+  import { ui, guildAction, openServer, reloadSettings, toast, notifyMode, serverMuted, loadMembers, openGroup, relation, friendAct, keepServerKey, serverInvite, openThread, channelNotify, setChannelNotify, applyGroup, shareGroupKey, loadMessages } from '../state.svelte.js';
   import { api, uploadFile } from '../api.js';
   import { PERM, inviteSlug } from '../format.js';
   import { keyInLink, newRoomKey } from '../vault.js';
@@ -104,12 +104,6 @@
         }
       }
       toast(picked.length === 1 ? 'Added to the group' : 'Added to the group');
-      return;
-    }
-    if (picked.length === 1) {
-      const friend = (ui.friends || []).find((row) => String(row.id) === String(picked[0]));
-      close();
-      if (friend) await openDm(friend);
       return;
     }
     const data = await api('/api/groups', {
@@ -326,7 +320,7 @@
           onclick={() => go(submitGroup)}
         >
           <UserPlus size={16} />
-          {adding ? 'Add' : picked.length === 1 ? 'Chat' : 'Create'}
+          {adding ? 'Add' : 'Create'}
         </button>
       </footer>
     </div>
