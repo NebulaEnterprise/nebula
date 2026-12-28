@@ -1,6 +1,6 @@
 <script>
   import { onMount, tick } from 'svelte';
-  import { AtSign, Hash, Plus, Smile, Sticker, FileUp, Trash2, MoreHorizontal, Reply, Pencil, Forward, SmilePlus, Eye, EyeOff, Search, Phone, PhoneOff, Bell, Pin, Image as ImageIcon, MessagesSquare, UserRound, UserPlus, Users, ChevronLeft, Mic, MicOff, Headphones, HeadphoneOff, Monitor, Link, Flag, Mail, X, Maximize2, PictureInPicture2, Settings, Video, AudioLines, Scissors, Volume2, Square, Megaphone, Hand, ChartColumn, Sun, Moon } from '@lucide/svelte';
+  import { AtSign, Hash, Plus, Smile, Sticker, FileUp, Trash2, MoreHorizontal, Reply, Pencil, Forward, SmilePlus, Eye, EyeOff, Search, Phone, PhoneOff, Bell, Pin, Image as ImageIcon, MessagesSquare, UserRound, UserPlus, Users, ChevronLeft, Mic, MicOff, Headphones, HeadphoneOff, Monitor, Link, Flag, Mail, X, Maximize2, PictureInPicture2, Settings, Video, AudioLines, Scissors, Volume2, Square, Megaphone, Hand, ChartColumn } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
   import NameExtras from './NameExtras.svelte';
@@ -9,7 +9,6 @@
   import Attachment from './Attachment.svelte';
   import { ui, nowClock, sendMessage, sendFiles, sendPoll, openPopout, peekProfile, noteTyping, noteKeyDown, noteKeyUp, noteTypingBlur, typingLine, mentionsMessage, loadMembers, reactTo, removeMessage, forwardMessage, dismissLocal, toast, pinMessage, muteRoom, roomMuted, channelNotify, setChannelNotify, leaveThread, developerMode, copyText, messageLink, markUnread, relation, friendAct, pollActivity, hasPerm, channelBlocksSend, openServer, openVoiceRoom, openDm, openGroup, openMemberMenu } from '../state.svelte.js';
   import { seenPhrase, countsAsOnline } from '../seen.js';
-  import { look, setLook } from '../look.svelte.js';
   import { startCall, joinOpenCall, joinVoice, leaveVoice, toggleMute, toggleDeafen, toggleShare, changeShare, setWatching, localScreen, remoteScreen, partnerInCall, callDevices, setCallMic, setCallSpeaker, setCallProcessing, takeClip, stageAct, canRunStage } from '../voice.js';
   import Dock from './Dock.svelte';
   import StreamQuality from './StreamQuality.svelte';
@@ -1770,9 +1769,6 @@
       <Search size={15} />
       <input placeholder={ui.mode === 'dm' ? t('Search') : t('Search') + ' ' + (ui.mode === 'group' ? (ui.group?.name || 'group') : titleName)} bind:value={ui.dockQuery} onfocus={() => (ui.dock = 'search')} />
     </label>
-    <button type="button" class="bar-tool" title={look.theme === 'light' ? 'Switch to dark' : 'Switch to light'} onclick={() => setLook({ theme: look.theme === 'light' ? 'dark' : 'light' })}>
-      {#if look.theme === 'light'}<Moon size={18} />{:else}<Sun size={18} />{/if}
-    </button>
   </div>
 </div>
 {#if renaming && ui.mode === 'thread'}
