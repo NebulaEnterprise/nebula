@@ -29,7 +29,7 @@ export const ui = $state({
   pending: null,
   pendingVault: null,
   mode: 'friends',
-  friendsTab: 'online',
+  friendsTab: 'all',
   friends: [],
   incoming: [],
   outgoing: [],
@@ -1327,7 +1327,8 @@ export function showFriends(tab) {
   leaveChat();
   ui.readHold = '';
   ui.mode = 'friends';
-  ui.friendsTab = tab || ui.friendsTab || 'online';
+  const next = tab || ui.friendsTab || 'all';
+  ui.friendsTab = next === 'suggested' ? 'all' : next;
   ui.dmUser = null;
   ui.group = null;
   ui.thread = null;
@@ -5533,9 +5534,10 @@ export async function staffReport(id, action) {
 }
 
 export async function friendAct(kind, body) {
-  await api('/api/friends/' + kind, { method: 'POST', body });
+  const data = await api('/api/friends/' + kind, { method: 'POST', body });
   await loadFriends();
   await loadDms();
+  return data;
 }
 
 export async function loadProfile(id) {

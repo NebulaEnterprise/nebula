@@ -444,6 +444,7 @@
         {#if rel === 'friends'}<button type="button" onclick={() => act('remove')}>Remove friend</button>{/if}
         {#if rel === 'none'}<button type="button" onclick={() => act('request')}>Add friend</button>{/if}
         {#if rel === 'blocked'}<button type="button" onclick={() => act('unblock')}>Unblock</button>{/if}
+        <button type="button" onclick={() => copyText(u.username ? '@' + u.username : u.id, 'username')}>Copy username</button>
         <button type="button" onclick={() => copyText(u.id, 'user ID')}>Copy user ID</button>
         <button type="button" class="danger" onclick={() => { const person = u; more = false; ui.popout = null; ui.dialog = { kind: 'user-report', user: person }; }}>Report</button>
         {#if rel !== 'blocked'}<button type="button" class="danger" onclick={() => act('block')}>Block</button>{/if}
