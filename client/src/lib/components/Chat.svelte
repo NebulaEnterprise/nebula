@@ -1,6 +1,6 @@
 <script>
   import { onMount, tick } from 'svelte';
-  import { AtSign, Hash, Plus, Smile, Sticker, FileUp, Trash2, MoreHorizontal, Reply, Pencil, Forward, SmilePlus, Eye, EyeOff, Search, Phone, PhoneOff, Bell, Pin, Image as ImageIcon, MessagesSquare, UserRound, UserPlus, Users, ChevronLeft, Mic, MicOff, Headphones, HeadphoneOff, Monitor, Link, Flag, Mail, X, Maximize2, PictureInPicture2, Settings, Video, AudioLines, Scissors, Volume2, Square, Megaphone, Hand, ChartColumn } from '@lucide/svelte';
+  import { AtSign, Hash, Plus, Smile, Sticker, FileUp, Trash2, MoreHorizontal, Reply, Pencil, Forward, SmilePlus, Eye, EyeOff, Search, Phone, PhoneOff, Bell, Pin, Image as ImageIcon, MessagesSquare, UserRound, UserPlus, Users, ChevronLeft, Mic, MicOff, Headphones, HeadphoneOff, Monitor, Link, Flag, Mail, X, Maximize2, PictureInPicture2, Settings, Video, AudioLines, Scissors, Volume2, Square, Megaphone, Hand, ChartColumn, Sun, Moon } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
   import NameExtras from './NameExtras.svelte';
@@ -8,7 +8,8 @@
   import PollCard from './PollCard.svelte';
   import Attachment from './Attachment.svelte';
   import { ui, nowClock, sendMessage, sendFiles, sendPoll, openPopout, peekProfile, noteTyping, noteKeyDown, noteKeyUp, noteTypingBlur, typingLine, mentionsMessage, loadMembers, reactTo, removeMessage, forwardMessage, dismissLocal, toast, pinMessage, muteRoom, roomMuted, channelNotify, setChannelNotify, leaveThread, developerMode, copyText, messageLink, markUnread, relation, friendAct, pollActivity, hasPerm, channelBlocksSend, openServer, openVoiceRoom, openDm, openGroup, openMemberMenu } from '../state.svelte.js';
-  import { seenPhrase } from '../seen.js';
+  import { seenPhrase, countsAsOnline } from '../seen.js';
+  import { look, setLook } from '../look.svelte.js';
   import { startCall, joinOpenCall, joinVoice, leaveVoice, toggleMute, toggleDeafen, toggleShare, changeShare, setWatching, localScreen, remoteScreen, partnerInCall, callDevices, setCallMic, setCallSpeaker, setCallProcessing, takeClip, stageAct, canRunStage } from '../voice.js';
   import Dock from './Dock.svelte';
   import StreamQuality from './StreamQuality.svelte';
@@ -1714,9 +1715,9 @@
       {#if partnerInCall(ui.dmUser)}
         <span class="status-word">In a call</span>
       {:else if typingPhrase.kind}
-        <span class="status-word">{typingPhrase.kind === 'one' ? typingPhrase.names[0] + ' is typing...' : 'Several people are typing...'}</span>
+        <span class="status-word typing">{typingPhrase.kind === 'one' ? typingPhrase.names[0] + ' is typing...' : 'Several people are typing...'}</span>
       {:else}
-        <span class="status-word">{statusLabel}</span>
+        <span class="status-word" class:live={countsAsOnline(ui.dmUser, nowClock.t)}>{statusLabel}</span>
       {/if}
     </div>
   {:else if ui.mode === 'group'}
@@ -1749,11 +1750,9 @@
       <AtSign size={18} />
       {#if inboxBadge}<em class="inbox-badge">{inboxBadge > 99 ? '99+' : inboxBadge}</em>{/if}
     </button>
-    {#if ui.mode === 'group'}
-      <button type="button" class="bar-tool" title="Start a video call" onclick={startCall}><Video size={18} /></button>
-    {/if}
     {#if ui.mode === 'dm' || ui.mode === 'group'}
       <button type="button" class="bar-tool" title="Start a call" onclick={startCall}><Phone size={18} /></button>
+      <button type="button" class="bar-tool" title="Start a video call" onclick={startCall}><Video size={18} /></button>
     {/if}
     {#if ui.mode === 'group'}
       <button type="button" class="bar-tool" title="Add members" onclick={() => (ui.dialog = { kind: 'add-group', group: ui.group })}><UserPlus size={18} /></button>
@@ -1771,6 +1770,9 @@
       <Search size={15} />
       <input placeholder={ui.mode === 'dm' ? t('Search') : t('Search') + ' ' + (ui.mode === 'group' ? (ui.group?.name || 'group') : titleName)} bind:value={ui.dockQuery} onfocus={() => (ui.dock = 'search')} />
     </label>
+    <button type="button" class="bar-tool" title={look.theme === 'light' ? 'Switch to dark' : 'Switch to light'} onclick={() => setLook({ theme: look.theme === 'light' ? 'dark' : 'light' })}>
+      {#if look.theme === 'light'}<Moon size={18} />{:else}<Sun size={18} />{/if}
+    </button>
   </div>
 </div>
 {#if renaming && ui.mode === 'thread'}

@@ -118,6 +118,8 @@
     return (ui.voiceRooms[id] || []).some((person) => person.sharing && String(person.id) !== String(ui.me.id));
   }
 
+  let listTab = $state('all');
+
   const inboxRows = $derived.by(() => {
     const q = dmQuery.trim().toLowerCase();
     const rows = [];
@@ -151,6 +153,17 @@
     });
     return rows;
   });
+
+  const visibleRows = $derived.by(() => {
+    if (listTab === 'groups') return inboxRows.filter((row) => row.kind === 'group');
+    if (listTab === 'friends') return inboxRows.filter((row) => row.kind === 'dm');
+    return inboxRows;
+  });
+
+  function dmUnread(id) {
+    const n = Number(ui.activity.dms?.[id]?.unread) || 0;
+    return n > 0 ? n : 0;
+  }
 
   async function menu(act) {
     ui.menuOpen = false;
@@ -426,12 +439,18 @@
       <span>{t('Messages')}</span>
       <button type="button" title="New group" onclick={() => (ui.dialog = { kind: 'group' })}><UserPlus size={16} /></button>
     </div>
+    <div class="inbox-tabs-line" role="tablist" aria-label={t('Messages')}>
+      <button type="button" role="tab" aria-selected={listTab === 'all'} class:on={listTab === 'all'} onclick={() => (listTab = 'all')}>{t('All Chats')}</button>
+      <button type="button" role="tab" aria-selected={listTab === 'friends'} class:on={listTab === 'friends'} onclick={() => (listTab = 'friends')}>{t('Friends')}</button>
+      <button type="button" role="tab" aria-selected={listTab === 'groups'} class:on={listTab === 'groups'} onclick={() => (listTab = 'groups')}>{t('Groups')}</button>
+    </div>
     <label class="msg-search">
       <Search size={15} />
       <input placeholder={t('Search DMs...')} bind:value={dmQuery} />
     </label>
+    <p class="inbox-recent">{t('Recent')}</p>
     <div class="scroll">
-      {#each inboxRows as row (row.key)}
+      {#each visibleRows as row (row.key)}
         {#if row.kind === 'group'}
           {@const group = row.group}
           <div class="dm-item msg-row" role="button" tabindex="0" class:on={ui.group?.id === group.id} class:pinned={row.pin} onclick={() => openGroup(group)} onkeydown={(e) => { if (e.key === 'Enter') openGroup(group); }}>
@@ -450,31 +469,40 @@
         {:else}
           {@const dm = row.dm}
           {@const note = ui.activity.dms[dm.other?.id]}
-          <div class="dm-item msg-row" role="button" tabindex="0" class:on={ui.dmUser?.id === dm.other?.id} class:unread={!!note && ui.dmUser?.id !== dm.other?.id} class:pinned={row.pin} onpointerenter={() => warmDm(dm.other?.id)} onclick={() => openDm(dm.other)} oncontextmenu={(e) => { e.preventDefault(); e.stopPropagation(); ui.dmMenu = { x: e.clientX, y: e.clientY, user: dm.other, notify: false }; }} onkeydown={(e) => { if (e.key === 'Enter') openDm(dm.other); }}>
+          {@const unread = ui.dmUser?.id === dm.other?.id ? 0 : dmUnread(dm.other?.id)}
+          <div class="dm-item msg-row" role="button" tabindex="0" class:on={ui.dmUser?.id === dm.other?.id} class:unread={!!unread || (!!note && ui.dmUser?.id !== dm.other?.id)} class:pinned={row.pin} onpointerenter={() => warmDm(dm.other?.id)} onclick={() => openDm(dm.other)} oncontextmenu={(e) => { e.preventDefault(); e.stopPropagation(); ui.dmMenu = { x: e.clientX, y: e.clientY, user: dm.other, notify: false }; }} onkeydown={(e) => { if (e.key === 'Enter') openDm(dm.other); }}>
             <Avatar user={dm.other} size={34} />
             <span class="dm-copy" class:sharing={dmSharing(dm.other) || partnerInCall(dm.other) || !!(ui.dmTyping && ui.dmTyping[dm.other.id])}>
               <span class="msg-top">
                 <span class="ch-name">{dm.other?.displayName || dm.other?.username}</span>
                 <time>{dmWhen(dm.updatedAt)}</time>
               </span>
-              {#if ui.dmTyping && ui.dmTyping[dm.other.id]}<span class="msg-preview">is typing...</span>
+              {#if ui.dmTyping && ui.dmTyping[dm.other.id]}<span class="msg-preview typing">{t('typing...')}</span>
               {:else if dmSharing(dm.other)}<span class="msg-preview">Sharing their screen</span>
               {:else if partnerInCall(dm.other)}<span class="msg-preview">In a call</span>
               {:else}<span class="msg-preview">{dmLine(dm.preview)}</span>{/if}
             </span>
             <button class="dm-x" title="Close conversation" onclick={(e) => { e.stopPropagation(); closeConversation('dm:' + dm.other.id, dm.lastId); }}><X size={14} /></button>
-            {#if note && ui.dmUser?.id !== dm.other?.id}
+            {#if unread}
+              <em class="inbox-unread" aria-label={unread + ' unread'}>{unread > 99 ? '99+' : unread}</em>
+            {:else if note && ui.dmUser?.id !== dm.other?.id}
               <i class="pill-dot" aria-label="New message"></i>
             {/if}
           </div>
         {/if}
       {/each}
-      {#if noChats}
+      {#if noChats && listTab === 'all' && !dmQuery.trim()}
         <div class="empty-note dm-empty">
           <span class="empty-mark"><MessageSquare size={22} /></span>
           <strong>No DMs yet</strong>
           <p>{ui.friends.length ? 'Start a chat from Friends.' : 'Add a friend, then say hi.'}</p>
           <button class="btn brand empty-act" type="button" onclick={() => { ui.friends.length ? showFriends('online') : showAddFriend(); phoneChat(); }}>{ui.friends.length ? 'Friends' : 'Find friends'}</button>
+        </div>
+      {:else if !visibleRows.length}
+        <div class="empty-note dm-empty">
+          <span class="empty-mark"><MessageSquare size={22} /></span>
+          <strong>{dmQuery.trim() ? t('No chats match that search.') : listTab === 'groups' ? t('No groups yet.') : t('No conversations here yet.')}</strong>
+          <p>{dmQuery.trim() ? t('Try another name.') : listTab === 'groups' ? t('Start one with +.') : t('Message a friend to begin.')}</p>
         </div>
       {/if}
     </div>
