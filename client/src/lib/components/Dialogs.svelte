@@ -304,7 +304,10 @@
           {@const on = picked.includes(String(friend.id))}
           <button type="button" class="add-mem-row" class:on onclick={() => togglePick(friend.id)}>
             <Avatar user={friend} size={36} />
-            <strong>{friend.displayName || friend.username}</strong>
+            <span class="add-mem-meta">
+              <strong>{friend.displayName || friend.username}</strong>
+              <em>@{friend.username}</em>
+            </span>
             <span class="add-mem-check" class:on aria-hidden="true"></span>
           </button>
         {:else}

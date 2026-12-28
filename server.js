@@ -7650,6 +7650,7 @@ function publicGroup(group, viewer) {
     id: group.id,
     name: group.name || 'Group',
     iconUrl: group.iconUrl || '',
+    topic: String(group.topic || ''),
     ownerId: String(group.ownerId || ''),
     memberCount: members.length,
     members,
@@ -7763,6 +7764,7 @@ app.post('/api/groups', auth, (req, res) => {
     id,
     name,
     iconUrl,
+    topic: String(req.body?.topic || '').trim().slice(0, 200),
     ownerId: String(req.user.id),
     memberIds: [String(req.user.id), ...ids],
     createdAt: new Date().toISOString(),
@@ -7911,6 +7913,7 @@ app.post('/api/groups/:id', auth, (req, res) => {
     }
   }
   if (req.body && typeof req.body.iconUrl === 'string') group.iconUrl = req.body.iconUrl.slice(0, 300);
+  if (req.body && typeof req.body.topic === 'string') group.topic = req.body.topic.trim().slice(0, 200);
   group.updatedAt = Date.now();
   save(GROUPS_FILE, groups);
   pushGroup(group, req.user);

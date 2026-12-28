@@ -1,5 +1,5 @@
 <script>
-  import { X, Pin, Image as ImageIcon, Search, UserPlus, User, AtSign, Tags, Smile, Clock, Circle, Gamepad2, Crown } from '@lucide/svelte';
+  import { X, Pin, Image as ImageIcon, Search, UserPlus, User, AtSign, Tags, Smile, Clock, Circle, Gamepad2, Crown, Users, Pencil, MoreHorizontal, Bell, Shield, ChevronRight, LogOut } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
   import Photo from './Photo.svelte';
@@ -13,7 +13,7 @@
   import ProfileEffect from './ProfileEffect.svelte';
   import { shortBio, visibleBadges, playingName, bannerFocus, gifUrls } from '../format.js';
   import { t } from '../i18n.svelte.js';
-  import { ui, nowClock, openThread, pinMessage, friendAct, toast, showFriends, loadProfile, revealList, applyGroup } from '../state.svelte.js';
+  import { ui, nowClock, openThread, pinMessage, friendAct, toast, showFriends, loadProfile, revealList, applyGroup, openPopout, muteRoom, roomMuted } from '../state.svelte.js';
   import { isSealedText } from '../vault.js';
   import { profileSeen } from '../seen.js';
   import { api, uploadFile, fileUrl } from '../api.js';
@@ -28,6 +28,11 @@
   let threadBody = $state('');
   let busy = $state(false);
   let groupName = $state('');
+  let groupTopic = $state('');
+  let memberMenu = $state('');
+  let showAllMembers = $state(false);
+  let noteMenu = $state(false);
+  let permOpen = $state(false);
   let profileLoaded = '';
   let full = $state('');
 
@@ -37,7 +42,7 @@
         : ui.dock === 'inbox' ? 'Inbox'
         : ui.dock === 'search' ? 'Search'
           : ui.dock === 'threads' ? 'Threads'
-            : ui.dock === 'group' ? 'Group details'
+            : ui.dock === 'group' ? 'Group Info'
               : 'Profile'
   );
   const dockRoom = $derived({
@@ -224,6 +229,17 @@
     }
   }
 
+  async function saveGroupTopic() {
+    const topic = groupTopic.trim().slice(0, 200);
+    if (!ui.group || topic === String(ui.group.topic || '')) return;
+    try {
+      const data = await api('/api/groups/' + encodeURIComponent(ui.group.id), { method: 'POST', body: { topic } });
+      if (data.group) applyGroup(data.group);
+    } catch (err) {
+      toast(err.message);
+    }
+  }
+
   async function leaveGroup() {
     if (!ui.group) return;
     try {
@@ -248,14 +264,33 @@
   }
 
   const ownsGroup = $derived(!!ui.group && String(ui.group.ownerId) === String(ui.me?.id));
+  const groupMuteKey = $derived(ui.group ? 'group:' + ui.group.id : '');
+  const groupMuted = $derived(roomMuted(groupMuteKey));
+  const groupCount = $derived(ui.group?.memberCount || (ui.group?.members || []).length || 0);
+  const groupMembers = $derived.by(() => {
+    const list = ui.group?.members || [];
+    return showAllMembers || list.length <= 4 ? list : list.slice(0, 4);
+  });
 
   $effect(() => {
     groupName = ui.group?.name || '';
+    groupTopic = ui.group?.topic || '';
+  });
+
+  let groupPanelToken = '';
+  $effect(() => {
+    const id = String(ui.group?.id || '');
+    if (id === groupPanelToken) return;
+    groupPanelToken = id;
+    memberMenu = '';
+    noteMenu = false;
+    permOpen = false;
+    showAllMembers = false;
   });
 </script>
 
-<aside class="dock" class:profile-dock={ui.dock === 'profile' && !!ui.dmUser}>
-  {#if ui.dock !== 'profile'}
+<aside class="dock" class:profile-dock={(ui.dock === 'profile' && !!ui.dmUser) || (ui.dock === 'group' && !!ui.group)} class:group-dock={ui.dock === 'group' && !!ui.group}>
+  {#if ui.dock !== 'profile' && ui.dock !== 'group'}
   <div class="dock-h">
     <strong>{t(title)}</strong>
     <button class="btn icon" title="Close" onclick={() => (ui.dock = '')}><X size={16} /></button>
@@ -360,35 +395,92 @@
         </div>
       {/if}
     {:else if ui.dock === 'group' && ui.group}
-      <div class="group-hero">
-        <label class="group-icon">
-          {#if ui.group.iconUrl}
-            <img src={fileUrl(ui.group.iconUrl)} alt="" />
-          {:else}
-            <span>{(ui.group.name || 'G').slice(0, 1)}</span>
-          {/if}
-          <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange={changeIcon} />
-        </label>
-        <p>Click or tap the picture to change it</p>
-        <input class="group-name" bind:value={groupName} maxlength="80" onblur={saveGroupName} onkeydown={(e) => { if (e.key === 'Enter') { e.currentTarget.blur(); } }} />
-      </div>
-      <button class="btn brand dock-go" type="button" onclick={() => (ui.dialog = { kind: 'add-group', group: ui.group })}><UserPlus size={14} /> Add Members</button>
-      <div class="cat">Members — {ui.group.memberCount || (ui.group.members || []).length}</div>
-      {#each ui.group.members || [] as person (person.id)}
-        {@const owner = String(person.id) === String(ui.group.ownerId)}
-        <div class="gmem">
-          <Avatar user={person} size={32} />
-          <div class="meta"><strong><Name user={person} /></strong><span>@{person.username}</span></div>
-          {#if owner}<span class="crown"><Crown size={14} /></span>{/if}
-          {#if ownsGroup && String(person.id) !== String(ui.me?.id)}
-            <div class="gmem-acts">
-              <button type="button" onclick={() => makeOwner(person)}>Make owner</button>
-              <button type="button" onclick={() => kickMember(person)}>Remove</button>
+      <div class="ginfo">
+        <header class="ginfo-h">
+          <span class="ginfo-ico"><Users size={16} /></span>
+          <strong>Group Info</strong>
+          <button type="button" class="btn icon" title="Close" onclick={() => (ui.dock = '')}><X size={16} /></button>
+        </header>
+        <div class="ginfo-hero">
+          <label class="ginfo-av">
+            {#if ui.group.iconUrl}
+              <img src={fileUrl(ui.group.iconUrl)} alt="" />
+            {:else}
+              <span>{(ui.group.name || 'G').slice(0, 1).toUpperCase()}</span>
+            {/if}
+            <em class="ginfo-av-edit"><Pencil size={12} /></em>
+            <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange={changeIcon} />
+          </label>
+          <label class="ginfo-name">
+            <input bind:value={groupName} maxlength="80" onblur={saveGroupName} onkeydown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+            <Pencil size={12} />
+          </label>
+          <p class="ginfo-sub">{groupCount} member{groupCount === 1 ? '' : 's'} · Private Group</p>
+          <input class="ginfo-desc" bind:value={groupTopic} maxlength="200" placeholder="Add a description..." onblur={saveGroupTopic} onkeydown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+        </div>
+        <section class="ginfo-sec">
+          <div class="ginfo-sec-h">
+            <strong>Members ({groupCount})</strong>
+            {#if (ui.group.members || []).length > 4}
+              <button type="button" class="ginfo-see" onclick={() => (showAllMembers = !showAllMembers)}>{showAllMembers ? 'See less' : 'See all'} →</button>
+            {:else}
+              <span class="ginfo-see">See all →</span>
+            {/if}
+          </div>
+          {#each groupMembers as person (person.id)}
+            {@const owner = String(person.id) === String(ui.group.ownerId)}
+            <div class="ginfo-mem">
+              <button type="button" class="ginfo-mem-open" onclick={(e) => openPopout(person, e.clientX, e.clientY)}>
+                <Avatar user={person} size={36} />
+                <span class="ginfo-mem-meta">
+                  <strong>
+                    <Name user={person} />
+                    {#if owner}<Crown size={13} />{/if}
+                  </strong>
+                  <span class="ginfo-handle">@{person.username}</span>
+                  <em>{owner ? 'Owner' : 'Member'}</em>
+                </span>
+              </button>
+              <button type="button" class="ginfo-more" title="More" onclick={() => (memberMenu = memberMenu === String(person.id) ? '' : String(person.id))}><MoreHorizontal size={16} /></button>
+              {#if memberMenu === String(person.id)}
+                <div class="ginfo-menu">
+                  <button type="button" onclick={() => { memberMenu = ''; openPopout(person); }}>Profile</button>
+                  {#if ownsGroup && String(person.id) !== String(ui.me?.id)}
+                    <button type="button" onclick={() => { memberMenu = ''; makeOwner(person); }}>Make owner</button>
+                    <button type="button" class="danger" onclick={() => { memberMenu = ''; kickMember(person); }}>Remove</button>
+                  {/if}
+                </div>
+              {/if}
+            </div>
+          {/each}
+          <button class="ginfo-add" type="button" onclick={() => (ui.dialog = { kind: 'add-group', group: ui.group })}>
+            <UserPlus size={16} /> Add Members
+          </button>
+        </section>
+        <div class="ginfo-rows">
+          <button type="button" class="ginfo-row" onclick={() => (noteMenu = !noteMenu)}>
+            <Bell size={16} />
+            <span>Notifications</span>
+            <em>{groupMuted ? 'Off' : 'On'}</em>
+            <ChevronRight size={16} />
+          </button>
+          {#if noteMenu}
+            <div class="ginfo-subrows">
+              <button type="button" onclick={() => { muteRoom(groupMuteKey, 0); noteMenu = false; }}>On</button>
+              <button type="button" onclick={() => { muteRoom(groupMuteKey, 'forever'); noteMenu = false; }}>Mute</button>
             </div>
           {/if}
+          <button type="button" class="ginfo-row" onclick={() => (permOpen = !permOpen)}>
+            <Shield size={16} />
+            <span>Group Permissions</span>
+            <ChevronRight size={16} />
+          </button>
+          {#if permOpen}
+            <p class="ginfo-note">This is a private group. Only people you add can join.</p>
+          {/if}
         </div>
-      {/each}
-      <button class="btn danger dock-go" onclick={leaveGroup}>Leave group</button>
+        <button class="ginfo-leave" type="button" onclick={leaveGroup}><LogOut size={16} /> Leave Group</button>
+      </div>
     {:else if ui.dmUser}
       {@const person = ui.dmUser}
       {@const shades = Array.isArray(person.profileColors) && person.profileColors.length >= 2 ? person.profileColors : ['#7c3aed', '#c084fc']}
