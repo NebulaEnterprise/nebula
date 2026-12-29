@@ -221,8 +221,8 @@
         <div class="home-lower">
           <article class="home-about">
             <span class="home-about-art" style="--srv:{face.color}">
-              {#if ui.bannerUrl}<Photo url={ui.bannerUrl} fill />
-              {:else if face.image}<Photo url={face.image} fill />
+              {#if ui.bannerUrl}<Photo url={ui.bannerUrl} />
+              {:else if face.image}<Photo url={face.image} />
               {:else}{face.mark}{/if}
             </span>
             <div class="home-about-copy">
