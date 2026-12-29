@@ -1,10 +1,10 @@
 <script>
-  import { Bell, Check, ChevronRight, Compass, Home, Lock, LogOut, MessageSquare, Plus, Settings, Users } from '@lucide/svelte';
+  import { Bell, Check, ChevronRight, Compass, Home, LogOut, MessageSquare, Plus, Settings, Users } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
   import NameExtras from './NameExtras.svelte';
   import Inbox from './Inbox.svelte';
-  import { ui, showFriends, showMessages, showHome, showDiscover, showVault, phoneBrowse, logout, savedAccounts, switchAccount, addAccount, saveBio, saveStatus, toast, pollActivity } from '../state.svelte.js';
+  import { ui, showFriends, showMessages, showHome, showDiscover, phoneBrowse, logout, savedAccounts, switchAccount, addAccount, saveBio, saveStatus, toast, pollActivity } from '../state.svelte.js';
   import { t } from '../i18n.svelte.js';
 
   const STATUSES = [
@@ -34,7 +34,6 @@
   const onPeople = $derived(ui.hub === 'friends' || ui.hub === 'add' || (!ui.hub && (ui.mode === 'friends' || ui.mode === 'add')));
   const onMessages = $derived(!ui.hub && (ui.mode === 'dm' || ui.mode === 'group' || ui.mode === 'messages'));
   const onDiscover = $derived(ui.hub === 'discover' || (!ui.hub && ui.mode === 'discover'));
-  const onVault = $derived(ui.hub === 'vault');
   const chatUnread = $derived(Object.entries(ui.activity.dms || {}).reduce((sum, [id, row]) => {
     if (ui.mode === 'dm' && String(ui.dmUser?.id || '') === String(id)) return sum;
     if (ui.quickOpen && String(ui.quickUser?.id || '') === String(id)) return sum;
@@ -156,16 +155,6 @@
     showDiscover();
   }
 
-  function vault() {
-    ui.menuOpen = false;
-    closeAccount();
-    if (onVault) {
-      phoneBrowse();
-      return;
-    }
-    showVault();
-  }
-
   function openInbox() {
     closeAccount();
     ui.inboxOpen = !ui.inboxOpen;
@@ -199,10 +188,6 @@
   <button class="rail-tab" class:on={onDiscover} title={t('Discover')} onclick={discover}>
     <Compass size={22} />
     <span>{t('Discover')}</span>
-  </button>
-  <button class="rail-tab" class:on={onVault} title="Vault" onclick={vault}>
-    <Lock size={22} />
-    <span>Vault</span>
   </button>
   <span class="rail-spacer"></span>
   <button type="button" class="rail-me" title={ui.me?.displayName || ui.me?.username || 'Account'} onclick={toggleAccount}>

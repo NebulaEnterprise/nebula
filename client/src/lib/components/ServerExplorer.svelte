@@ -81,7 +81,7 @@
     const server = moreServer;
     moreId = '';
     if (!server) return;
-    if (act === 'open') return openServer(server.id, { stayHome: true });
+    if (act === 'open') return openServer(server.id);
     if (act === 'chat') return openServer(server.id);
     if (act === 'favorite') {
       toggleFavoriteServer(server.id);
@@ -111,7 +111,8 @@
 
   function pick(server) {
     moreId = '';
-    openServer(server.id, { stayHome: true }).catch((err) => toast(err.message || 'Could not open that server'));
+    const same = String(ui.serverId) === String(server.id);
+    openServer(server.id, same ? {} : { stayHome: true }).catch((err) => toast(err.message || 'Could not open that server'));
   }
 </script>
 

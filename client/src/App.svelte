@@ -17,7 +17,6 @@
   import Friends from './lib/components/Friends.svelte';
   import ServerExplorer from './lib/components/ServerExplorer.svelte';
   import ServerHome from './lib/components/ServerHome.svelte';
-  import Storage from './lib/components/Storage.svelte';
   import Discover from './lib/components/Discover.svelte';
   import CallBar from './lib/components/CallBar.svelte';
   import Popout from './lib/components/Popout.svelte';
@@ -35,18 +34,15 @@
   const paneFriends = $derived(ui.hub === 'friends' || ui.hub === 'add' || (!ui.hub && (ui.mode === 'friends' || ui.mode === 'add')));
   const paneHome = $derived(ui.hub === 'home' || ui.hub === 'servers' || (!ui.hub && ui.mode === 'servers'));
   const paneDiscover = $derived(ui.hub === 'discover' || (!ui.hub && ui.mode === 'discover'));
-  const paneVault = $derived(ui.hub === 'vault');
   const panePick = $derived(!ui.hub && ui.mode === 'messages');
   const paneChat = $derived(!ui.hub && (ui.mode === 'dm' || ui.mode === 'group' || ui.mode === 'chat' || ui.mode === 'thread'));
   let seenFriends = $state(true);
   let seenHome = $state(true);
   let seenDiscover = $state(false);
-  let seenVault = $state(false);
   let seenChat = $state(false);
   $effect(() => { if (paneFriends) seenFriends = true; });
   $effect(() => { if (paneHome) seenHome = true; });
   $effect(() => { if (paneDiscover) seenDiscover = true; });
-  $effect(() => { if (paneVault) seenVault = true; });
   $effect(() => { if (paneChat) seenChat = true; });
 
   claimDirectLink();
@@ -480,42 +476,46 @@
     <Home />
   {/if}
 {:else}
-  <div class="shell" class:directory={paneFriends || paneDiscover || paneVault || panePick} class:home-dash={paneHome} class:storage-open={paneVault} class:phone-browse={ui.phone === 'browse'} class:phone-chat={ui.phone === 'chat'} class:phone-people={ui.phone === 'people'}>
+  <div class="shell" class:directory={paneFriends || paneDiscover || panePick} class:home-dash={paneHome} class:phone-browse={ui.phone === 'browse'} class:phone-chat={ui.phone === 'chat'} class:phone-people={ui.phone === 'people'}>
     <Rail />
     {#if seenHome}
       <div class="side-host" hidden={!paneHome}><ServerExplorer /></div>
     {/if}
     <div class="side-host" hidden={!(paneChat || panePick)}><Sidebar /></div>
-    <main class="main">
-      {#if seenFriends}
-        <div class="main-pane" hidden={!paneFriends}><Friends /></div>
-      {/if}
-      {#if seenHome}
-        <div class="main-pane" hidden={!paneHome}><ServerHome /></div>
-      {/if}
-      {#if seenDiscover}
-        <div class="main-pane" hidden={!paneDiscover}><Discover /></div>
-      {/if}
-      {#if seenVault}
-        <div class="main-pane" hidden={!paneVault}><Storage /></div>
-      {/if}
-      {#if panePick}
-        <div class="pick-chat">
-          <strong>Pick a conversation</strong>
-          <p>Choose someone from Messages, or add a friend and say hi.</p>
+    <div class="home-stage" class:scene={paneHome}>
+      {#if paneHome}
+        <div class="home-scene" aria-hidden="true">
+          <img src="./night.png?v=4" alt="" />
         </div>
       {/if}
-      {#if seenChat}
-        <div class="main-pane" hidden={!paneChat}><Chat /></div>
+      <main class="main">
+        {#if seenFriends}
+          <div class="main-pane" hidden={!paneFriends}><Friends /></div>
+        {/if}
+        {#if seenHome}
+          <div class="main-pane" hidden={!paneHome}><ServerHome /></div>
+        {/if}
+        {#if seenDiscover}
+          <div class="main-pane" hidden={!paneDiscover}><Discover /></div>
+        {/if}
+        {#if panePick}
+          <div class="pick-chat">
+            <strong>Pick a conversation</strong>
+            <p>Choose someone from Messages, or add a friend and say hi.</p>
+          </div>
+        {/if}
+        {#if seenChat}
+          <div class="main-pane" hidden={!paneChat}><Chat /></div>
+        {/if}
+      </main>
+      {#if paneHome && ui.seeMembers !== false}
+        <Members variant="home" />
+      {:else if paneChat && (ui.mode === 'chat' || ui.mode === 'thread') && ui.showMembers !== false && ui.seeMembers !== false}
+        <Members />
       {/if}
-    </main>
-    {#if paneHome && ui.seeMembers !== false}
-      <Members variant="home" />
-    {:else if paneChat && (ui.mode === 'chat' || ui.mode === 'thread') && ui.showMembers !== false && ui.seeMembers !== false}
-      <Members />
-    {/if}
+    </div>
   </div>
-  {#if ui.voice && (ui.hub || paneFriends || paneDiscover || paneVault || panePick)}
+  {#if ui.voice && (ui.hub || paneFriends || paneDiscover || panePick)}
     <CallBar />
   {/if}
   <Quick />

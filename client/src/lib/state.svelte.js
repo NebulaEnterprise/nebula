@@ -1403,11 +1403,9 @@ export function showServers() {
 }
 
 export function showVault() {
-  rememberInbox();
-  ui.hub = 'vault';
-  ui.dock = '';
   ui.menuOpen = false;
-  phoneChat();
+  ui.userPage = 'storage';
+  ui.userSettings = true;
 }
 
 export function showDiscover() {
