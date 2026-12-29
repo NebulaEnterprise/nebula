@@ -146,9 +146,10 @@
       }
     }
     if (kind === 'add-server') {
-      if (addToken !== 'open') {
-        addToken = 'open';
-        addStep = 'pick';
+      const token = 'open:' + (ui.dialog?.step || 'pick');
+      if (addToken !== token) {
+        addToken = token;
+        addStep = ui.dialog?.step === 'join' ? 'join' : 'pick';
         addTemplate = 'own';
         name = defaultServerName();
         code = '';
@@ -393,7 +394,7 @@
               try { await navigator.clipboard.writeText(link); } catch (_) {}
               close();
               toast('Server created. Invite link copied.');
-              await openServer(data.server.id);
+              await openServer(data.server.id, { stayHome: true });
             })}>Create</button>
           </div>
         {:else}
@@ -409,7 +410,7 @@
               if (secret && data.server) keepServerKey(data.server.id, secret);
               if (data.pending) { toast('Request sent. An owner has to accept you.'); return; }
               close();
-              await openServer(data.server.id);
+              await openServer(data.server.id, { stayHome: true });
             })}>Join Server</button>
           </div>
         {/if}

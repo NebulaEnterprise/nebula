@@ -375,7 +375,7 @@ async function enterApp() {
   await Promise.all([
     loadFriends(),
     loadDms(),
-    openServer(ui.serverId || 'nebula-official'),
+    openServer(ui.serverId || 'nebula-official', { stayHome: true }),
   ]);
     await consumeInvite();
   await consumeProfileLink();
@@ -1387,9 +1387,24 @@ export function showMessages() {
   phoneBrowse();
 }
 
-export function showServers() {
+export function showHome() {
   rememberInbox();
-  ui.hub = 'servers';
+  ui.hub = 'home';
+  ui.dock = '';
+  ui.menuOpen = false;
+  ui.inboxOpen = false;
+  phoneBrowse();
+  const id = ui.serverId || (ui.servers || [])[0]?.id;
+  if (id) openServer(id, { stayHome: true }).catch(() => {});
+}
+
+export function showServers() {
+  showHome();
+}
+
+export function showVault() {
+  rememberInbox();
+  ui.hub = 'vault';
   ui.dock = '';
   ui.menuOpen = false;
   phoneChat();
@@ -1642,28 +1657,36 @@ export function setChannelNotify(channelId, level) {
 }
 
 export async function openServer(id, opts = {}) {
+  const stayHome = !!opts.stayHome;
   const voiceLeave = id && ui.voice && id !== ui.serverId && !opts.keepVoice;
   const prev = currentRoom();
   const fromServer = ui.serverId;
   const fromChannel = ui.channelId;
   const target = id || ui.serverId;
-  const leavingRoom = ui.mode !== 'chat' || (target && target !== ui.serverId);
+  const leavingRoom = !stayHome && (ui.mode !== 'chat' || (target && target !== ui.serverId));
   if (leavingRoom) stopTyping();
-  if (ui.mode === 'chat') snapServer(fromServer);
+  if (!stayHome && ui.mode === 'chat') snapServer(fromServer);
   if (leavingRoom) stashRoom(prev);
   if (id) ui.serverId = id;
-  ui.hub = '';
-  ui.mode = 'chat';
-  if (!opts.keepDialog) phoneBrowse();
-  ui.dmUser = null;
-  ui.group = null;
-  ui.thread = null;
-  ui.dock = '';
-  ui.menuOpen = false;
-  ui.channelMenu = null;
-  ui.picker = '';
-  ui.reply = null;
-  ui.editing = null;
+  if (stayHome) {
+    ui.hub = 'home';
+    ui.menuOpen = false;
+    ui.channelMenu = null;
+    if (!opts.keepDialog) phoneChat();
+  } else {
+    ui.hub = '';
+    ui.mode = 'chat';
+    if (!opts.keepDialog) phoneBrowse();
+    ui.dmUser = null;
+    ui.group = null;
+    ui.thread = null;
+    ui.dock = '';
+    ui.menuOpen = false;
+    ui.channelMenu = null;
+    ui.picker = '';
+    ui.reply = null;
+    ui.editing = null;
+  }
   if (leavingRoom) {
     const known = restoreServer(target) || (target === fromServer ? fromChannel : '');
     if (known) ui.channelId = known;
@@ -1671,6 +1694,7 @@ export async function openServer(id, opts = {}) {
   }
   if (voiceLeave) import('./voice.js').then((mod) => mod.leaveVoice()).catch(() => {});
   rememberServer(ui.serverId);
+  if (stayHome && String(target) === String(fromServer) && ui.serverMeta) return;
   const data = await api('/api/channels?serverId=' + encodeURIComponent(ui.serverId));
   ui.channels = data.channels || [];
   if (data.servers) ui.servers = data.servers;
@@ -1706,11 +1730,13 @@ export async function openServer(id, opts = {}) {
   snapServer(ui.serverId);
   ui.seenMessageId = '';
   memberStamp = '';
-  dropLive();
+  if (!stayHome || ui.mode === 'chat' || ui.mode === 'thread') dropLive();
   warmServerChannels(ui.channels, ui.serverId);
-  await Promise.all([loadMessages(), loadMembers()]);
+  const inChat = ui.mode === 'chat' || ui.mode === 'thread';
+  if (!stayHome || inChat) await Promise.all([loadMessages(), loadMembers()]);
+  else await loadMembers();
   import('./voice.js').then((mod) => mod.refreshVoiceRooms()).catch(() => {});
-  if (!opts.keepDialog && ui.onboarding) ui.dialog = { kind: 'onboarding' };
+  if (!stayHome && !opts.keepDialog && ui.onboarding) ui.dialog = { kind: 'onboarding' };
 }
 
 const roomLogs = new Map();
@@ -4877,7 +4903,7 @@ export function stepTextChannel(dir, unreadOnly) {
 }
 
 export function markServerRead() {
-  if (ui.mode !== 'chat') return;
+  if (!ui.serverId) return;
   for (const ch of textChannels()) markChannelRead(ch.id);
 }
 

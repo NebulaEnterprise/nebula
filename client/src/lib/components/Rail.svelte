@@ -1,9 +1,10 @@
 <script>
-  import { Check, ChevronRight, Compass, LogOut, Menu, MessageSquare, Plus, Server, Settings, Users } from '@lucide/svelte';
+  import { Bell, Check, ChevronRight, Compass, Home, Lock, LogOut, MessageSquare, Plus, Settings, Users } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
   import NameExtras from './NameExtras.svelte';
-  import { ui, showFriends, showMessages, showServers, showDiscover, phoneBrowse, logout, savedAccounts, switchAccount, addAccount, saveBio, saveStatus, toast } from '../state.svelte.js';
+  import Inbox from './Inbox.svelte';
+  import { ui, showFriends, showMessages, showHome, showDiscover, showVault, phoneBrowse, logout, savedAccounts, switchAccount, addAccount, saveBio, saveStatus, toast, pollActivity } from '../state.svelte.js';
   import { t } from '../i18n.svelte.js';
 
   const STATUSES = [
@@ -18,7 +19,7 @@
     const onKey = (event) => { if (event.key === 'Escape') closeAccount(); };
     const away = (event) => {
       const node = event.target;
-      if (node instanceof Element && node.closest('.rail-account, .rail-menu')) return;
+      if (node instanceof Element && node.closest('.rail-account, .rail-me')) return;
       closeAccount();
     };
     window.addEventListener('keydown', onKey);
@@ -29,16 +30,18 @@
     };
   });
 
-  const onMessages = $derived(!ui.hub && (ui.mode === 'dm' || ui.mode === 'group' || ui.mode === 'messages'));
+  const onHome = $derived(ui.hub === 'home' || (!ui.hub && (ui.mode === 'chat' || ui.mode === 'thread')));
   const onPeople = $derived(ui.hub === 'friends' || ui.hub === 'add' || (!ui.hub && (ui.mode === 'friends' || ui.mode === 'add')));
-  const onServers = $derived(ui.hub === 'servers' || (!ui.hub && (ui.mode === 'servers' || ui.mode === 'chat' || ui.mode === 'thread')));
+  const onMessages = $derived(!ui.hub && (ui.mode === 'dm' || ui.mode === 'group' || ui.mode === 'messages'));
   const onDiscover = $derived(ui.hub === 'discover' || (!ui.hub && ui.mode === 'discover'));
+  const onVault = $derived(ui.hub === 'vault');
   const chatUnread = $derived(Object.entries(ui.activity.dms || {}).reduce((sum, [id, row]) => {
     if (ui.mode === 'dm' && String(ui.dmUser?.id || '') === String(id)) return sum;
     if (ui.quickOpen && String(ui.quickUser?.id || '') === String(id)) return sum;
     return sum + (Number(row?.unread) || 0);
   }, 0));
   const peopleUnread = $derived((ui.incoming || []).length);
+  const inboxBadge = $derived((ui.incoming || []).length + (ui.missedCalls || []).length + Object.values(ui.activity.channels || {}).reduce((sum, row) => sum + (Number(row?.mentions) || 0), 0));
   let accountOpen = $state(false);
   let bioDraft = $state('');
   let bioBusy = $state(false);
@@ -117,6 +120,16 @@
     addAccount();
   }
 
+  function home() {
+    ui.menuOpen = false;
+    closeAccount();
+    if (ui.hub === 'home') {
+      phoneBrowse();
+      return;
+    }
+    showHome();
+  }
+
   function messages() {
     ui.menuOpen = false;
     closeAccount();
@@ -133,16 +146,6 @@
     showFriends('all');
   }
 
-  function servers() {
-    ui.menuOpen = false;
-    closeAccount();
-    if (ui.hub === 'servers' || ui.mode === 'servers') {
-      phoneBrowse();
-      return;
-    }
-    showServers();
-  }
-
   function discover() {
     ui.menuOpen = false;
     closeAccount();
@@ -153,40 +156,68 @@
     showDiscover();
   }
 
+  function vault() {
+    ui.menuOpen = false;
+    closeAccount();
+    if (onVault) {
+      phoneBrowse();
+      return;
+    }
+    showVault();
+  }
+
+  function openInbox() {
+    closeAccount();
+    ui.inboxOpen = !ui.inboxOpen;
+    if (ui.inboxOpen) pollActivity().catch(() => {});
+  }
+
   function count(n) {
     return n > 99 ? '99+' : String(n);
   }
 </script>
 
 <div class="rail-wrap">
-  <button type="button" class="rail-menu" title="Menu" aria-expanded={accountOpen} aria-haspopup="dialog" onclick={toggleAccount}>
-    <Menu size={16} />
-  </button>
   <aside class="rail">
-  <button class="rail-logo" title="Nebula" onclick={messages}>
+  <button class="rail-logo" title="Nebula" onclick={home}>
     <img src="./logo.webp?v=3" alt="" />
   </button>
-  <button class="rail-tab" class:on={onMessages} title={t('Messages')} onclick={messages}>
-    <MessageSquare size={22} />
-    <span>{t('Messages')}</span>
-    {#if chatUnread}<em class="rail-count">{count(chatUnread)}</em>{/if}
+  <button class="rail-tab" class:on={onHome} title="Home" onclick={home}>
+    <Home size={22} />
+    <span>Home</span>
   </button>
   <button class="rail-tab" class:on={onPeople} title={t('Friends')} onclick={people}>
     <Users size={22} />
     <span>{t('Friends')}</span>
     {#if peopleUnread}<em class="rail-count">{count(peopleUnread)}</em>{/if}
   </button>
-  <button class="rail-tab" class:on={onServers} title={t('Servers')} onclick={servers}>
-    <Server size={22} />
-    <span>{t('Servers')}</span>
+  <button class="rail-tab" class:on={onMessages} title={t('Messages')} onclick={messages}>
+    <MessageSquare size={22} />
+    <span>{t('Messages')}</span>
+    {#if chatUnread}<em class="rail-count">{count(chatUnread)}</em>{/if}
   </button>
   <button class="rail-tab" class:on={onDiscover} title={t('Discover')} onclick={discover}>
     <Compass size={22} />
     <span>{t('Discover')}</span>
   </button>
+  <button class="rail-tab" class:on={onVault} title="Vault" onclick={vault}>
+    <Lock size={22} />
+    <span>Vault</span>
+  </button>
+  <span class="rail-spacer"></span>
+  <button type="button" class="rail-me" title={ui.me?.displayName || ui.me?.username || 'Account'} onclick={toggleAccount}>
+    <Avatar user={ui.me} size={40} />
+  </button>
+  <button type="button" class="rail-foot inbox-btn" title="Notifications" onclick={openInbox}>
+    <Bell size={18} />
+    {#if inboxBadge}<em class="rail-count">{count(inboxBadge)}</em>{/if}
+  </button>
+  <button type="button" class="rail-foot" title={t('Settings')} onclick={() => openAccountPage('profile')}>
+    <Settings size={18} />
+  </button>
   </aside>
   {#if accountOpen}
-    <div class="rail-account" role="dialog" aria-label="Account">
+    <div class="rail-account rail-account-bottom" role="dialog" aria-label="Account">
       <div class="rail-account-head">
         <Avatar user={ui.me} size={56} />
         <div class="rail-account-id">
@@ -233,5 +264,8 @@
       <button type="button" class="rail-account-action" onclick={() => openAccountPage('profile')}><Settings size={18} /> {t('Settings')}</button>
       <button type="button" class="rail-account-action out" onclick={() => { closeAccount(); logout(); }}><LogOut size={18} /> {t('Log Out')}</button>
     </div>
+  {/if}
+  {#if ui.inboxOpen}
+    <Inbox />
   {/if}
 </div>

@@ -15,7 +15,9 @@
   import Chat from './lib/components/Chat.svelte';
   import Members from './lib/components/Members.svelte';
   import Friends from './lib/components/Friends.svelte';
-  import ServersHome from './lib/components/ServersHome.svelte';
+  import ServerExplorer from './lib/components/ServerExplorer.svelte';
+  import ServerHome from './lib/components/ServerHome.svelte';
+  import Storage from './lib/components/Storage.svelte';
   import Discover from './lib/components/Discover.svelte';
   import CallBar from './lib/components/CallBar.svelte';
   import Popout from './lib/components/Popout.svelte';
@@ -31,17 +33,20 @@
   import { authPageFromPath, claimDirectLink } from './lib/site.js';
 
   const paneFriends = $derived(ui.hub === 'friends' || ui.hub === 'add' || (!ui.hub && (ui.mode === 'friends' || ui.mode === 'add')));
-  const paneServers = $derived(ui.hub === 'servers' || (!ui.hub && ui.mode === 'servers'));
+  const paneHome = $derived(ui.hub === 'home' || ui.hub === 'servers' || (!ui.hub && ui.mode === 'servers'));
   const paneDiscover = $derived(ui.hub === 'discover' || (!ui.hub && ui.mode === 'discover'));
+  const paneVault = $derived(ui.hub === 'vault');
   const panePick = $derived(!ui.hub && ui.mode === 'messages');
   const paneChat = $derived(!ui.hub && (ui.mode === 'dm' || ui.mode === 'group' || ui.mode === 'chat' || ui.mode === 'thread'));
   let seenFriends = $state(true);
-  let seenServers = $state(false);
+  let seenHome = $state(true);
   let seenDiscover = $state(false);
+  let seenVault = $state(false);
   let seenChat = $state(false);
   $effect(() => { if (paneFriends) seenFriends = true; });
-  $effect(() => { if (paneServers) seenServers = true; });
+  $effect(() => { if (paneHome) seenHome = true; });
   $effect(() => { if (paneDiscover) seenDiscover = true; });
+  $effect(() => { if (paneVault) seenVault = true; });
   $effect(() => { if (paneChat) seenChat = true; });
 
   claimDirectLink();
@@ -475,18 +480,24 @@
     <Home />
   {/if}
 {:else}
-  <div class="shell" class:directory={paneFriends || paneServers || paneDiscover || panePick} class:phone-browse={ui.phone === 'browse'} class:phone-chat={ui.phone === 'chat'} class:phone-people={ui.phone === 'people'}>
+  <div class="shell" class:directory={paneFriends || paneDiscover || paneVault || panePick} class:home-dash={paneHome} class:storage-open={paneVault} class:phone-browse={ui.phone === 'browse'} class:phone-chat={ui.phone === 'chat'} class:phone-people={ui.phone === 'people'}>
     <Rail />
-    <Sidebar />
+    {#if seenHome}
+      <div class="side-host" hidden={!paneHome}><ServerExplorer /></div>
+    {/if}
+    <div class="side-host" hidden={!(paneChat || panePick)}><Sidebar /></div>
     <main class="main">
       {#if seenFriends}
         <div class="main-pane" hidden={!paneFriends}><Friends /></div>
       {/if}
-      {#if seenServers}
-        <div class="main-pane" hidden={!paneServers}><ServersHome /></div>
+      {#if seenHome}
+        <div class="main-pane" hidden={!paneHome}><ServerHome /></div>
       {/if}
       {#if seenDiscover}
         <div class="main-pane" hidden={!paneDiscover}><Discover /></div>
+      {/if}
+      {#if seenVault}
+        <div class="main-pane" hidden={!paneVault}><Storage /></div>
       {/if}
       {#if panePick}
         <div class="pick-chat">
@@ -498,11 +509,13 @@
         <div class="main-pane" hidden={!paneChat}><Chat /></div>
       {/if}
     </main>
-    {#if paneChat && (ui.mode === 'chat' || ui.mode === 'thread') && ui.showMembers !== false && ui.seeMembers !== false}
+    {#if paneHome && ui.seeMembers !== false}
+      <Members variant="home" />
+    {:else if paneChat && (ui.mode === 'chat' || ui.mode === 'thread') && ui.showMembers !== false && ui.seeMembers !== false}
       <Members />
     {/if}
   </div>
-  {#if ui.voice && (ui.hub || paneFriends || paneServers || paneDiscover || panePick)}
+  {#if ui.voice && (ui.hub || paneFriends || paneDiscover || paneVault || panePick)}
     <CallBar />
   {/if}
   <Quick />

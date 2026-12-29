@@ -1,5 +1,5 @@
 <script>
-  import { ChevronLeft, Gamepad2 } from '@lucide/svelte';
+  import { ChevronLeft, Gamepad2, Search } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
   import NameExtras from './NameExtras.svelte';
@@ -8,6 +8,13 @@
   import { presenceDot, countsAsOnline } from '../seen.js';
   import { t } from '../i18n.svelte.js';
   import { prefs } from '../prefs.svelte.js';
+  let { variant = 'chat' } = $props();
+  let memberQuery = $state('');
+  const home = $derived(variant === 'home');
+  const q = $derived(memberQuery.trim().toLowerCase());
+  function nameOf(m) {
+    return ((m?.displayName || '') + ' ' + (m?.username || '') + ' ' + (m?.nick || '')).toLowerCase();
+  }
   function shown(m) {
     if (m.id === ui.me?.id && ui.me) {
       return {
@@ -62,13 +69,18 @@
     const offline = [];
     const buckets = new Map();
     for (const member of ui.members || []) {
+      if (q && !nameOf(member).includes(q)) continue;
       const dot = presenceDot(member);
       if (dot === 'offline') {
         offline.push(member);
         continue;
       }
+      if (home) {
+        online.push(member);
+        continue;
+      }
       const role = hoistOf(member);
-      if (role) {
+      if (role && !home) {
         if (!buckets.has(role.id)) buckets.set(role.id, { role, members: [] });
         buckets.get(role.id).members.push(member);
         continue;
@@ -97,8 +109,17 @@
   </button>
 {/snippet}
 
-<aside class="members">
-  <button type="button" class="phone-people-back" onclick={() => (ui.phone = 'chat')}><ChevronLeft size={18} /> Back to chat</button>
+<aside class="members" class:home-members={home}>
+  <button type="button" class="phone-people-back" onclick={() => (ui.phone = home ? 'chat' : 'chat')}><ChevronLeft size={18} /> {home ? 'Back' : 'Back to chat'}</button>
+  {#if home}
+    <div class="mem-head">
+      <strong>Members</strong>
+      <label class="mem-search">
+        <Search size={15} />
+        <input placeholder="Search members" bind:value={memberQuery} />
+      </label>
+    </div>
+  {/if}
   {#if !grouped.roles.length && !grouped.online.length && !grouped.idle.length && !grouped.dnd.length && !grouped.offline.length}
     <div class="cat">{t('Online')} — 0</div>
   {/if}
