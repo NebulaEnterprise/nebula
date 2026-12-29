@@ -1,5 +1,5 @@
 <script>
-  import { Bell, Check, ChevronRight, Compass, Home, LogOut, MessageSquare, Plus, Settings, Users } from '@lucide/svelte';
+  import { Bell, ChevronDown, Compass, Home, LogOut, MessageSquare, Plus, Settings, Users } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
   import NameExtras from './NameExtras.svelte';
@@ -45,7 +45,6 @@
   let bioDraft = $state('');
   let bioBusy = $state(false);
   let statusBusy = $state(false);
-  let statusOpen = $state(false);
   const otherAccounts = $derived(savedAccounts().filter((row) => row.id !== ui.me?.id));
   const myStatus = $derived.by(() => {
     const choice = ui.me?.statusChoice || ui.me?.status;
@@ -76,7 +75,6 @@
   function closeAccount() {
     commitBio();
     accountOpen = false;
-    statusOpen = false;
   }
 
   function toggleAccount() {
@@ -85,7 +83,6 @@
       return;
     }
     bioDraft = ui.me?.bio || '';
-    statusOpen = false;
     accountOpen = true;
   }
 
@@ -94,7 +91,6 @@
     const previous = ui.me.statusChoice || ui.me.status || 'online';
     statusBusy = true;
     ui.me = { ...ui.me, statusChoice: id };
-    statusOpen = false;
     try {
       await saveStatus(id);
     } catch (err) {
@@ -166,7 +162,7 @@
   }
 </script>
 
-<div class="rail-wrap">
+<div class="rail-wrap" class:with-account={accountOpen}>
   <aside class="rail">
   <button class="rail-logo" title="Nebula" onclick={home}>
     <img src="./logo.webp?v=3" alt="" />
@@ -202,39 +198,29 @@
   </button>
   </aside>
   {#if accountOpen}
-    <div class="rail-account rail-account-bottom" role="dialog" aria-label="Account">
+    <div class="rail-account" role="dialog" aria-label="Account">
       <div class="rail-account-head">
-        <Avatar user={ui.me} size={56} />
+        <Avatar user={ui.me} size={48} />
         <div class="rail-account-id">
           <span class="name-row">
             <strong><Name user={ui.me} /></strong>
             <NameExtras user={ui.me} />
           </span>
-          <em>@{ui.me?.username}</em>
-          <label class="rail-bio">
-            <input bind:value={bioDraft} maxlength="100" placeholder="Add a bio..." aria-label="Bio" onblur={commitBio} onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); } }} />
-            <span>{bioDraft.length}/100</span>
-          </label>
+          <em class="rail-account-presence"><i class="dot {currentStatus.id}"></i> {t(currentStatus.label)}</em>
         </div>
+        <button type="button" class="rail-account-chev" title="Close" onclick={closeAccount}><ChevronDown size={18} /></button>
       </div>
-      <div class="rail-statuses">
-        {#if statusOpen}
-          <div role="listbox" aria-label="Status">
-            {#each STATUSES as row (row.id)}
-              <button type="button" class="rail-status" class:on={myStatus === row.id} role="option" aria-selected={myStatus === row.id} onclick={() => (myStatus === row.id ? (statusOpen = false) : pickStatus(row.id))}>
-                <i class="dot {row.id}"></i>
-                <span>{t(row.label)}</span>
-                {#if myStatus === row.id}<Check size={16} />{/if}
-              </button>
-            {/each}
-          </div>
-        {:else}
-          <button type="button" class="rail-status rail-status-toggle" aria-expanded="false" aria-label="Status" onclick={() => (statusOpen = true)}>
-            <i class="dot {currentStatus.id}"></i>
-            <span>{t(currentStatus.label)}</span>
-            <ChevronRight size={16} />
+      <label class="rail-bio">
+        <input bind:value={bioDraft} maxlength="100" placeholder="Add a bio..." aria-label="Bio" onblur={commitBio} onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); } }} />
+        <span>{bioDraft.length}/100</span>
+      </label>
+      <div class="rail-statuses" role="listbox" aria-label="Status">
+        {#each STATUSES as row (row.id)}
+          <button type="button" class="rail-status" class:on={myStatus === row.id} role="option" aria-selected={myStatus === row.id} onclick={() => pickStatus(row.id)}>
+            <i class="dot {row.id}"></i>
+            <span>{t(row.label)}</span>
           </button>
-        {/if}
+        {/each}
       </div>
       {#each otherAccounts as row (row.id)}
         <button type="button" class="rail-acct" onclick={() => pickAccount(row.id)}>
@@ -245,9 +231,11 @@
           </span>
         </button>
       {/each}
-      <button type="button" class="rail-account-action" onclick={startAdd}><Plus size={18} /> Add account</button>
-      <button type="button" class="rail-account-action" onclick={() => openAccountPage('profile')}><Settings size={18} /> {t('Settings')}</button>
-      <button type="button" class="rail-account-action out" onclick={() => { closeAccount(); logout(); }}><LogOut size={18} /> {t('Log Out')}</button>
+      <div class="rail-account-foot">
+        <button type="button" class="rail-account-action" onclick={startAdd}><Plus size={18} /> Add Account</button>
+        <button type="button" class="rail-account-action" onclick={() => openAccountPage('profile')}><Settings size={18} /> {t('Settings')}</button>
+        <button type="button" class="rail-account-action out" onclick={() => { closeAccount(); logout(); }}><LogOut size={18} /> {t('Log Out')}</button>
+      </div>
     </div>
   {/if}
   {#if ui.inboxOpen}

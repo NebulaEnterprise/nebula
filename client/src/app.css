@@ -231,12 +231,12 @@ img { max-width: 100%; }
 }
 .shell.storage-open .side { display: none; }
 .shell.storage-open .main { flex: 1; min-width: 0; }
-.rail, .side, .main, .members {
+.rail, .side, .main, .members, .rail-account {
   background: rgb(28 12 48 / var(--panel-alpha, 0.42));
   border: 1px solid rgba(255, 255, 255, 0.06);
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.18);
 }
-html.app-blur .rail, html.app-blur .side, html.app-blur .main, html.app-blur .members,
+html.app-blur .rail, html.app-blur .side, html.app-blur .main, html.app-blur .members, html.app-blur .rail-account,
 html.app-blur .settings, html.app-blur .set-nav,
 html.app-blur .chat-frame:has(.profile-dock) > .chat-col,
 html.app-blur .dock.profile-dock {
@@ -246,6 +246,7 @@ html:not(.app-blur) .rail,
 html:not(.app-blur) .side,
 html:not(.app-blur) .main,
 html:not(.app-blur) .members,
+html:not(.app-blur) .rail-account,
 html:not(.app-blur) .settings,
 html:not(.app-blur) .chat-frame:has(.profile-dock) > .chat-col,
 html:not(.app-blur) .dock.profile-dock {
@@ -308,7 +309,11 @@ html:not(.app-blur) .thread-menu {
   color: #cbbfdb; background: transparent; position: relative; flex-shrink: 0;
 }
 .rail-foot:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
-.rail-account-bottom { top: auto; bottom: 8px; left: 92px; }
+.rail-wrap.with-account {
+  width: auto; flex-direction: row; align-items: stretch; gap: 8px;
+}
+.rail-wrap.with-account .rail { width: 86px; flex: none; }
+.rail-wrap.with-account + .side-host { display: none !important; }
 .rail-spacer { flex: 1; width: 100%; }
 .rail-menu {
   position: fixed; z-index: 91; top: 0; left: 0;
@@ -319,13 +324,13 @@ html:not(.app-blur) .thread-menu {
 html.mac-frame .rail-menu { left: 76px; }
 .rail-menu:hover, .rail-menu[aria-expanded="true"] { color: #fff; background: rgba(255, 255, 255, 0.08); }
 .rail-account {
-  position: absolute; left: -8px; top: 8px; z-index: 92; width: 300px;
-  padding: 12px; border-radius: 18px; display: flex; flex-direction: column; gap: 2px;
-  background: #1b102c; border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.48);
+  position: relative; left: auto; top: auto; z-index: 2; width: 280px;
+  min-height: 0; height: 100%; padding: 14px 12px 12px;
+  border-radius: 18px; display: flex; flex-direction: column; gap: 10px;
+  overflow: auto;
 }
-.rail-account-head { display: flex; align-items: flex-start; gap: 12px; padding: 4px 4px 10px; }
-.rail-account-id { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; padding-top: 2px; }
+.rail-account-head { display: flex; align-items: center; gap: 12px; padding: 2px 4px 2px; }
+.rail-account-id { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
 .rail-account-head .name-row { display: flex; flex-direction: row; align-items: center; gap: 6px; min-width: 0; flex-wrap: nowrap; }
 .rail-account-head strong {
   display: block; min-width: 0;
@@ -333,37 +338,38 @@ html.mac-frame .rail-menu { left: 76px; }
 }
 .rail-account-head strong :global(.name-fx) { display: inline; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rail-account-head .name-extras { height: 18px; }
-.rail-account-head em {
-  display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  color: #a89bb8; font-style: normal; font-size: 13px; font-weight: 500;
+.rail-account-presence {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+  color: #cbbfdb; font-style: normal; font-size: 13px; font-weight: 600;
 }
-.rail-account-head .dot { border-color: #1b102c; width: 14px; height: 14px; }
+.rail-account-presence .dot { position: static; width: 8px; height: 8px; border: 0; flex-shrink: 0; }
+.rail-account-chev {
+  width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; flex-shrink: 0;
+  color: #cbbfdb; background: transparent;
+}
+.rail-account-chev:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
 .rail-bio {
-  display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0;
-  margin: 2px 0 0; padding: 0 8px; height: 26px; border-radius: 8px;
-  background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0;
+  padding: 0 12px; height: 36px; border-radius: 12px;
+  background: rgba(8, 4, 18, 0.45); border: 1px solid rgba(255, 255, 255, 0.08);
 }
 .rail-bio input {
   flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: #fff;
-  padding: 0; font-size: 12px;
+  padding: 0; font-size: 13px;
 }
 .rail-bio:focus-within { border-color: rgba(255, 255, 255, 0.16); }
 .rail-bio input::placeholder { color: #8d819e; }
-.rail-bio span { flex-shrink: 0; color: #8d819e; font-size: 11px; font-variant-numeric: tabular-nums; }
+.rail-bio span { flex-shrink: 0; color: #8d819e; font-size: 12px; font-variant-numeric: tabular-nums; }
 .rail-statuses {
-  display: flex; flex-direction: column; gap: 1px;
-  margin: 0 0 6px; padding: 4px; border-radius: 14px;
-  background: rgba(255, 255, 255, 0.045);
+  display: flex; flex-direction: column; gap: 2px;
+  margin: 2px 0 0; padding: 0;
 }
 .rail-status {
   display: flex; align-items: center; gap: 10px; width: 100%;
-  padding: 8px 10px; border-radius: 10px; color: #f4f0ff; font-weight: 600; text-align: left;
+  padding: 8px 10px; border-radius: 12px; color: #f4f0ff; font-weight: 600; text-align: left;
 }
 .rail-status .dot { position: static; width: 10px; height: 10px; border: 0; flex-shrink: 0; }
 .rail-status span { flex: 1; min-width: 0; }
-.rail-status svg { flex-shrink: 0; color: #fff; }
-.rail-status-toggle svg { color: #c9bfd6; transition: transform 0.15s ease; }
-.rail-status-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
 .rail-status:hover, .rail-status.on { background: rgba(255, 255, 255, 0.06); }
 .rail-acct {
   display: flex; align-items: center; gap: 10px; width: 100%;
@@ -376,11 +382,12 @@ html.mac-frame .rail-menu { left: 76px; }
 .rail-acct strong { font-size: 14px; font-weight: 650; }
 .rail-acct em { color: #a89bb8; font-style: normal; font-size: 12px; }
 .rail-acct:hover { background: rgba(255, 255, 255, 0.06); }
+.rail-account-foot { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
 .rail-account-action {
   display: flex; align-items: center; gap: 12px; width: 100%;
-  padding: 9px 8px; border-radius: 10px; color: #f4f0ff; font-weight: 600; text-align: left;
+  padding: 9px 10px; border-radius: 12px; color: #f4f0ff; font-weight: 650; text-align: left;
 }
-.rail-account-action svg { color: #d9d0e6; flex-shrink: 0; }
+.rail-account-action svg { color: #d7b4ff; flex-shrink: 0; }
 .rail-account-action:hover { background: rgba(255, 255, 255, 0.06); }
 .rail-account-action.out, .rail-account-action.out svg { color: #f08aa8; }
 .rail-count {
@@ -2234,6 +2241,7 @@ html[data-theme="light"] .rail,
 html[data-theme="light"] .side,
 html[data-theme="light"] .main,
 html[data-theme="light"] .members,
+html[data-theme="light"] .rail-account,
 html[data-theme="light"] .settings,
 html[data-theme="light"] .chat-frame:has(.profile-dock) > .chat-col,
 html[data-theme="light"] .dock.profile-dock {
@@ -4582,9 +4590,9 @@ html.paint-mention .mention {
   .shell.phone-browse .rail-wrap { width: 76px; }
   .shell.phone-browse .rail { width: 100%; padding: 10px 6px; }
   .rail-menu { position: static; top: auto; left: auto; width: 42px; height: 36px; margin: 0; border-radius: 12px; }
-  .rail-account { top: 0; }
   .rail-tab span { display: none; }
-  .rail-account { width: min(300px, calc(100vw - 96px)); }
+  .rail-wrap.with-account .rail { width: 76px; }
+  .rail-account { width: min(280px, calc(100vw - 96px)); }
   .rail-tab { min-height: 48px; width: 48px; }
   .rail-logo { width: 48px; height: 48px; }
   .dm-card, .pal-side, .hub-aside:not(.srv-side), .hub-strip { display: none; }
@@ -6192,5 +6200,5 @@ button.portal-card:hover, a.portal-card:hover { background: #35373c; }
   .home-lower { grid-template-columns: 1fr; }
   .home-chip { display: none; }
   .home-id-copy h1 { font-size: 24px; }
-  .rail-account-bottom { left: 76px; }
+  .rail-wrap.with-account .rail { width: 76px; }
 }
