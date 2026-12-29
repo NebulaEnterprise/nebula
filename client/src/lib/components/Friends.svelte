@@ -23,6 +23,7 @@
   let people = $state([]);
   let finding = $state(false);
   let moreId = $state('');
+  let moreAt = $state({ x: 0, y: 0 });
   let addNote = $state('');
   let addOk = $state(false);
   let sortBy = $state('online');
@@ -31,14 +32,20 @@
 
   $effect(() => {
     if (!moreId && !statusOpen) return;
-    const close = (event) => {
+    const onKey = (event) => { if (event.key === 'Escape') { moreId = ''; statusOpen = false; } };
+    const away = (event) => {
       const node = event.target;
-      if (node instanceof Element && node.closest('.friend-menu, .pal-status-menu, .pal-hero-status')) return;
+      if (node instanceof Element && node.closest('.friend-menu, .pal-more, .pal-status-menu, .pal-hero-status')) return;
       moreId = '';
       statusOpen = false;
     };
-    window.addEventListener('click', close);
-    return () => window.removeEventListener('click', close);
+    window.addEventListener('keydown', onKey);
+    const timer = setTimeout(() => window.addEventListener('pointerdown', away), 0);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('pointerdown', away);
+    };
   });
 
   const adding = $derived(ui.hub === 'add' || ui.mode === 'add');
@@ -69,9 +76,11 @@
   const requestCount = $derived((ui.incoming || []).length);
   const blockedCount = $derived((ui.blocked || []).length);
 
+  let viewKey = $state('');
   $effect(() => {
-    tab;
-    adding;
+    const next = adding ? 'add' : tab;
+    if (next === viewKey) return;
+    viewKey = next;
     moreId = '';
     statusOpen = false;
   });
@@ -561,14 +570,25 @@
     <span class="pal-tools pal-tools-on">
       <button class="btn icon" title="Message" onclick={(e) => { e.stopPropagation(); openDm(u); }}><MessageSquare size={16} /></button>
       <button class="btn icon" title="Call" onclick={(e) => { e.stopPropagation(); startCall(u); }}><Phone size={16} /></button>
-      <button class="btn icon" title="More" onclick={(event) => { event.stopPropagation(); moreId = moreId === u.id ? '' : u.id; }}><MoreHorizontal size={16} /></button>
+      <button type="button" class="btn icon pal-more" title="More" onclick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const id = String(u.id);
+        if (moreId === id) {
+          moreId = '';
+          return;
+        }
+        const box = event.currentTarget.getBoundingClientRect();
+        moreAt = { x: Math.min(box.right - 180, window.innerWidth - 196), y: box.bottom + 6 };
+        moreId = id;
+      }}><MoreHorizontal size={16} /></button>
     </span>
-    {#if moreId === u.id}
-      <div class="friend-menu" onclick={(event) => event.stopPropagation()}>
-        <button type="button" onclick={(e) => { moreId = ''; openPerson(u, e); }}>View Profile</button>
-        <button type="button" class="danger" onclick={() => run('remove', u)}>Remove Friend</button>
-        <button type="button" class="danger" onclick={() => run('block', u)}>Block User</button>
-      </div>
-    {/if}
   </div>
+  {#if moreId === String(u.id)}
+    <div class="friend-menu pal-friend-menu" style="left:{moreAt.x}px;top:{moreAt.y}px" onclick={(event) => event.stopPropagation()} onpointerdown={(event) => event.stopPropagation()}>
+      <button type="button" onclick={(e) => { moreId = ''; openPerson(u, e); }}>View Profile</button>
+      <button type="button" class="danger" onclick={() => run('remove', u)}>Remove Friend</button>
+      <button type="button" class="danger" onclick={() => run('block', u)}>Block User</button>
+    </div>
+  {/if}
 {/snippet}

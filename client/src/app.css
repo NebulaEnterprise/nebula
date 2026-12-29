@@ -2533,6 +2533,9 @@ html.paint-mention .mention {
   position: absolute; right: 8px; top: 52px; z-index: 8; min-width: 180px;
   background: #111214; border: 1px solid var(--line); border-radius: 8px; padding: 6px; box-shadow: var(--shadow);
 }
+.pal-friend-menu {
+  position: fixed; right: auto; top: auto; z-index: 80;
+}
 .friend-menu button {
   display: block; width: 100%; text-align: left; padding: 8px 10px; border-radius: 4px;
   background: transparent; color: #fff; font-weight: 500;
@@ -5358,6 +5361,7 @@ html.paint-panels .shell.directory:has(.friends-dash) .main {
 }
 .friends-dash .pal-friend {
   min-height: 56px; padding: 8px 10px; border-radius: 14px;
+  content-visibility: visible; overflow: visible;
 }
 .friends-dash .pal-friend:hover { background: rgba(255, 255, 255, 0.05); }
 .friends-dash .pal-copy small.live { color: #3ecf8e; }
