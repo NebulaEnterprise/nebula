@@ -4,7 +4,7 @@
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
   import { hasBit, PERM } from '../format.js';
-  import { ui, openServer, openServerSettings, openPopout, hasPerm, toast } from '../state.svelte.js';
+  import { ui, openServer, openServerSettings, openPopout, openExplorer, hasPerm, toast } from '../state.svelte.js';
   import {
     isFavoriteServer,
     memberCountOf,
@@ -153,7 +153,7 @@
             <span>{about.slice(0, 72)}</span>
           </aside>
         {/if}
-        <button type="button" class="phone-back home-phone-back" title="Back" onclick={() => (ui.phone = 'browse')}><ChevronLeft size={22} /></button>
+        <button type="button" class="phone-back home-phone-back" title="Servers" onclick={openExplorer}><ChevronLeft size={22} /></button>
         <section class="home-id">
           <span class="home-icon" style="--srv:{face.color}">
             {#if face.image}<Photo url={face.image} fill />{:else}{face.mark}{/if}
