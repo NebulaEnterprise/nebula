@@ -6088,7 +6088,7 @@ button.portal-card:hover, a.portal-card:hover { background: #35373c; }
 }
 .home-more button:hover { background: rgba(255, 255, 255, 0.06); }
 .home-more button.danger { color: var(--danger); }
-.home-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.home-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .home-action {
   min-height: 108px; padding: 16px 14px; border-radius: 18px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
   text-align: left; color: #f4f0ff;

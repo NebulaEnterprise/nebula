@@ -1,10 +1,10 @@
 <script>
-  import { ChevronLeft, ChevronRight, Info, Lock, MessageSquare, MoreHorizontal, Star, Users } from '@lucide/svelte';
+  import { ChevronLeft, ChevronRight, Hash, Info, MoreHorizontal, Star, Users } from '@lucide/svelte';
   import Photo from './Photo.svelte';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
   import { hasBit, PERM } from '../format.js';
-  import { ui, openServer, openServerSettings, openPopout, showDiscover, showVault, hasPerm, toast } from '../state.svelte.js';
+  import { ui, openServer, openServerSettings, openPopout, hasPerm, toast } from '../state.svelte.js';
   import {
     isFavoriteServer,
     memberCountOf,
@@ -106,8 +106,8 @@
     return d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' at ' + time;
   }
 
-  function startChat() {
-    openServer(ui.serverId).catch((err) => toast(err.message || 'Could not open chat'));
+  function exploreServer() {
+    openServer(ui.serverId).catch((err) => toast(err.message || 'Could not open that server'));
   }
 
   function exploreMembers() {
@@ -115,14 +115,6 @@
     ui.showMembers = true;
     const node = document.querySelector('.members.home-members .mem-search input');
     if (node) node.focus();
-  }
-
-  function features() {
-    if (canManage) {
-      openServerSettings('overview');
-      return;
-    }
-    showDiscover();
   }
 
   function invite() {
@@ -140,7 +132,7 @@
 
   function runMore(act) {
     moreOpen = false;
-    if (act === 'chat') return startChat();
+    if (act === 'chat') return exploreServer();
     if (act === 'favorite') return star();
     if (act === 'settings') return openServerSettings('overview');
     if (act === 'leave') ui.dialog = { kind: 'leave-server' };
@@ -184,7 +176,7 @@
             </div>
             {#if moreOpen}
               <div class="home-more" role="menu">
-                <button type="button" onclick={() => runMore('chat')}>Start a conversation</button>
+                <button type="button" onclick={() => runMore('chat')}>Explore server</button>
                 <button type="button" onclick={() => runMore('favorite')}>{fav ? 'Remove favorite' : 'Mark as favorite'}</button>
                 {#if canManage}<button type="button" onclick={() => runMore('settings')}>Server settings</button>{/if}
                 {#if !server.official && String(server.id) !== 'nebula-official'}
@@ -196,24 +188,14 @@
         </section>
 
         <div class="home-actions">
-          <button type="button" class="home-action" onclick={startChat}>
-            <MessageSquare size={22} />
-            <strong>Start a conversation</strong>
+          <button type="button" class="home-action" onclick={exploreServer}>
+            <Hash size={22} />
+            <strong>Explore server</strong>
             <em><ChevronRight size={16} /></em>
           </button>
           <button type="button" class="home-action" onclick={exploreMembers}>
             <Users size={22} />
             <strong>Explore members</strong>
-            <em><ChevronRight size={16} /></em>
-          </button>
-          <button type="button" class="home-action" onclick={features}>
-            <Star size={22} />
-            <strong>Check out our features</strong>
-            <em><ChevronRight size={16} /></em>
-          </button>
-          <button type="button" class="home-action" onclick={showVault}>
-            <Lock size={22} />
-            <strong>Open Nebula Vault</strong>
             <em><ChevronRight size={16} /></em>
           </button>
         </div>
@@ -248,7 +230,7 @@
             </header>
             {#if activity.length}
               {#each activity as row (row.id)}
-                <button type="button" class="home-act" onclick={() => row.who ? openPopout(row.who, 0, 0) : startChat()}>
+                <button type="button" class="home-act" onclick={() => row.who ? openPopout(row.who, 0, 0) : exploreServer()}>
                   {#if row.who}
                     <Avatar user={row.who} size={36} />
                   {:else}
