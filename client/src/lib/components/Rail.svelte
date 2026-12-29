@@ -4,7 +4,7 @@
   import Name from './Name.svelte';
   import NameExtras from './NameExtras.svelte';
   import Inbox from './Inbox.svelte';
-  import { ui, showFriends, showMessages, showHome, showDiscover, toggleExplorer, phoneBrowse, logout, savedAccounts, switchAccount, addAccount, saveBio, saveStatus, toast, pollActivity } from '../state.svelte.js';
+  import { ui, showFriends, showMessages, showHome, showDiscover, phoneBrowse, logout, savedAccounts, switchAccount, addAccount, saveBio, saveStatus, toast, pollActivity } from '../state.svelte.js';
   import { t } from '../i18n.svelte.js';
 
   const STATUSES = [
@@ -123,7 +123,7 @@
     ui.menuOpen = false;
     closeAccount();
     if (ui.hub === 'home') {
-      toggleExplorer();
+      phoneBrowse();
       return;
     }
     showHome();

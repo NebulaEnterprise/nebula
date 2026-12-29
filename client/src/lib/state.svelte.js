@@ -30,7 +30,6 @@ export const ui = $state({
   pendingVault: null,
   mode: 'friends',
   hub: '',
-  explorerOpen: false,
   friendsTab: 'all',
   friends: [],
   incoming: [],
@@ -1341,21 +1340,8 @@ function latestOpenDm() {
     .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0))[0];
 }
 
-export function closeExplorer() {
-  ui.explorerOpen = false;
-}
-
-export function openExplorer() {
-  ui.explorerOpen = true;
-}
-
-export function toggleExplorer() {
-  ui.explorerOpen = !ui.explorerOpen;
-}
-
 export function showFriends(tab) {
   rememberInbox();
-  ui.explorerOpen = false;
   const next = tab || ui.friendsTab || 'all';
   const friendsTab = next === 'suggested' ? 'all' : next;
   ui.friendsTab = friendsTab;
@@ -1368,7 +1354,6 @@ export function showFriends(tab) {
 }
 
 export function showMessages() {
-  ui.explorerOpen = false;
   if (!ui.hub && (ui.mode === 'dm' || ui.mode === 'group' || ui.mode === 'messages')) {
     phoneBrowse();
     return;
@@ -1408,7 +1393,6 @@ export function showHome() {
   ui.dock = '';
   ui.menuOpen = false;
   ui.inboxOpen = false;
-  ui.explorerOpen = false;
   phoneBrowse();
   const id = ui.serverId || (ui.servers || [])[0]?.id;
   if (id) openServer(id, { stayHome: true }).catch(() => {});
@@ -1426,7 +1410,6 @@ export function showVault() {
 
 export function showDiscover() {
   rememberInbox();
-  ui.explorerOpen = false;
   ui.hub = 'discover';
   ui.dock = '';
   ui.menuOpen = false;
@@ -1691,7 +1674,6 @@ export async function openServer(id, opts = {}) {
   } else {
     ui.hub = '';
     ui.mode = 'chat';
-    ui.explorerOpen = false;
     if (!opts.keepDialog) phoneBrowse();
     ui.dmUser = null;
     ui.group = null;

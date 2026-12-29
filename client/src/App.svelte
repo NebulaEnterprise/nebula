@@ -1,7 +1,7 @@
 <script>
   import { onMount } from 'svelte';
-  import { UserRound, Flag, Hash, FolderPlus, Bell, Pencil, Trash2, MicOff, HeadphoneOff, MessageSquare, Clock, Phone, PhoneOff, X, Ban, DoorOpen, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Volume2 } from '@lucide/svelte';
-  import { ui, boot, unlockSound, copyText, staffReport, applySiteTitle, openPopout, muteRoom, roomMuted, togglePin, closeConversation, pinnedChats, developerMode, markChannelRead, deleteChannel, openVoiceRoom, catchUpVisible, confirmSwitch, cancelSwitch, canModerateMembers, guildAction, loadMembers, toast, stepTextChannel, markServerRead, reloadSettings, hasPerm, closeExplorer, toggleExplorer } from './lib/state.svelte.js';
+  import { UserRound, Flag, Hash, FolderPlus, Bell, Pencil, Trash2, MicOff, HeadphoneOff, MessageSquare, Clock, Phone, PhoneOff, X, Ban, DoorOpen, ChevronUp, ChevronDown, Volume2 } from '@lucide/svelte';
+  import { ui, boot, unlockSound, copyText, staffReport, applySiteTitle, openPopout, muteRoom, roomMuted, togglePin, closeConversation, pinnedChats, developerMode, markChannelRead, deleteChannel, openVoiceRoom, catchUpVisible, confirmSwitch, cancelSwitch, canModerateMembers, guildAction, loadMembers, toast, stepTextChannel, markServerRead, reloadSettings, hasPerm } from './lib/state.svelte.js';
   import { pullSharedTheme } from './lib/look.svelte.js';
   import { answerCall, declineCall, joinVoice, toggleMute, toggleDeafen, moderateVoice, userVolume, setUserVolume } from './lib/voice.js';
   import { PERM } from './lib/format.js';
@@ -366,7 +366,6 @@
       if (onShortcut(e)) return;
       if (e.key !== 'Escape') return;
       if (ui.dialog?.kind === 'leave') { ui.dialog = null; return; }
-      if (ui.explorerOpen) { closeExplorer(); return; }
       ui.switcher = false;
       ui.menuOpen = false;
       ui.popout = null;
@@ -479,18 +478,8 @@
 {:else}
   <div class="shell" class:directory={paneFriends || paneDiscover || panePick} class:home-dash={paneHome} class:phone-browse={ui.phone === 'browse'} class:phone-chat={ui.phone === 'chat'} class:phone-people={ui.phone === 'people'}>
     <Rail />
-    {#if paneHome}
-      <button type="button" class="exp-handle" class:open={ui.explorerOpen} title="Servers" aria-expanded={ui.explorerOpen} onclick={toggleExplorer}>
-        {#if ui.explorerOpen}<ChevronLeft size={16} />{:else}<ChevronRight size={16} />{/if}
-      </button>
-    {/if}
     {#if seenHome}
-      <div class="exp-layer" class:open={ui.explorerOpen} hidden={!paneHome} aria-hidden={!ui.explorerOpen}>
-        {#if ui.explorerOpen}
-          <button type="button" class="exp-scrim" aria-label="Close servers" onclick={closeExplorer}></button>
-        {/if}
-        <div class="exp-drawer"><ServerExplorer /></div>
-      </div>
+      <div class="side-host" hidden={!paneHome}><ServerExplorer /></div>
     {/if}
     <div class="side-host" hidden={!(paneChat || panePick)}><Sidebar /></div>
     <div class="home-stage">

@@ -1,8 +1,8 @@
 <script>
-  import { ChevronLeft, MoreVertical, Plus, Search, Settings, X } from '@lucide/svelte';
+  import { ChevronDown, MoreVertical, Plus, Search, Settings, Star, X } from '@lucide/svelte';
   import Photo from './Photo.svelte';
   import { hasBit, PERM } from '../format.js';
-  import { ui, openServer, openServerSettings, markServerRead, closeExplorer, toast } from '../state.svelte.js';
+  import { ui, openServer, openServerSettings, markServerRead, toast } from '../state.svelte.js';
   import {
     favoriteServerIds,
     isFavoriteServer,
@@ -15,30 +15,21 @@
   let q = $state('');
   let moreId = $state('');
   let favTick = $state(0);
+  let compact = $state(false);
   let menuAt = $state({ x: 0, y: 0 });
-  let searchEl = $state(null);
-
-  $effect(() => {
-    if (!ui.explorerOpen) return;
-    queueMicrotask(() => searchEl?.focus?.());
-  });
 
   $effect(() => {
     if (!moreId) return;
-    const onKey = (event) => {
-      if (event.key !== 'Escape') return;
-      event.stopImmediatePropagation();
-      moreId = '';
-    };
+    const onKey = (event) => { if (event.key === 'Escape') moreId = ''; };
     const away = (event) => {
       const node = event.target;
       if (node instanceof Element && node.closest('.exp-pop, .exp-dots, .exp-card')) return;
       moreId = '';
     };
-    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('keydown', onKey);
     window.addEventListener('pointerdown', away);
     return () => {
-      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('keydown', onKey);
       window.removeEventListener('pointerdown', away);
     };
   });
@@ -121,20 +112,21 @@
   function pick(server) {
     moreId = '';
     const same = String(ui.serverId) === String(server.id);
-    if (same) closeExplorer();
     openServer(server.id, same ? {} : { stayHome: true }).catch((err) => toast(err.message || 'Could not open that server'));
   }
 </script>
 
-<aside class="side explorer">
+<aside class="side explorer" class:compact>
   <div class="exp-top">
-    <span class="exp-title">Your Servers</span>
+    <button type="button" class="exp-title" onclick={() => (compact = !compact)} aria-expanded={!compact}>
+      <span>Your Servers</span>
+      <ChevronDown size={16} />
+    </button>
     <button type="button" class="exp-plus" title="Create a server" onclick={createServer}><Plus size={16} /></button>
-    <button type="button" class="exp-close" title="Close servers" onclick={closeExplorer}><ChevronLeft size={18} /></button>
   </div>
   <label class="exp-search">
     <Search size={15} />
-    <input bind:this={searchEl} placeholder="Search servers..." bind:value={q} />
+    <input placeholder="Search servers..." bind:value={q} />
     {#if q}
       <button type="button" class="exp-clear" title="Clear search" onclick={() => (q = '')}><X size={14} /></button>
     {/if}
