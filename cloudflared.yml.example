@@ -1,0 +1,19 @@
+# Cloudflare Tunnel for chat.nebulaapp.space
+# Copy to the machine that runs cloudflared (next to the tunnel credentials)
+# and start with: cloudflared tunnel --config cloudflared.yml run
+#
+# QUIC (UDP) is what produced "timeout: no recent network activity" in the logs.
+# HTTP/2 over TCP survives sleep, NAT idle, and flaky UDP far better.
+
+tunnel: YOUR_TUNNEL_ID
+credentials-file: /path/to/YOUR_TUNNEL_ID.json
+protocol: http2
+
+ingress:
+  - hostname: chat.nebulaapp.space
+    service: http://localhost:3850
+    originRequest:
+      connectTimeout: 30s
+      keepAliveTimeout: 90s
+      noTLSVerify: false
+  - service: http_status:404

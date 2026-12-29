@@ -1,6 +1,6 @@
 import { api, getApiBase, pinMedia, warmMedia, primeMedia, uploadFile, setUnauthorizedHandler } from './api.js';
 import { primeRoomFiles } from './opened.js';
-import { connectGateway, disconnectGateway, gatewayReady, gatewayStale, onGateway, reconnectGateway, subscribeGateway } from './gateway.js';
+import { connectGateway, disconnectGateway, gatewayReady, gatewayStale, onGateway, pokeGateway, reconnectGateway, subscribeGateway } from './gateway.js';
 import { getPasskey } from './webauthn.js';
 import { fileKind } from './media.js';
 import { PERM, hasBit, inviteCodeFromUrl, inviteLink, profileNameFromPath, shortBio, stripInviteText, takeProfileAct } from './format.js';
@@ -2470,6 +2470,11 @@ async function watchChat() {
         liveCtrl = null;
       }
     }
+    if (typeof document !== 'undefined' && document.hidden) {
+      dropLive();
+      await sleep(1200);
+      continue;
+    }
     if (!looking || (!gatewayReady() && !gatewayStale())) {
       await sleep(400);
       continue;
@@ -4907,12 +4912,45 @@ export function markSeen(id, messageId) {
 }
 
 if (typeof window !== 'undefined') {
+  let hiddenAt = 0;
+  const wakeLink = () => {
+    dropLive();
+    pokeGateway();
+    reconnectGateway().then(() => {
+      catchUpRead();
+      catchUpVisible();
+    }).catch(() => {
+      catchUpRead();
+      catchUpVisible();
+    });
+  };
   const wake = () => {
     catchUpRead();
     catchUpVisible();
   };
   window.addEventListener('focus', wake);
-  document.addEventListener('visibilitychange', wake);
+  window.addEventListener('online', wakeLink);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      hiddenAt = Date.now();
+      dropLive();
+      return;
+    }
+    const away = hiddenAt && Date.now() - hiddenAt > 12000;
+    hiddenAt = 0;
+    if (away) wakeLink();
+    else wake();
+  });
+  const desk = window.nebulaDesktop;
+  if (desk && typeof desk.onWake === 'function') {
+    desk.onWake((reason) => {
+      if (reason === 'resume' || reason === 'unlock' || reason === 'unresponsive') wakeLink();
+      else {
+        pokeGateway();
+        wake();
+      }
+    });
+  }
 }
 
 let serverDmNotes = {};
@@ -5209,6 +5247,10 @@ async function watchAlerts() {
   while (true) {
     if (alertMissing || !localStorage.getItem('dc_token')) {
       await sleep(4000);
+      continue;
+    }
+    if (typeof document !== 'undefined' && document.hidden) {
+      await sleep(2000);
       continue;
     }
     if (gatewayReady()) {

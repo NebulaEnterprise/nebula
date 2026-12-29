@@ -52,6 +52,11 @@ contextBridge.exposeInMainWorld('nebulaDesktop', {
     ipcRenderer.on('toast-go', listener);
     return () => ipcRenderer.removeListener('toast-go', listener);
   },
+  onWake(fn) {
+    const listener = (_event, reason) => fn(String(reason || 'show'));
+    ipcRenderer.on('desktop-wake', listener);
+    return () => ipcRenderer.removeListener('desktop-wake', listener);
+  },
   overlayState(payload) {
     ipcRenderer.send('overlay-state', payload && typeof payload === 'object' ? payload : {});
   },

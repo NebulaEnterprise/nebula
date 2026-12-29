@@ -1,4 +1,4 @@
-const { app, BaseWindow, BrowserWindow, WebContentsView, Menu, Tray, nativeImage, shell, session, desktopCapturer, ipcMain, screen, globalShortcut, dialog } = require('electron');
+const { app, BaseWindow, BrowserWindow, WebContentsView, Menu, Tray, nativeImage, shell, session, desktopCapturer, ipcMain, screen, globalShortcut, dialog, powerMonitor } = require('electron');
 const vault = require('./storage-vault');
 const { spawn, execFile } = require('child_process');
 const fs = require('fs');
@@ -213,6 +213,13 @@ function readSettings() {
 const settings = readSettings();
 if (!settings.hardwareAcceleration) app.disableHardwareAcceleration();
 
+try {
+  app.commandLine.appendSwitch('disable-background-timer-throttling');
+  app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+  app.commandLine.appendSwitch('disable-renderer-backgrounding');
+  app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion,IntensiveWakeUpThrottling');
+} catch (_) {}
+
 app.setName('Nebula');
 app.setAppUserModelId(APP_ID);
 
@@ -235,6 +242,11 @@ let recoverAt = 0;
 let picking = null;
 let link = { url: DEFAULT_URL, server: '', config: '' };
 let linkCheckedAt = 0;
+let hiddenAt = 0;
+let asleep = false;
+let waking = false;
+const HIDDEN_RELOAD_MS = 20 * 60 * 1000;
+const PING_MS = 2500;
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) app.quit();
@@ -412,7 +424,8 @@ async function recoverBlank() {
 
 async function recoverIfBlank() {
   const contents = page();
-  if (!contents || contents.isDestroyed() || quitting) return;
+  if (!contents || contents.isDestroyed() || quitting || waking) return;
+  if (windowAway()) return;
   const url = contents.getURL();
   if (!url || url.startsWith('file:') || !isSiteUrl(url)) return;
   if (typeof contents.isLoading === 'function' && contents.isLoading()) {
@@ -439,9 +452,71 @@ async function recoverIfBlank() {
   await recoverBlank();
 }
 
+function windowAway() {
+  return !mainWindow || mainWindow.isDestroyed() || !mainWindow.isVisible() || mainWindow.isMinimized();
+}
+
+function markAway() {
+  if (!hiddenAt) hiddenAt = Date.now();
+}
+
+function pingRenderer() {
+  return new Promise((resolve) => {
+    const contents = page();
+    if (!contents || contents.isDestroyed()) {
+      resolve(false);
+      return;
+    }
+    let done = false;
+    const finish = (ok) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve(!!ok);
+    };
+    const timer = setTimeout(() => finish(false), PING_MS);
+    contents.executeJavaScript('1+1', true).then((value) => finish(value === 2)).catch(() => finish(false));
+  });
+}
+
+async function wakeRenderer(reason) {
+  if (waking || quitting) return;
+  const contents = page();
+  if (!contents || contents.isDestroyed()) return;
+  const awayLong = hiddenAt && Date.now() - hiddenAt > HIDDEN_RELOAD_MS;
+  hiddenAt = 0;
+  const needReload = asleep || awayLong || reason === 'unresponsive';
+  waking = true;
+  try {
+    if (!needReload) {
+      const alive = await pingRenderer();
+      if (alive) {
+        asleep = false;
+        try { contents.send('desktop-wake', reason || 'show'); } catch (_) {}
+        return;
+      }
+    }
+    if (await inCall()) {
+      asleep = false;
+      try { contents.send('desktop-wake', reason || 'show'); } catch (_) {}
+      return;
+    }
+    asleep = false;
+    bootTries = 0;
+    recovering = false;
+    blankSince = 0;
+    await openFresh();
+  } finally {
+    waking = false;
+  }
+}
+
 function startWatchdog() {
   if (watchdog) clearInterval(watchdog);
-  watchdog = setInterval(() => { recoverIfBlank().catch(() => {}); }, 2500);
+  watchdog = setInterval(() => {
+    if (windowAway()) return;
+    recoverIfBlank().catch(() => {});
+  }, 2500);
 }
 
 function openSite() {
@@ -474,9 +549,10 @@ function createWindow() {
     sandbox: true,
   };
   contentView = new WebContentsView({
-    webPreferences: { ...shared, preload: path.join(__dirname, 'preload.js'), spellcheck: true },
+    webPreferences: { ...shared, preload: path.join(__dirname, 'preload.js'), spellcheck: true, backgroundThrottling: false },
   });
   mainWindow.contentView.addChildView(contentView);
+  try { contentView.webContents.setBackgroundThrottling(false); } catch (_) {}
 
   const contents = contentView.webContents;
   contents.setWindowOpenHandler(({ url }) => {
@@ -511,13 +587,16 @@ function createWindow() {
   });
   contents.on('unresponsive', () => {
     if (!isSiteUrl(contents.getURL())) return;
+    if (windowAway()) {
+      asleep = true;
+      return;
+    }
     if (recovering) {
       recovering = false;
       showError();
       return;
     }
-    recovering = true;
-    try { contents.forcefullyCrashRenderer(); } catch (_) { showError(); }
+    wakeRenderer('unresponsive').catch(() => {});
   });
   contents.on('render-process-gone', () => {
     if (!mainWindow || mainWindow.isDestroyed() || quitting) return;
@@ -545,6 +624,11 @@ function createWindow() {
   mainWindow.on('show', () => {
     watchBoot();
     recoverIfBlank().catch(() => {});
+  });
+  mainWindow.on('hide', markAway);
+  mainWindow.on('minimize', markAway);
+  mainWindow.on('restore', () => {
+    wakeRenderer('restore').catch(() => {});
   });
 
   mainWindow.on('resize', layout);
@@ -755,9 +839,18 @@ function showMain() {
     createWindow();
     return;
   }
+  try { mainWindow.setSkipTaskbar(false); } catch (_) {}
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.show();
+  try { mainWindow.moveTop(); } catch (_) {}
+  if (process.platform === 'win32') {
+    try {
+      mainWindow.setAlwaysOnTop(true);
+      mainWindow.setAlwaysOnTop(false);
+    } catch (_) {}
+  }
   mainWindow.focus();
+  wakeRenderer('show').catch(() => {});
 }
 
 function ensureTray() {
@@ -1283,10 +1376,7 @@ ipcMain.handle('storage-upload', async () => {
 });
 
 app.on('second-instance', () => {
-  if (!mainWindow || mainWindow.isDestroyed()) return;
-  if (mainWindow.isMinimized()) mainWindow.restore();
-  mainWindow.show();
-  mainWindow.focus();
+  showMain();
 });
 
 if (gotLock) {
@@ -1337,6 +1427,16 @@ if (gotLock) {
     armPlaying();
     armOverlayScan();
     bindOverlayKey();
+    try {
+      powerMonitor.on('resume', () => {
+        asleep = true;
+        wakeRenderer('resume').catch(() => {});
+      });
+      powerMonitor.on('unlock-screen', () => {
+        asleep = true;
+        wakeRenderer('unlock').catch(() => {});
+      });
+    } catch (_) {}
   });
 }
 
@@ -1353,5 +1453,5 @@ app.on('window-all-closed', () => {
 });
 
 app.on('activate', () => {
-  if (!mainWindow) createWindow();
+  showMain();
 });

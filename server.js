@@ -11216,6 +11216,9 @@ function listen() {
     setInterval(() => { pullUpdates().catch(() => {}); }, 30000);
     try { queueSavedSongs(); } catch (err) { console.log('  Profile songs will save when you open settings.'); }
   });
+  httpServer.keepAliveTimeout = 65000;
+  httpServer.headersTimeout = 70000;
+  httpServer.requestTimeout = 120000;
   httpServer.on('error', (err) => {
     if (err.code === 'EADDRINUSE' && process.env.NEBULA_RESTART_DELAY && listenTries < 10) {
       listenTries += 1;

@@ -43,6 +43,20 @@ export function webhookExecuteUrl(hook) {
   return getApiBase() + '/api/webhooks/' + encodeURIComponent(hook.id) + '/' + encodeURIComponent(hook.token);
 }
 
+function mergeAbort(signal, ms) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  const onAbort = () => ctrl.abort();
+  if (signal) {
+    if (signal.aborted) ctrl.abort();
+    else signal.addEventListener('abort', onAbort, { once: true });
+  }
+  return { signal: ctrl.signal, stop() {
+    clearTimeout(timer);
+    if (signal) signal.removeEventListener('abort', onAbort);
+  } };
+}
+
 export async function api(path, opts = {}) {
   const token = localStorage.getItem('dc_token') || '';
   const headers = {
@@ -57,7 +71,18 @@ export async function api(path, opts = {}) {
     body = JSON.stringify(body);
   }
   const url = getApiBase() + path;
-  const res = await fetch(url, { ...opts, headers, body, cache: 'no-store' });
+  const wait = /(?:\?|&)wait=1(?:&|$)/.test(path);
+  const upload = rawFile || (typeof FormData !== 'undefined' && body instanceof FormData);
+  const timeoutMs = Number(opts.timeout) > 0 ? Number(opts.timeout) : (wait ? 35000 : upload ? 180000 : 25000);
+  const gate = mergeAbort(opts.signal, timeoutMs);
+  let res;
+  try {
+    res = await fetch(url, { ...opts, signal: gate.signal, headers, body, cache: 'no-store' });
+  } catch (err) {
+    gate.stop();
+    throw err;
+  }
+  gate.stop();
   const data = await res.json().catch(() => ({}));
   if (res.status === 401) {
     const current = localStorage.getItem('dc_token') || '';

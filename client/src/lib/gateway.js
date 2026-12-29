@@ -12,6 +12,7 @@ let wantKey = '';
 let retry = 1000;
 let started = false;
 let generation = 0;
+let lastAck = 0;
 
 export function onGateway(fn) {
   listeners.add(fn);
@@ -106,9 +107,11 @@ function open() {
     let packet;
     try { packet = JSON.parse(ev.data); } catch (_) { return; }
     if (packet.s) seq = packet.s;
+    lastAck = Date.now();
     if (packet.op === 10) {
       const interval = Number(packet.d && packet.d.heartbeat_interval) || 45000;
       acked = true;
+      lastAck = Date.now();
       if (beat) clearInterval(beat);
       beat = setInterval(() => {
         if (socket !== ws) return;
@@ -126,6 +129,7 @@ function open() {
     }
     if (packet.op === 11) {
       acked = true;
+      lastAck = Date.now();
       return;
     }
     if (packet.op === 9) {
@@ -143,6 +147,7 @@ function open() {
     if (packet.t === 'READY' || packet.t === 'RESUMED') {
       if (packet.t === 'READY') sessionId = (packet.d && packet.d.session_id) || sessionId;
       alive = true;
+      lastAck = Date.now();
       downSince = 0;
       retry = 1000;
       if (want) {
@@ -165,6 +170,21 @@ function open() {
   ws.onerror = () => {};
 }
 
+export function pokeGateway() {
+  if (!started) return;
+  retry = 1000;
+  if (!socket || socket.readyState === 2 || socket.readyState === 3) {
+    open();
+    return;
+  }
+  if (socket.readyState !== 1) return;
+  if (lastAck && Date.now() - lastAck > 70000) {
+    try { socket.close(); } catch (_) {}
+    return;
+  }
+  send({ op: 1, d: seq || null });
+}
+
 export function connectGateway() {
   if (started) return;
   started = true;
@@ -173,12 +193,13 @@ export function connectGateway() {
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden || !started) return;
-      if (!socket || socket.readyState === 2 || socket.readyState === 3) {
-        retry = 1000;
-        open();
-        return;
-      }
-      if (socket.readyState === 1) send({ op: 1, d: seq || null });
+      pokeGateway();
+    });
+  }
+  if (typeof window !== 'undefined') {
+    window.addEventListener('online', () => {
+      if (!started) return;
+      pokeGateway();
     });
   }
 }
