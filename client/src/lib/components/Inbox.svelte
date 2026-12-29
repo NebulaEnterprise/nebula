@@ -1,5 +1,5 @@
 <script>
-  import { Inbox, X, Check } from '@lucide/svelte';
+  import { Inbox, X, Check, ChevronDown } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
   import { ui, markAllRead, openMention, openServer, pickChannel, friendAct, showFriends, showAddFriend } from '../state.svelte.js';
@@ -62,12 +62,12 @@
   }
 </script>
 
-<div class="inbox-pop" class:inbox-page={embedded} class:inbox-panel={panel} onclick={(e) => e.stopPropagation()}>
+<div class="inbox-pop" class:inbox-page={embedded} class:inbox-panel={panel} class:inbox-rail={!embedded && !panel} onclick={(e) => e.stopPropagation()}>
   {#if !panel}
   <div class="inbox-h">
     <strong><Inbox size={16} /> Inbox</strong>
     {#if !embedded}
-      <button class="btn icon" title="Close" onclick={() => (ui.inboxOpen = false)}><X size={16} /></button>
+      <button type="button" class="rail-account-chev" title="Close" onclick={() => (ui.inboxOpen = false)}><ChevronDown size={18} /></button>
     {/if}
   </div>
   {/if}

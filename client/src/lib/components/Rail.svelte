@@ -82,6 +82,7 @@
       closeAccount();
       return;
     }
+    ui.inboxOpen = false;
     bioDraft = ui.me?.bio || '';
     accountOpen = true;
   }
@@ -162,7 +163,7 @@
   }
 </script>
 
-<div class="rail-wrap" class:with-account={accountOpen}>
+<div class="rail-wrap" class:with-account={accountOpen} class:with-inbox={ui.inboxOpen}>
   <aside class="rail">
   <button class="rail-logo" title="Nebula" onclick={home}>
     <img src="./logo.webp?v=3" alt="" />

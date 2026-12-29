@@ -1,5 +1,5 @@
 <script>
-  import { ChevronDown, MoreVertical, Plus, Search, Settings, Star, X } from '@lucide/svelte';
+  import { MoreVertical, Plus, Search, Settings, X } from '@lucide/svelte';
   import Photo from './Photo.svelte';
   import { hasBit, PERM } from '../format.js';
   import { ui, openServer, openServerSettings, markServerRead, toast } from '../state.svelte.js';
@@ -15,7 +15,6 @@
   let q = $state('');
   let moreId = $state('');
   let favTick = $state(0);
-  let compact = $state(false);
   let menuAt = $state({ x: 0, y: 0 });
 
   $effect(() => {
@@ -116,12 +115,9 @@
   }
 </script>
 
-<aside class="side explorer" class:compact>
+<aside class="side explorer">
   <div class="exp-top">
-    <button type="button" class="exp-title" onclick={() => (compact = !compact)} aria-expanded={!compact}>
-      <span>Your Servers</span>
-      <ChevronDown size={16} />
-    </button>
+    <span class="exp-title">Your Servers</span>
     <button type="button" class="exp-plus" title="Create a server" onclick={createServer}><Plus size={16} /></button>
   </div>
   <label class="exp-search">

@@ -231,12 +231,12 @@ img { max-width: 100%; }
 }
 .shell.storage-open .side { display: none; }
 .shell.storage-open .main { flex: 1; min-width: 0; }
-.rail, .side, .main, .members, .rail-account {
+.rail, .side, .main, .members, .rail-account, .inbox-rail {
   background: rgb(28 12 48 / var(--panel-alpha, 0.42));
   border: 1px solid rgba(255, 255, 255, 0.06);
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.18);
 }
-html.app-blur .rail, html.app-blur .side, html.app-blur .main, html.app-blur .members, html.app-blur .rail-account,
+html.app-blur .rail, html.app-blur .side, html.app-blur .main, html.app-blur .members, html.app-blur .rail-account, html.app-blur .inbox-rail,
 html.app-blur .settings, html.app-blur .set-nav,
 html.app-blur .chat-frame:has(.profile-dock) > .chat-col,
 html.app-blur .dock.profile-dock {
@@ -247,6 +247,7 @@ html:not(.app-blur) .side,
 html:not(.app-blur) .main,
 html:not(.app-blur) .members,
 html:not(.app-blur) .rail-account,
+html:not(.app-blur) .inbox-rail,
 html:not(.app-blur) .settings,
 html:not(.app-blur) .chat-frame:has(.profile-dock) > .chat-col,
 html:not(.app-blur) .dock.profile-dock {
@@ -309,11 +310,14 @@ html:not(.app-blur) .thread-menu {
   color: #cbbfdb; background: transparent; position: relative; flex-shrink: 0;
 }
 .rail-foot:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
-.rail-wrap.with-account {
+.rail-wrap.with-account,
+.rail-wrap.with-inbox {
   width: auto; flex-direction: row; align-items: stretch; gap: 8px;
 }
-.rail-wrap.with-account .rail { width: 86px; flex: none; }
-.rail-wrap.with-account + .side-host { display: none !important; }
+.rail-wrap.with-account .rail,
+.rail-wrap.with-inbox .rail { width: 86px; flex: none; }
+.rail-wrap.with-account + .side-host,
+.rail-wrap.with-inbox + .side-host { display: none !important; }
 .rail-spacer { flex: 1; width: 100%; }
 .rail-menu {
   position: fixed; z-index: 91; top: 0; left: 0;
@@ -2242,6 +2246,7 @@ html[data-theme="light"] .side,
 html[data-theme="light"] .main,
 html[data-theme="light"] .members,
 html[data-theme="light"] .rail-account,
+html[data-theme="light"] .inbox-rail,
 html[data-theme="light"] .settings,
 html[data-theme="light"] .chat-frame:has(.profile-dock) > .chat-col,
 html[data-theme="light"] .dock.profile-dock {
@@ -4591,8 +4596,9 @@ html.paint-mention .mention {
   .shell.phone-browse .rail { width: 100%; padding: 10px 6px; }
   .rail-menu { position: static; top: auto; left: auto; width: 42px; height: 36px; margin: 0; border-radius: 12px; }
   .rail-tab span { display: none; }
-  .rail-wrap.with-account .rail { width: 76px; }
-  .rail-account { width: min(280px, calc(100vw - 96px)); }
+  .rail-wrap.with-account .rail,
+  .rail-wrap.with-inbox .rail { width: 76px; }
+  .rail-account, .inbox-rail { width: min(280px, calc(100vw - 96px)); }
   .rail-tab { min-height: 48px; width: 48px; }
   .rail-logo { width: 48px; height: 48px; }
   .dm-card, .pal-side, .hub-aside:not(.srv-side), .hub-strip { display: none; }
@@ -4680,7 +4686,7 @@ html.paint-mention .mention {
   .quick-pill, .quick-dock { display: none; }
   .shell.phone-chat .dock { position: fixed; inset: 0; z-index: 28; width: 100%; max-width: none; background: var(--bg-main); }
   .pop-menu { top: 48px; left: auto; right: 8px; }
-  .account-pop, .inbox-pop, .account-switch {
+  .account-pop, .inbox-pop:not(.inbox-rail), .account-switch {
     left: 12px; right: 12px; width: auto; bottom: calc(78px + env(safe-area-inset-bottom));
     max-height: calc(100dvh - 110px);
   }
@@ -5935,13 +5941,10 @@ button.portal-card:hover, a.portal-card:hover { background: #35373c; }
 }
 .exp-top { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .exp-title {
-  flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px;
-  padding: 6px 8px; border-radius: 10px; color: #f4f0ff; font-weight: 750; font-size: 15px; text-align: left;
+  flex: 1; min-width: 0; padding: 6px 8px;
+  color: #f4f0ff; font-weight: 750; font-size: 15px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.exp-title span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.exp-title svg { margin-left: auto; color: #c9bfd6; transition: transform 180ms ease; }
-.explorer.compact .exp-title svg { transform: rotate(-90deg); }
-.exp-title:hover { background: rgba(255, 255, 255, 0.05); }
 .exp-plus {
   width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; flex-shrink: 0;
   color: #f4f0ff; background: rgba(255, 255, 255, 0.06);
@@ -6028,10 +6031,6 @@ button.portal-card:hover, a.portal-card:hover { background: #35373c; }
 }
 .exp-pop button:hover { background: rgba(255, 255, 255, 0.06); }
 .exp-pop button.danger { color: var(--danger); }
-.explorer.compact .exp-copy, .explorer.compact .exp-search, .explorer.compact .exp-join span { display: none; }
-.explorer.compact { width: 76px; }
-.explorer.compact .exp-card { padding: 8px; justify-content: center; }
-.explorer.compact .exp-dots, .explorer.compact .exp-ping, .explorer.compact .exp-unread, .explorer.compact .exp-mark { display: none; }
 
 .home-stage {
   flex: 1; min-width: 0; min-height: 0; display: flex; gap: 8px; position: relative;
@@ -6166,7 +6165,40 @@ button.portal-card:hover, a.portal-card:hover { background: #35373c; }
 }
 .mem-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: #fff; font-size: 13px; }
 
-.rail-wrap .inbox-pop { left: 94px; bottom: 12px; z-index: 95; }
+.inbox-pop.inbox-rail {
+  position: relative; left: auto; bottom: auto; z-index: 2;
+  width: 280px; height: 100%; max-height: none;
+  padding: 14px 12px 12px; border-radius: 18px;
+  display: flex; flex-direction: column; overflow: hidden;
+  background: rgb(28 12 48 / var(--panel-alpha, 0.42));
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.18);
+}
+html:not(.app-blur) .inbox-pop.inbox-rail {
+  background: rgb(14 6 28 / var(--panel-alpha, 0.84));
+  border: 1px solid rgba(198, 146, 255, 0.72);
+}
+.inbox-rail .inbox-h { padding: 2px 4px 6px; }
+.inbox-rail .inbox-h strong { font-size: 16px; font-weight: 750; }
+.inbox-rail .inbox-tabs {
+  display: flex; flex-direction: column; gap: 2px; padding: 0; margin: 2px 0 0;
+}
+.inbox-rail .inbox-tabs button {
+  width: 100%; justify-content: flex-start; padding: 8px 10px; border-radius: 12px;
+  color: #f4f0ff; font-weight: 650; font-size: 14px;
+}
+.inbox-rail .inbox-tabs button.on,
+.inbox-rail .inbox-tabs button:hover { background: rgba(255, 255, 255, 0.06); color: #fff; }
+.inbox-rail .inbox-read {
+  margin: 8px 0 6px; padding: 8px 10px; border-radius: 12px; width: 100%;
+  color: #d7b4ff; font-size: 13px; font-weight: 650; text-align: left;
+}
+.inbox-rail .inbox-read:hover { background: rgba(255, 255, 255, 0.06); }
+.inbox-rail .inbox-body { padding: 0; flex: 1; min-height: 0; }
+.inbox-rail .inbox-row {
+  background: transparent; border-radius: 12px; padding: 8px 10px;
+}
+.inbox-rail .inbox-row:hover { background: rgba(255, 255, 255, 0.06); }
 
 @keyframes pane-in {
   from { opacity: 0; transform: translateX(8px); }
@@ -6200,5 +6232,6 @@ button.portal-card:hover, a.portal-card:hover { background: #35373c; }
   .home-lower { grid-template-columns: 1fr; }
   .home-chip { display: none; }
   .home-id-copy h1 { font-size: 24px; }
-  .rail-wrap.with-account .rail { width: 76px; }
+  .rail-wrap.with-account .rail,
+  .rail-wrap.with-inbox .rail { width: 76px; }
 }
