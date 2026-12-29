@@ -6110,10 +6110,13 @@ button.portal-card:hover, a.portal-card:hover { background: #35373c; }
 .home-about { display: flex; flex-direction: column; }
 .home-about-art {
   position: relative;
-  height: 120px; display: grid; place-items: center; overflow: hidden; font-size: 36px; font-weight: 800; color: #fff;
+  height: 64px; flex-shrink: 0; display: grid; place-items: center; overflow: hidden; font-size: 22px; font-weight: 800; color: #fff;
   background: color-mix(in srgb, var(--srv, #7c6af7) 50%, #1b1230);
 }
-.home-about-art :global(img) { width: 100%; height: 100%; object-fit: cover; }
+.home-about-art :global(img),
+.home-about-art :global(video) {
+  width: 100% !important; height: 100% !important; max-width: none; object-fit: contain !important; object-position: center;
+}
 .home-about-copy { padding: 14px 16px 16px; }
 .home-about-copy h2, .home-activity header h2 {
   margin: 0 0 8px; font-size: 15px; display: flex; align-items: center; gap: 8px;
