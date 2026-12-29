@@ -32,7 +32,6 @@
   let showTop = $state(false);
   let popularAll = $state(false);
   let recAll = $state(false);
-  let listEl = $state(null);
 
   $effect(() => {
     let stop = false;
@@ -152,10 +151,6 @@
     tag = tag === id ? '' : id;
   }
 
-  function browseServers() {
-    listEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
-
   async function joinOfficial() {
     if (official) {
       await joinListed(official);
@@ -229,17 +224,6 @@
       {/each}
     </nav>
 
-    <section class="disc-hero">
-      <img src="./night.png" alt="" />
-      <div class="disc-hero-copy">
-        <h2>Explore Nebula</h2>
-        <p>Discover amazing servers, join communities, and find your place in Nebula.</p>
-        <button type="button" onclick={browseServers}>Browse Servers <ArrowRight size={16} /></button>
-      </div>
-    </section>
-
-    <div bind:this={listEl}></div>
-
     {#if !ready}
       <div class="hub-empty">
         <strong>Loading servers…</strong>
@@ -294,8 +278,8 @@
   <article class="disc-card">
     <button type="button" class="disc-card-hit" onclick={() => joinListed(server)}>
       <span class="disc-card-art" style="background:{face.color}">
-        {#if server.bannerUrl}<Photo url={server.bannerUrl} fill />
-        {:else if face.image}<Photo url={face.image} fill />{/if}
+        {#if server.bannerUrl}<Photo url={server.bannerUrl} />
+        {:else if face.image}<Photo url={face.image} />{/if}
       </span>
       {#if count}
         <span class="disc-card-count"><Users size={12} /> {count}</span>
@@ -306,7 +290,7 @@
       </span>
     </button>
     <button type="button" class="disc-card-star" class:on={pinnedOn} title={pinnedOn ? 'Unpin' : 'Pin'} onclick={(event) => pin(server, event)}>
-      <Pin size={13} />
+      <Pin size={16} fill="none" />
     </button>
     <button type="button" class="disc-card-join" onclick={() => joinListed(server)}>{mine(server) ? 'Open' : 'Join'} <ArrowRight size={14} /></button>
   </article>
