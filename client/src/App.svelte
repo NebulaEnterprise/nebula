@@ -482,12 +482,7 @@
       <div class="side-host" hidden={!paneHome}><ServerExplorer /></div>
     {/if}
     <div class="side-host" hidden={!(paneChat || panePick)}><Sidebar /></div>
-    <div class="home-stage" class:scene={paneHome}>
-      {#if paneHome}
-        <div class="home-scene" aria-hidden="true">
-          <img src="./night.png?v=4" alt="" />
-        </div>
-      {/if}
+    <div class="home-stage">
       <main class="main">
         {#if seenFriends}
           <div class="main-pane" hidden={!paneFriends}><Friends /></div>
