@@ -281,8 +281,8 @@
   <article class="disc-card">
     <button type="button" class="disc-card-hit" onclick={() => joinListed(server)}>
       <span class="disc-card-art" style="background:{face.color}">
-        {#if server.bannerUrl}<Photo url={server.bannerUrl} />
-        {:else if face.image}<Photo url={face.image} />{/if}
+        {#if server.bannerUrl}<Photo url={server.bannerUrl} fill />
+        {:else if face.image}<Photo url={face.image} fill />{/if}
       </span>
       {#if count}
         <span class="disc-card-count"><Users size={12} /> {count}</span>
