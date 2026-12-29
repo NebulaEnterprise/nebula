@@ -6,7 +6,7 @@
   import Photo from './Photo.svelte';
   import { ui, showAddFriend, openDm, openPopout, friendAct, toast, relation, saveStatus, copyText } from '../state.svelte.js';
   import { seenPhrase, countsAsOnline, presenceDot } from '../seen.js';
-  import { playingName, bannerFocus, SITE_ORIGIN } from '../format.js';
+  import { playingName, SITE_ORIGIN } from '../format.js';
   import { startCall } from '../voice.js';
   import { api } from '../api.js';
   import { t } from '../i18n.svelte.js';
@@ -380,8 +380,8 @@
       {:else}
         {#if ui.me}
           <section class="pal-hero">
-            <div class="pal-hero-banner" style="background:{ui.me.bannerColor || ui.me.accentColor || 'var(--brand)'}">
-              {#if ui.me.bannerUrl}<Photo url={ui.me.bannerUrl} fill pan focus={bannerFocus(ui.me)} />{/if}
+            <div class="pal-hero-banner">
+              {#if ui.me.bannerUrl}<Photo url={ui.me.bannerUrl} fill />{/if}
             </div>
             <div class="pal-hero-body">
               <button type="button" class="pal-hero-face" onclick={(e) => openPerson(ui.me, e)}>
@@ -545,9 +545,6 @@
       {:else}
         <p class="pal-now-empty">When friends are online, they show up here.</p>
       {/if}
-    </div>
-    <div class="pal-vibes">
-      <p>Good vibes only</p>
     </div>
   </aside>
 </div>
