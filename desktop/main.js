@@ -245,8 +245,15 @@ let linkCheckedAt = 0;
 let hiddenAt = 0;
 let asleep = false;
 let waking = false;
+let checking = false;
+let hungAt = 0;
+let lastPulse = 0;
+let lastFresh = 0;
 const HIDDEN_RELOAD_MS = 20 * 60 * 1000;
-const PING_MS = 2500;
+const PING_MS = 1500;
+const PULSE_STALE_MS = 10000;
+const HUNG_MS = 12000;
+const FRESH_GAP = 30000;
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) app.quit();
@@ -312,7 +319,7 @@ async function inCall() {
         if (video.srcObject) return true;
       }
       return false;
-    })()`, true);
+    })()`, false);
   } catch (_) {
     return false;
   }
@@ -325,7 +332,7 @@ async function currentScript() {
     return await contents.executeJavaScript(`(() => {
       const el = document.querySelector('script[src*="/assets/index-"]');
       return el ? el.getAttribute('src') || '' : '';
-    })()`, true);
+    })()`, false);
   } catch (_) {
     return '';
   }
@@ -366,19 +373,23 @@ async function appMounted() {
   try {
     return await contents.executeJavaScript(`(() => {
       return !!(document.querySelector('.shell, .home, .auth, .guide, .boot'));
-    })()`, true);
+    })()`, false);
   } catch (_) {
     return false;
   }
 }
 
-async function openFresh() {
+async function openFresh(force) {
   const contents = page();
   if (!contents || contents.isDestroyed()) return;
+  if (!force && Date.now() - lastFresh < FRESH_GAP && recovering) return;
+  lastFresh = Date.now();
   recovering = true;
   recoverAt = Date.now();
   blankSince = 0;
-  try { await contents.session.clearCache(); } catch (_) {}
+  if (bootTries >= 2) {
+    try { await contents.session.clearCache(); } catch (_) {}
+  }
   const url = new URL(pageUrl(link));
   url.searchParams.set('boot', String(Date.now()));
   contents.loadURL(url.toString());
@@ -402,18 +413,23 @@ function watchBoot() {
   }, 8000);
 }
 
+function pulseFresh() {
+  return lastPulse && Date.now() - lastPulse < PULSE_STALE_MS;
+}
+
 async function recoverBlank() {
   const contents = page();
   if (!contents || contents.isDestroyed() || quitting) return;
-  if (recovering && Date.now() - recoverAt < 4000) return;
+  if (recovering && Date.now() - recoverAt < FRESH_GAP) return;
   bootTries += 1;
-  if (bootTries > 5) {
+  if (bootTries > 4) {
     bootTries = 0;
     recovering = false;
     showError();
     return;
   }
-  if (bootTries >= 3) {
+  if (hungAt && Date.now() - hungAt > HUNG_MS && bootTries >= 2) {
+    hungAt = 0;
     try {
       contents.forcefullyCrashRenderer();
       return;
@@ -423,33 +439,36 @@ async function recoverBlank() {
 }
 
 async function recoverIfBlank() {
+  if (checking || waking || quitting) return;
   const contents = page();
-  if (!contents || contents.isDestroyed() || quitting || waking) return;
+  if (!contents || contents.isDestroyed()) return;
   if (windowAway()) return;
   const url = contents.getURL();
   if (!url || url.startsWith('file:') || !isSiteUrl(url)) return;
-  if (typeof contents.isLoading === 'function' && contents.isLoading()) {
-    if (loadingSince && Date.now() - loadingSince > 20000) {
-      loadingSince = Date.now();
-      await recoverBlank();
-    }
-    return;
-  }
-  if (await appMounted()) {
-    bootTries = 0;
-    blankSince = 0;
-    recovering = false;
-    if (pendingUpdate && !(await inCall())) {
-      pendingUpdate = false;
+  checking = true;
+  try {
+    if (pulseFresh()) {
       bootTries = 0;
-      await openFresh();
+      blankSince = 0;
+      recovering = false;
+      hungAt = 0;
+      return;
     }
-    return;
+    if (typeof contents.isLoading === 'function' && contents.isLoading()) {
+      if (loadingSince && Date.now() - loadingSince > 20000) {
+        loadingSince = Date.now();
+        await recoverBlank();
+      }
+      return;
+    }
+    if (hungAt && Date.now() - hungAt < HUNG_MS) return;
+    if (!blankSince) blankSince = Date.now();
+    if (Date.now() - blankSince < 8000) return;
+    blankSince = Date.now();
+    await recoverBlank();
+  } finally {
+    checking = false;
   }
-  if (!blankSince) blankSince = Date.now();
-  if (Date.now() - blankSince < 4000) return;
-  blankSince = Date.now();
-  await recoverBlank();
 }
 
 function windowAway() {
@@ -475,8 +494,14 @@ function pingRenderer() {
       resolve(!!ok);
     };
     const timer = setTimeout(() => finish(false), PING_MS);
-    contents.executeJavaScript('1+1', true).then((value) => finish(value === 2)).catch(() => finish(false));
+    contents.executeJavaScript('1+1', false).then((value) => finish(value === 2)).catch(() => finish(false));
   });
+}
+
+function nudgeRenderer(reason) {
+  const contents = page();
+  if (!contents || contents.isDestroyed()) return;
+  try { contents.send('desktop-wake', reason || 'show'); } catch (_) {}
 }
 
 async function wakeRenderer(reason) {
@@ -485,20 +510,29 @@ async function wakeRenderer(reason) {
   if (!contents || contents.isDestroyed()) return;
   const awayLong = hiddenAt && Date.now() - hiddenAt > HIDDEN_RELOAD_MS;
   hiddenAt = 0;
-  const needReload = asleep || awayLong || reason === 'unresponsive';
   waking = true;
   try {
-    if (!needReload) {
-      const alive = await pingRenderer();
+    if (pulseFresh() && !awayLong && reason !== 'resume') {
+      asleep = false;
+      nudgeRenderer(reason);
+      return;
+    }
+    if (!asleep && !awayLong && reason !== 'unresponsive') {
+      const alive = pulseFresh() || await pingRenderer();
       if (alive) {
         asleep = false;
-        try { contents.send('desktop-wake', reason || 'show'); } catch (_) {}
+        nudgeRenderer(reason);
         return;
       }
     }
-    if (await inCall()) {
+    if (!hungAt && await inCall()) {
       asleep = false;
-      try { contents.send('desktop-wake', reason || 'show'); } catch (_) {}
+      nudgeRenderer(reason);
+      return;
+    }
+    if (Date.now() - lastFresh < FRESH_GAP) {
+      asleep = false;
+      nudgeRenderer(reason);
       return;
     }
     asleep = false;
@@ -516,7 +550,7 @@ function startWatchdog() {
   watchdog = setInterval(() => {
     if (windowAway()) return;
     recoverIfBlank().catch(() => {});
-  }, 2500);
+  }, 5000);
 }
 
 function openSite() {
@@ -587,16 +621,11 @@ function createWindow() {
   });
   contents.on('unresponsive', () => {
     if (!isSiteUrl(contents.getURL())) return;
-    if (windowAway()) {
-      asleep = true;
-      return;
-    }
-    if (recovering) {
-      recovering = false;
-      showError();
-      return;
-    }
-    wakeRenderer('unresponsive').catch(() => {});
+    if (!hungAt) hungAt = Date.now();
+    if (windowAway()) asleep = true;
+  });
+  contents.on('responsive', () => {
+    hungAt = 0;
   });
   contents.on('render-process-gone', () => {
     if (!mainWindow || mainWindow.isDestroyed() || quitting) return;
@@ -612,10 +641,12 @@ function createWindow() {
       return;
     }
     loadedScript = await currentScript();
+    lastPulse = Date.now();
+    hungAt = 0;
     contents.focus();
     sendChromeState();
     watchBoot();
-    if (await appMounted()) {
+    if (pulseFresh() || await appMounted()) {
       bootTries = 0;
       recovering = false;
       blankSince = 0;
@@ -659,7 +690,7 @@ function buildMenu() {
     {
       label: 'Reload',
       accelerator: 'CmdOrCtrl+R',
-      click: () => { bootTries = 0; openFresh().catch(() => {}); },
+      click: () => { bootTries = 0; recovering = false; openFresh(true).catch(() => {}); },
     },
     { type: 'separator' },
     { role: 'resetZoom' },
@@ -804,9 +835,13 @@ async function reloadFromPage() {
   blankSince = 0;
   pendingUpdate = false;
   await refreshLink(true);
-  await openFresh();
+  await openFresh(true);
 }
 
+ipcMain.on('renderer-pulse', () => {
+  lastPulse = Date.now();
+  hungAt = 0;
+});
 ipcMain.on('retry', () => { reloadFromPage().catch(() => {}); });
 ipcMain.on('reload-site', () => { reloadFromPage().catch(() => {}); });
 ipcMain.on('win-min', () => { if (mainWindow) mainWindow.minimize(); });
@@ -843,12 +878,7 @@ function showMain() {
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.show();
   try { mainWindow.moveTop(); } catch (_) {}
-  if (process.platform === 'win32') {
-    try {
-      mainWindow.setAlwaysOnTop(true);
-      mainWindow.setAlwaysOnTop(false);
-    } catch (_) {}
-  }
+  try { mainWindow.moveTop(); } catch (_) {}
   mainWindow.focus();
   wakeRenderer('show').catch(() => {});
 }

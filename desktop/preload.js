@@ -107,3 +107,9 @@ contextBridge.exposeInMainWorld('nebulaDesktop', {
     return ipcRenderer.invoke('storage-upload');
   },
 });
+
+try {
+  const beat = () => { ipcRenderer.send('renderer-pulse'); };
+  beat();
+  setInterval(beat, 2000);
+} catch (_) {}
