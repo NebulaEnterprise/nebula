@@ -449,6 +449,8 @@ export function cleanDiscoverTags(list) {
 }
 
 export function discoverTagLabel(tag) {
+  if (tag === 'all') return 'All';
+  if (tag === 'other') return 'Other';
   const preset = DISCOVER_PRESETS.find((row) => row.id === tag);
   return preset ? preset.label : tag;
 }

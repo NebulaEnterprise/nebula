@@ -1,5 +1,5 @@
 <script>
-  import { ArrowRight, ArrowUp, BadgeCheck, ChevronLeft, ChevronRight, Compass, Cpu, Flame, Gamepad2, GraduationCap, Music, Pin, Search, Sparkles, Star, Users } from '@lucide/svelte';
+  import { ArrowRight, ArrowUp, BadgeCheck, ChevronLeft, ChevronRight, Compass, Cpu, Flame, Gamepad2, GraduationCap, Hash, LayoutGrid, Music, Pin, Search, Sparkles, Star, Users } from '@lucide/svelte';
   import { ui, openServer, toast } from '../state.svelte.js';
   import {
     isPinnedServer,
@@ -15,12 +15,14 @@
   import Photo from './Photo.svelte';
 
   const CATS = [
+    { id: 'all', label: 'All', icon: LayoutGrid },
     { id: 'gaming', label: 'Gaming', icon: Gamepad2 },
     { id: 'anime', label: 'Anime & Manga', icon: Sparkles },
     { id: 'music', label: 'Music', icon: Music },
     { id: 'social', label: 'Social', icon: Users },
     { id: 'education', label: 'Study & Learning', icon: GraduationCap },
     { id: 'tech', label: 'Technology', icon: Cpu },
+    { id: 'other', label: 'Other', icon: Hash },
   ];
 
   let listed = $state([]);
@@ -66,13 +68,14 @@
   });
 
   function hasSortTag(server, id) {
+    if (!id || id === 'all') return true;
     const tags = cleanDiscoverTags(server?.tags);
     if (id === 'other') return tags.some((item) => !DISCOVER_PRESET_IDS.has(item));
     return tags.includes(id);
   }
 
-  const shown = $derived(tag ? filtered.filter((server) => hasSortTag(server, tag)) : filtered);
-  const tagLabel = $derived(CATS.find((row) => row.id === tag)?.label || discoverTagLabel(tag) || '');
+  const shown = $derived(!tag || tag === 'all' ? filtered : filtered.filter((server) => hasSortTag(server, tag)));
+  const tagLabel = $derived(CATS.find((row) => row.id === (tag || 'all'))?.label || discoverTagLabel(tag) || '');
 
   const pins = $derived.by(() => {
     pinTick;
@@ -148,7 +151,7 @@
   }
 
   function pickTag(id) {
-    tag = tag === id ? '' : id;
+    tag = !id || id === 'all' ? '' : id;
   }
 
   async function joinOfficial() {
@@ -179,7 +182,7 @@
     <nav class="disc-cats" aria-label="Categories">
       {#each CATS as row (row.id)}
         {@const Icon = row.icon}
-        <button type="button" class:on={tag === row.id} onclick={() => pickTag(row.id)}>
+        <button type="button" class:on={row.id === 'all' ? !tag : tag === row.id} onclick={() => pickTag(row.id)}>
           <Icon size={16} />
           <span>{row.label}</span>
           <ChevronRight size={14} />
@@ -188,7 +191,7 @@
     </nav>
     {#if trending.length}
       <div class="disc-trend">
-        <p class="disc-nav-label"><Flame size={12} /> Trending Tags <button type="button" class="disc-see" onclick={() => (tag = '')}>See all</button></p>
+        <p class="disc-nav-label"><Flame size={12} /> Trending Tags <button type="button" class="disc-see" onclick={() => pickTag('all')}>See all</button></p>
         <div class="disc-trend-tags">
           {#each trending as id (id)}
             <button type="button" class:on={tag === id} onclick={() => pickTag(id)}>{discoverTagLabel(id)}</button>
@@ -218,7 +221,7 @@
     <nav class="disc-cats disc-cats-mobile" aria-label="Categories">
       {#each CATS as row (row.id)}
         {@const Icon = row.icon}
-        <button type="button" class:on={tag === row.id} onclick={() => pickTag(row.id)}>
+        <button type="button" class:on={row.id === 'all' ? !tag : tag === row.id} onclick={() => pickTag(row.id)}>
           <Icon size={14} /> {row.label}
         </button>
       {/each}
@@ -232,7 +235,7 @@
     {:else if shown.length}
       <section class="disc-block">
         <div class="disc-block-head">
-          <h2><Star size={16} /> {tag ? tagLabel : 'Popular Servers'}</h2>
+          <h2><Star size={16} /> {!tag ? 'Popular Servers' : tagLabel}</h2>
           {#if shown.length > 4}
             <button type="button" class="disc-see" onclick={() => (popularAll = !popularAll)}>{popularAll ? 'Show less' : 'See all'}</button>
           {/if}
