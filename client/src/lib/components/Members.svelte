@@ -4,7 +4,7 @@
   import Name from './Name.svelte';
   import NameExtras from './NameExtras.svelte';
   import { shortBio, playingName } from '../format.js';
-  import { ui, nowClock, openPopout, peekProfile, openMemberMenu } from '../state.svelte.js';
+  import { ui, openPopout, peekProfile, openMemberMenu } from '../state.svelte.js';
   import { presenceDot, countsAsOnline } from '../seen.js';
   import { t } from '../i18n.svelte.js';
   import { prefs } from '../prefs.svelte.js';
@@ -62,7 +62,7 @@
     const offline = [];
     const buckets = new Map();
     for (const member of ui.members || []) {
-      const dot = presenceDot(member, nowClock.t);
+      const dot = presenceDot(member);
       if (dot === 'offline') {
         offline.push(member);
         continue;
@@ -75,7 +75,7 @@
       }
       if (dot === 'idle') idle.push(member);
       else if (dot === 'dnd') dnd.push(member);
-      else if (countsAsOnline(member, nowClock.t)) online.push(member);
+      else if (countsAsOnline(member)) online.push(member);
       else offline.push(member);
     }
     const roles = [...buckets.values()].sort((a, b) => (b.role.position || 0) - (a.role.position || 0));

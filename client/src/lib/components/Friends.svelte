@@ -2,7 +2,7 @@
   import { Check, ChevronLeft, Gamepad2, MessageSquare, MoreHorizontal, Search, UserPlus, Users, X } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
-  import { ui, nowClock, showAddFriend, openDm, openPopout, friendAct, toast, relation } from '../state.svelte.js';
+  import { ui, showAddFriend, openDm, openPopout, friendAct, toast, relation } from '../state.svelte.js';
   import { seenPhrase, countsAsOnline, presenceDot } from '../seen.js';
   import { playingName } from '../format.js';
   import { api } from '../api.js';
@@ -23,7 +23,7 @@
     return () => window.removeEventListener('click', close);
   });
 
-  const adding = $derived(ui.mode === 'add');
+  const adding = $derived(ui.hub === 'add' || ui.mode === 'add');
   const tab = $derived(ui.friendsTab === 'suggested' ? 'all' : (ui.friendsTab || 'all'));
 
   function matches(u, query) {
@@ -34,8 +34,8 @@
   const query = $derived(q.trim().toLowerCase());
 
   const friendPool = $derived((ui.friends || []).filter((u) => matches(u, query)));
-  const onlineFriends = $derived(friendPool.filter((u) => countsAsOnline(u, nowClock.t)));
-  const offlineFriends = $derived(friendPool.filter((u) => !countsAsOnline(u, nowClock.t)));
+  const onlineFriends = $derived(friendPool.filter((u) => countsAsOnline(u)));
+  const offlineFriends = $derived(friendPool.filter((u) => !countsAsOnline(u)));
   const incoming = $derived((ui.incoming || []).filter((u) => matches(u, query)));
   const outgoing = $derived((ui.outgoing || []).filter((u) => matches(u, query)));
   const blocked = $derived((ui.blocked || []).filter((u) => matches(u, query)));
@@ -53,8 +53,8 @@
   const onlineSorted = $derived.by(() => {
     const rank = { online: 0, idle: 1, dnd: 2 };
     return [...onlineFriends].sort((a, b) => {
-      const da = rank[presenceDot(a, nowClock.t)] ?? 3;
-      const db = rank[presenceDot(b, nowClock.t)] ?? 3;
+      const da = rank[presenceDot(a)] ?? 3;
+      const db = rank[presenceDot(b)] ?? 3;
       return da - db || sortName(a, b);
     });
   });
@@ -63,7 +63,7 @@
   function lineFor(u) {
     if (playingName(u)) return '';
     if (u.customStatus) return u.customStatus;
-    return seenPhrase(u, nowClock.t);
+    return seenPhrase(u);
   }
 
   function addMessage(err) {
@@ -178,13 +178,13 @@
     <button type="button" class="phone-back" title="Back" onclick={() => (ui.phone = 'browse')}><ChevronLeft size={22} /></button>
     <h1><Users size={18} /> {t('Friends')}</h1>
     <nav class="pal-tabs" aria-label="Friends tabs">
-      <button type="button" class:on={!adding && tab === 'all'} onclick={() => { ui.mode = 'friends'; ui.friendsTab = 'all'; }}>All</button>
-      <button type="button" class:on={!adding && tab === 'online'} onclick={() => { ui.mode = 'friends'; ui.friendsTab = 'online'; }}>{t('Online')}</button>
-      <button type="button" class:on={!adding && tab === 'pending'} onclick={() => { ui.mode = 'friends'; ui.friendsTab = 'pending'; }}>
+      <button type="button" class:on={!adding && tab === 'all'} onclick={() => { ui.hub = 'friends'; if (ui.mode === 'add') ui.mode = 'friends'; ui.friendsTab = 'all'; }}>All</button>
+      <button type="button" class:on={!adding && tab === 'online'} onclick={() => { ui.hub = 'friends'; if (ui.mode === 'add') ui.mode = 'friends'; ui.friendsTab = 'online'; }}>{t('Online')}</button>
+      <button type="button" class:on={!adding && tab === 'pending'} onclick={() => { ui.hub = 'friends'; if (ui.mode === 'add') ui.mode = 'friends'; ui.friendsTab = 'pending'; }}>
         {t('Pending')}
         {#if ui.incoming.length}<em>{ui.incoming.length > 99 ? '99+' : ui.incoming.length}</em>{/if}
       </button>
-      <button type="button" class:on={!adding && tab === 'blocked'} onclick={() => { ui.mode = 'friends'; ui.friendsTab = 'blocked'; }}>{t('Blocked')}</button>
+      <button type="button" class:on={!adding && tab === 'blocked'} onclick={() => { ui.hub = 'friends'; if (ui.mode === 'add') ui.mode = 'friends'; ui.friendsTab = 'blocked'; }}>{t('Blocked')}</button>
     </nav>
     <button type="button" class="hub-create pal-add-btn" class:on={adding} onclick={showAddFriend}><UserPlus size={16} /> {t('Add friend')}</button>
   </header>

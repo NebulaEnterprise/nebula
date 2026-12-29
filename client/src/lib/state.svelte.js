@@ -29,6 +29,7 @@ export const ui = $state({
   pending: null,
   pendingVault: null,
   mode: 'friends',
+  hub: '',
   friendsTab: 'all',
   friends: [],
   incoming: [],
@@ -688,6 +689,7 @@ function resetSession() {
   ui.voiceRooms = {};
   ui.activity = { servers: {}, channels: {}, dms: {} };
   ui.mode = 'friends';
+  ui.hub = '';
   ui.chatLoading = true;
 }
 
@@ -1339,45 +1341,30 @@ function latestOpenDm() {
 }
 
 export function showFriends(tab) {
+  rememberInbox();
   const next = tab || ui.friendsTab || 'all';
   const friendsTab = next === 'suggested' ? 'all' : next;
-  if (ui.mode === 'friends' || ui.mode === 'add') {
-    ui.mode = 'friends';
-    ui.friendsTab = friendsTab;
-    phoneChat();
-    return;
-  }
-  rememberInbox();
-  const entering = !onDmSide();
-  leaveChat();
-  ui.readHold = '';
-  ui.mode = 'friends';
   ui.friendsTab = friendsTab;
-  ui.dmUser = null;
-  ui.group = null;
-  ui.thread = null;
+  ui.hub = 'friends';
   ui.dock = '';
   ui.menuOpen = false;
-  if (entering) applyTheme();
-  if (entering || !(ui.friends || []).length) loadFriends();
-  if (entering || !(ui.dms || []).length) loadDms();
-  if (entering) {
-    loadGroups();
-    refreshVoiceList();
-  }
+  if (ui.mode === 'add') ui.mode = 'friends';
   phoneChat();
+  if (!(ui.friends || []).length) loadFriends();
 }
 
 export function showMessages() {
-  if (ui.mode === 'dm' || ui.mode === 'group' || ui.mode === 'messages') {
+  if (!ui.hub && (ui.mode === 'dm' || ui.mode === 'group' || ui.mode === 'messages')) {
     phoneBrowse();
     return;
   }
-  leaveChat();
-  ui.readHold = '';
-  ui.thread = null;
+  ui.hub = '';
   ui.dock = '';
   ui.menuOpen = false;
+  if (ui.mode === 'dm' || ui.mode === 'group') {
+    phoneChat();
+    return;
+  }
   if (!onDmSide()) applyTheme();
   if (lastInbox.kind === 'dm' && lastInbox.dmUser) {
     openDm(lastInbox.dmUser);
@@ -1392,58 +1379,35 @@ export function showMessages() {
     openDm(dm.other);
     return;
   }
+  if (ui.mode === 'chat' || ui.mode === 'thread') {
+    phoneChat();
+    return;
+  }
   ui.mode = 'messages';
-  ui.dmUser = null;
-  ui.group = null;
   phoneBrowse();
 }
 
 export function showServers() {
   rememberInbox();
-  const entering = !onDmSide();
-  leaveChat();
-  ui.readHold = '';
-  ui.mode = 'servers';
-  ui.dmUser = null;
-  ui.group = null;
-  ui.thread = null;
+  ui.hub = 'servers';
   ui.dock = '';
   ui.menuOpen = false;
-  if (entering) applyTheme();
   phoneChat();
 }
 
 export function showDiscover() {
   rememberInbox();
-  const entering = !onDmSide();
-  leaveChat();
-  ui.readHold = '';
-  ui.mode = 'discover';
-  ui.dmUser = null;
-  ui.group = null;
-  ui.thread = null;
+  ui.hub = 'discover';
   ui.dock = '';
   ui.menuOpen = false;
-  if (entering) applyTheme();
   phoneChat();
 }
 
 export function showAddFriend() {
-  if (ui.mode === 'add') {
-    phoneChat();
-    return;
-  }
   rememberInbox();
-  const entering = !onDmSide();
-  leaveChat();
-  ui.mode = 'add';
-  ui.dmUser = null;
-  if (entering) {
-    applyTheme();
-    loadDms();
-    loadGroups();
-    refreshVoiceList();
-  }
+  ui.hub = 'add';
+  ui.menuOpen = false;
+  if (ui.mode === 'friends') ui.mode = 'add';
   phoneChat();
 }
 
@@ -1533,6 +1497,7 @@ export function gateCall(person) {
 
 export async function openDm(user) {
   if (!user || !user.id) return;
+  ui.hub = '';
   phoneChat();
   pinOpenedDm(user);
   const same = ui.mode === 'dm' && ui.dmUser && user && String(ui.dmUser.id) === String(user.id);
@@ -1575,8 +1540,9 @@ export async function openDm(user) {
 }
 
 export async function openGroup(group) {
-  phoneChat();
   if (!group || !group.id) return;
+  ui.hub = '';
+  phoneChat();
   const same = ui.mode === 'group' && ui.group && String(ui.group.id) === String(group.id);
   if (same) return;
   const entering = !onDmSide();
@@ -1608,6 +1574,7 @@ export async function openGroup(group) {
 
 export async function openThread(thread) {
   if (!thread || !thread.id) return;
+  ui.hub = '';
   phoneChat();
   const prev = currentRoom();
   const same = ui.mode === 'thread' && ui.thread && String(ui.thread.id) === String(thread.id);
@@ -1629,6 +1596,7 @@ export async function leaveThread() {
   const prev = currentRoom();
   stopTyping();
   stashRoom(prev);
+  ui.hub = '';
   ui.mode = 'chat';
   ui.thread = null;
   ui.dock = '';
@@ -1684,6 +1652,7 @@ export async function openServer(id, opts = {}) {
   if (ui.mode === 'chat') snapServer(fromServer);
   if (leavingRoom) stashRoom(prev);
   if (id) ui.serverId = id;
+  ui.hub = '';
   ui.mode = 'chat';
   if (!opts.keepDialog) phoneBrowse();
   ui.dmUser = null;
@@ -2052,11 +2021,15 @@ export async function openVoiceRoom(voiceChannel) {
   if (!room) throw new Error('Could not open that voice chat');
   ui.voiceStage = { id: voiceChannel.id, name: voiceChannel.name };
   ui.streamUi = { ...(ui.streamUi || {}), view: 'auto', hideChat: false };
-  if (room.id === ui.channelId && ui.mode === 'chat') return;
+  if (room.id === ui.channelId && ui.mode === 'chat') {
+    ui.hub = '';
+    return;
+  }
   stopTyping();
   const prev = currentRoom();
   if (ui.mode === 'chat') snapServer(ui.serverId);
   stashRoom(prev);
+  ui.hub = '';
   ui.mode = 'chat';
   ui.dmUser = null;
   ui.channelId = room.id;
@@ -2072,6 +2045,7 @@ export async function openVoiceRoom(voiceChannel) {
 
 export function pickChannel(ch) {
   if (!ch || ch.type !== 'text') return;
+  ui.hub = '';
   ui.voiceStage = null;
   phoneChat();
   if (ch.id === ui.channelId && ui.mode === 'chat') return;

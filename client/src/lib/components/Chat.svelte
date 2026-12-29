@@ -247,7 +247,8 @@
           : 'ch:' + (ui.channelId || '')
   );
   const muted = $derived(roomMuted(muteKey));
-  const statusLabel = $derived(seenPhrase(ui.dmUser, nowClock.t));
+  const screenTick = $derived(ui.hub ? 0 : nowClock.t);
+  const statusLabel = $derived(seenPhrase(ui.dmUser, screenTick));
   const titleName = $derived(
     ui.mode === 'dm' ? (ui.dmUser?.displayName || ui.dmUser?.username || 'Message')
       : ui.mode === 'group' ? (ui.group?.name || 'Group')
@@ -1109,6 +1110,7 @@
   let behind = $state(false);
 
   function chatOnScreen() {
+    if (ui.hub) return false;
     if (typeof window === 'undefined') return true;
     if (!window.matchMedia('(max-width: 900px)').matches) return true;
     return ui.phone === 'chat';
@@ -1323,7 +1325,7 @@
   function callFace(msg) {
     if (!msg || msg.kind !== 'call') return '';
     const token = msg.callToken || '';
-    const age = nowClock.t - Date.parse(msg.createdAt || '');
+    const age = screenTick - Date.parse(msg.createdAt || '');
     if (token === 'missed' || msg.callMissed || (token === 'ring' && age > 30000)) return 'missed';
     if (token === 'declined' || msg.callDeclined) return 'declined';
     if (Number(msg.callSeconds) > 0) return 'done';
@@ -1716,7 +1718,7 @@
       {:else if typingPhrase.kind}
         <span class="status-word typing">{typingPhrase.kind === 'one' ? typingPhrase.names[0] + ' is typing...' : 'Several people are typing...'}</span>
       {:else}
-        <span class="status-word" class:live={countsAsOnline(ui.dmUser, nowClock.t)}>{statusLabel}</span>
+        <span class="status-word" class:live={countsAsOnline(ui.dmUser, screenTick)}>{statusLabel}</span>
       {/if}
     </div>
   {:else if ui.mode === 'group'}

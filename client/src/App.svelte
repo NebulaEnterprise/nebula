@@ -30,6 +30,20 @@
   import { profileNameFromPath } from './lib/format.js';
   import { authPageFromPath, claimDirectLink } from './lib/site.js';
 
+  const paneFriends = $derived(ui.hub === 'friends' || ui.hub === 'add' || (!ui.hub && (ui.mode === 'friends' || ui.mode === 'add')));
+  const paneServers = $derived(ui.hub === 'servers' || (!ui.hub && ui.mode === 'servers'));
+  const paneDiscover = $derived(ui.hub === 'discover' || (!ui.hub && ui.mode === 'discover'));
+  const panePick = $derived(!ui.hub && ui.mode === 'messages');
+  const paneChat = $derived(!ui.hub && (ui.mode === 'dm' || ui.mode === 'group' || ui.mode === 'chat' || ui.mode === 'thread'));
+  let seenFriends = $state(true);
+  let seenServers = $state(false);
+  let seenDiscover = $state(false);
+  let seenChat = $state(false);
+  $effect(() => { if (paneFriends) seenFriends = true; });
+  $effect(() => { if (paneServers) seenServers = true; });
+  $effect(() => { if (paneDiscover) seenDiscover = true; });
+  $effect(() => { if (paneChat) seenChat = true; });
+
   claimDirectLink();
   if (typeof location !== 'undefined') {
     const opened = authPageFromPath(location.pathname);
@@ -461,30 +475,34 @@
     <Home />
   {/if}
 {:else}
-  <div class="shell" class:directory={ui.mode === 'friends' || ui.mode === 'add' || ui.mode === 'servers' || ui.mode === 'discover'} class:phone-browse={ui.phone === 'browse'} class:phone-chat={ui.phone === 'chat'} class:phone-people={ui.phone === 'people'}>
+  <div class="shell" class:directory={paneFriends || paneServers || paneDiscover || panePick} class:phone-browse={ui.phone === 'browse'} class:phone-chat={ui.phone === 'chat'} class:phone-people={ui.phone === 'people'}>
     <Rail />
     <Sidebar />
     <main class="main">
-      {#if ui.mode === 'friends' || ui.mode === 'add'}
-        <Friends />
-      {:else if ui.mode === 'servers'}
-        <ServersHome />
-      {:else if ui.mode === 'discover'}
-        <Discover />
-      {:else if ui.mode === 'messages'}
+      {#if seenFriends}
+        <div class="main-pane" hidden={!paneFriends}><Friends /></div>
+      {/if}
+      {#if seenServers}
+        <div class="main-pane" hidden={!paneServers}><ServersHome /></div>
+      {/if}
+      {#if seenDiscover}
+        <div class="main-pane" hidden={!paneDiscover}><Discover /></div>
+      {/if}
+      {#if panePick}
         <div class="pick-chat">
           <strong>Pick a conversation</strong>
           <p>Choose someone from Messages, or add a friend and say hi.</p>
         </div>
-      {:else}
-        <Chat />
+      {/if}
+      {#if seenChat}
+        <div class="main-pane" hidden={!paneChat}><Chat /></div>
       {/if}
     </main>
-    {#if (ui.mode === 'chat' || ui.mode === 'thread') && ui.showMembers !== false && ui.seeMembers !== false}
+    {#if paneChat && (ui.mode === 'chat' || ui.mode === 'thread') && ui.showMembers !== false && ui.seeMembers !== false}
       <Members />
     {/if}
   </div>
-  {#if ui.voice && (ui.mode === 'discover' || ui.mode === 'servers' || ui.mode === 'friends' || ui.mode === 'add' || ui.mode === 'messages')}
+  {#if ui.voice && (ui.hub || paneFriends || paneServers || paneDiscover || panePick)}
     <CallBar />
   {/if}
   <Quick />

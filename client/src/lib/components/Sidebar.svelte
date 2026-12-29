@@ -119,6 +119,7 @@
   }
 
   let listTab = $state('all');
+  const sideChannels = $derived(!ui.hub && ui.mode === 'chat');
 
   const pinSet = $derived.by(() => {
     ui.pinTick;
@@ -328,8 +329,8 @@
   }
 </script>
 
-<aside class="side" class:inbox-side={ui.mode !== 'chat'}>
-  {#if ui.mode === 'chat'}
+<aside class="side" class:inbox-side={!sideChannels}>
+  <div class="side-pane" hidden={!sideChannels}>
     <button class="side-head title" class:open={ui.menuOpen} onclick={() => (ui.menuOpen = !ui.menuOpen)} oncontextmenu={(e) => openIdMenu(e, [{ label: 'Server ID', value: ui.serverId }])}>
       <span>{ui.serverMeta?.name || 'Server'}</span>
       {#if serverMuted()}<em class="muted-pill">Muted</em>{/if}
@@ -442,7 +443,8 @@
         </div>
       {/each}
     </div>
-  {:else}
+  </div>
+  <div class="side-pane" hidden={sideChannels}>
     <div class="inbox-head">
       <span>{t('Messages')}</span>
       <button type="button" title="New group" onclick={() => (ui.dialog = { kind: 'group' })}><UserPlus size={16} /></button>
@@ -518,6 +520,6 @@
         </div>
       {/if}
     </div>
-  {/if}
+  </div>
 
 </aside>

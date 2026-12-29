@@ -29,10 +29,10 @@
     };
   });
 
-  const onMessages = $derived(ui.mode === 'dm' || ui.mode === 'group' || ui.mode === 'messages');
-  const onPeople = $derived(ui.mode === 'friends' || ui.mode === 'add');
-  const onServers = $derived(ui.mode === 'servers' || ui.mode === 'chat' || ui.mode === 'thread');
-  const onDiscover = $derived(ui.mode === 'discover');
+  const onMessages = $derived(!ui.hub && (ui.mode === 'dm' || ui.mode === 'group' || ui.mode === 'messages'));
+  const onPeople = $derived(ui.hub === 'friends' || ui.hub === 'add' || (!ui.hub && (ui.mode === 'friends' || ui.mode === 'add')));
+  const onServers = $derived(ui.hub === 'servers' || (!ui.hub && (ui.mode === 'servers' || ui.mode === 'chat' || ui.mode === 'thread')));
+  const onDiscover = $derived(ui.hub === 'discover' || (!ui.hub && ui.mode === 'discover'));
   const chatUnread = $derived(Object.entries(ui.activity.dms || {}).reduce((sum, [id, row]) => {
     if (ui.mode === 'dm' && String(ui.dmUser?.id || '') === String(id)) return sum;
     if (ui.quickOpen && String(ui.quickUser?.id || '') === String(id)) return sum;
@@ -136,7 +136,7 @@
   function servers() {
     ui.menuOpen = false;
     closeAccount();
-    if (ui.mode === 'servers') {
+    if (ui.hub === 'servers' || ui.mode === 'servers') {
       phoneBrowse();
       return;
     }
