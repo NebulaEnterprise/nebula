@@ -3,7 +3,7 @@
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
   import NameExtras from './NameExtras.svelte';
-  import { ui, showFriends, showMessages, showServers, showDiscover, openDm, phoneBrowse, logout, savedAccounts, switchAccount, addAccount, saveBio, saveStatus, toast } from '../state.svelte.js';
+  import { ui, showFriends, showMessages, showServers, showDiscover, phoneBrowse, logout, savedAccounts, switchAccount, addAccount, saveBio, saveStatus, toast } from '../state.svelte.js';
   import { t } from '../i18n.svelte.js';
 
   const STATUSES = [
@@ -117,22 +117,10 @@
     addAccount();
   }
 
-  function latestDm() {
-    return [...(ui.dms || [])]
-      .filter((dm) => dm.other)
-      .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0))[0];
-  }
-
   function messages() {
     ui.menuOpen = false;
     closeAccount();
-    if (onMessages) {
-      phoneBrowse();
-      return;
-    }
-    const dm = latestDm();
-    if (dm?.other) openDm(dm.other);
-    else showMessages();
+    showMessages();
   }
 
   function people() {

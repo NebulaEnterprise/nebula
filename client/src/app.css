@@ -443,6 +443,7 @@ html.mac-frame .rail-menu { left: 76px; }
   content: ""; position: absolute; left: 8px; right: 8px; bottom: -7px;
   height: 2px; border-radius: 2px; background: var(--brand);
 }
+.side.inbox-side .dm-item[hidden] { display: none !important; }
 .inbox-recent {
   margin: 2px 16px 6px; color: var(--muted);
   font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;

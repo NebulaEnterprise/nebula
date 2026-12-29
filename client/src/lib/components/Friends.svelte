@@ -2,7 +2,7 @@
   import { Check, ChevronLeft, Gamepad2, MessageSquare, MoreHorizontal, Search, UserPlus, Users, X } from '@lucide/svelte';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
-  import { ui, nowClock, showFriends, showAddFriend, openDm, openPopout, friendAct, toast, relation } from '../state.svelte.js';
+  import { ui, nowClock, showAddFriend, openDm, openPopout, friendAct, toast, relation } from '../state.svelte.js';
   import { seenPhrase, countsAsOnline, presenceDot } from '../seen.js';
   import { playingName } from '../format.js';
   import { api } from '../api.js';
@@ -178,13 +178,13 @@
     <button type="button" class="phone-back" title="Back" onclick={() => (ui.phone = 'browse')}><ChevronLeft size={22} /></button>
     <h1><Users size={18} /> {t('Friends')}</h1>
     <nav class="pal-tabs" aria-label="Friends tabs">
-      <button type="button" class:on={!adding && tab === 'all'} onclick={() => showFriends('all')}>All</button>
-      <button type="button" class:on={!adding && tab === 'online'} onclick={() => showFriends('online')}>{t('Online')}</button>
-      <button type="button" class:on={!adding && tab === 'pending'} onclick={() => showFriends('pending')}>
+      <button type="button" class:on={!adding && tab === 'all'} onclick={() => { ui.mode = 'friends'; ui.friendsTab = 'all'; }}>All</button>
+      <button type="button" class:on={!adding && tab === 'online'} onclick={() => { ui.mode = 'friends'; ui.friendsTab = 'online'; }}>{t('Online')}</button>
+      <button type="button" class:on={!adding && tab === 'pending'} onclick={() => { ui.mode = 'friends'; ui.friendsTab = 'pending'; }}>
         {t('Pending')}
         {#if ui.incoming.length}<em>{ui.incoming.length > 99 ? '99+' : ui.incoming.length}</em>{/if}
       </button>
-      <button type="button" class:on={!adding && tab === 'blocked'} onclick={() => showFriends('blocked')}>{t('Blocked')}</button>
+      <button type="button" class:on={!adding && tab === 'blocked'} onclick={() => { ui.mode = 'friends'; ui.friendsTab = 'blocked'; }}>{t('Blocked')}</button>
     </nav>
     <button type="button" class="hub-create pal-add-btn" class:on={adding} onclick={showAddFriend}><UserPlus size={16} /> {t('Add friend')}</button>
   </header>

@@ -1322,21 +1322,45 @@ function refreshVoiceList() {
   import('./voice.js').then((mod) => mod.refreshVoiceRooms()).catch(() => {});
 }
 
+let lastInbox = { kind: '', dmUser: null, group: null };
+
+function rememberInbox() {
+  const room = currentRoom();
+  if (room) stashRoom(room);
+  if (ui.mode === 'dm' && ui.dmUser) lastInbox = { kind: 'dm', dmUser: ui.dmUser, group: null };
+  else if (ui.mode === 'group' && ui.group) lastInbox = { kind: 'group', dmUser: null, group: ui.group };
+  else if (ui.mode === 'messages') lastInbox = { kind: 'messages', dmUser: null, group: null };
+}
+
+function latestOpenDm() {
+  return [...(ui.dms || [])]
+    .filter((dm) => dm.other && !chatClosed('dm:' + dm.other.id, dm.lastId))
+    .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0))[0];
+}
+
 export function showFriends(tab) {
+  const next = tab || ui.friendsTab || 'all';
+  const friendsTab = next === 'suggested' ? 'all' : next;
+  if (ui.mode === 'friends' || ui.mode === 'add') {
+    ui.mode = 'friends';
+    ui.friendsTab = friendsTab;
+    phoneChat();
+    return;
+  }
+  rememberInbox();
   const entering = !onDmSide();
   leaveChat();
   ui.readHold = '';
   ui.mode = 'friends';
-  const next = tab || ui.friendsTab || 'all';
-  ui.friendsTab = next === 'suggested' ? 'all' : next;
+  ui.friendsTab = friendsTab;
   ui.dmUser = null;
   ui.group = null;
   ui.thread = null;
   ui.dock = '';
   ui.menuOpen = false;
-  applyTheme();
-  loadFriends();
-  loadDms();
+  if (entering) applyTheme();
+  if (entering || !(ui.friends || []).length) loadFriends();
+  if (entering || !(ui.dms || []).length) loadDms();
   if (entering) {
     loadGroups();
     refreshVoiceList();
@@ -1345,19 +1369,38 @@ export function showFriends(tab) {
 }
 
 export function showMessages() {
+  if (ui.mode === 'dm' || ui.mode === 'group' || ui.mode === 'messages') {
+    phoneBrowse();
+    return;
+  }
   leaveChat();
   ui.readHold = '';
-  ui.mode = 'messages';
-  ui.dmUser = null;
-  ui.group = null;
   ui.thread = null;
   ui.dock = '';
   ui.menuOpen = false;
-  applyTheme();
+  if (!onDmSide()) applyTheme();
+  if (lastInbox.kind === 'dm' && lastInbox.dmUser) {
+    openDm(lastInbox.dmUser);
+    return;
+  }
+  if (lastInbox.kind === 'group' && lastInbox.group) {
+    openGroup(lastInbox.group);
+    return;
+  }
+  const dm = latestOpenDm();
+  if (dm?.other) {
+    openDm(dm.other);
+    return;
+  }
+  ui.mode = 'messages';
+  ui.dmUser = null;
+  ui.group = null;
   phoneBrowse();
 }
 
 export function showServers() {
+  rememberInbox();
+  const entering = !onDmSide();
   leaveChat();
   ui.readHold = '';
   ui.mode = 'servers';
@@ -1366,11 +1409,13 @@ export function showServers() {
   ui.thread = null;
   ui.dock = '';
   ui.menuOpen = false;
-  applyTheme();
+  if (entering) applyTheme();
   phoneChat();
 }
 
 export function showDiscover() {
+  rememberInbox();
+  const entering = !onDmSide();
   leaveChat();
   ui.readHold = '';
   ui.mode = 'discover';
@@ -1379,17 +1424,22 @@ export function showDiscover() {
   ui.thread = null;
   ui.dock = '';
   ui.menuOpen = false;
-  applyTheme();
+  if (entering) applyTheme();
   phoneChat();
 }
 
 export function showAddFriend() {
+  if (ui.mode === 'add') {
+    phoneChat();
+    return;
+  }
+  rememberInbox();
   const entering = !onDmSide();
   leaveChat();
   ui.mode = 'add';
   ui.dmUser = null;
-  applyTheme();
   if (entering) {
+    applyTheme();
     loadDms();
     loadGroups();
     refreshVoiceList();
@@ -1485,42 +1535,38 @@ export async function openDm(user) {
   if (!user || !user.id) return;
   phoneChat();
   pinOpenedDm(user);
+  const same = ui.mode === 'dm' && ui.dmUser && user && String(ui.dmUser.id) === String(user.id);
+  if (same) return;
   const entering = !onDmSide();
   ui.readHold = '';
   const prev = currentRoom();
-  const same = ui.mode === 'dm' && ui.dmUser && user && String(ui.dmUser.id) === String(user.id);
-  if (!same) stopTyping();
+  stopTyping();
   parkStream();
   ui.mode = 'dm';
   ui.dmUser = user ? { ...user, nick: '' } : user;
   ui.streamUi = { ...(ui.streamUi || {}), hideChat: false, view: ui.streamUi?.view === 'mini' ? 'mini' : 'wide' };
   const wide = typeof window !== 'undefined' && window.matchMedia('(min-width: 901px)').matches;
   ui.dock = wide ? 'profile' : '';
-  if (user && user.id) {
-    loadProfile(user.id).then((fresh) => {
-      if (fresh && ui.dmUser && String(ui.dmUser.id) === String(fresh.id)) ui.dmUser = withBotLook({ ...ui.dmUser, ...fresh, nick: '' });
-    }).catch(() => {});
-  }
+  loadProfile(user.id).then((fresh) => {
+    if (fresh && ui.dmUser && String(ui.dmUser.id) === String(fresh.id)) ui.dmUser = withBotLook({ ...ui.dmUser, ...fresh, nick: '' });
+  }).catch(() => {});
   ui.group = null;
   ui.thread = null;
-  if (user && user.id) revealChat('dm:' + user.id);
-  if (user && user.id) clearDmUnread(user.id);
+  revealChat('dm:' + user.id);
+  clearDmUnread(user.id);
   ui.menuOpen = false;
   ui.picker = '';
   ui.popout = null;
   ui.reply = null;
   ui.editing = null;
-  applyTheme();
-  if (!same) {
-    if (prev.startsWith('ch:')) snapServer(ui.serverId);
-    stashRoom(prev);
-    const roomKey = user && user.id ? 'dm:' + user.id : '';
-    if (roomKey) warmDm(user.id);
-    showCached(roomKey);
-    await paintReady(roomKey);
-  }
+  if (entering) applyTheme();
+  if (prev.startsWith('ch:')) snapServer(ui.serverId);
+  stashRoom(prev);
+  const roomKey = 'dm:' + user.id;
+  warmDm(user.id);
+  showCached(roomKey);
   dropLive();
-  await loadMessages();
+  loadMessages();
   if (entering) {
     loadDms();
     loadGroups();
@@ -1531,11 +1577,12 @@ export async function openDm(user) {
 export async function openGroup(group) {
   phoneChat();
   if (!group || !group.id) return;
+  const same = ui.mode === 'group' && ui.group && String(ui.group.id) === String(group.id);
+  if (same) return;
   const entering = !onDmSide();
   ui.readHold = '';
   const prev = currentRoom();
-  const same = ui.mode === 'group' && ui.group && String(ui.group.id) === String(group.id);
-  if (!same) stopTyping();
+  stopTyping();
   parkStream();
   ui.mode = 'group';
   ui.group = group;
@@ -1547,13 +1594,11 @@ export async function openGroup(group) {
   ui.menuOpen = false;
   ui.reply = null;
   ui.editing = null;
-  applyTheme();
-  if (!same) {
-    stashRoom(prev);
-    showCached('group:' + group.id);
-  }
+  if (entering) applyTheme();
+  stashRoom(prev);
+  showCached('group:' + group.id);
   dropLive();
-  await loadMessages();
+  loadMessages();
   if (entering) {
     loadGroups();
     loadDms();
