@@ -65,16 +65,16 @@
 <div class="inbox-pop" class:inbox-page={embedded} class:inbox-panel={panel} class:inbox-rail={!embedded && !panel} onclick={(e) => e.stopPropagation()}>
   {#if !panel}
   <div class="inbox-h">
-    <strong><Inbox size={16} /> Inbox</strong>
+    <strong>{#if embedded}<Inbox size={16} /> {/if}Inbox</strong>
     {#if !embedded}
       <button type="button" class="rail-account-chev" title="Close" onclick={() => (ui.inboxOpen = false)}><ChevronDown size={18} /></button>
     {/if}
   </div>
   {/if}
-  <div class="inbox-tabs">
-    <button type="button" class:on={tab === 'you'} onclick={() => (tab = 'you')}>For you {#if ui.incoming.length || (ui.missedCalls || []).length}<em>{count(ui.incoming.length + (ui.missedCalls || []).length)}</em>{/if}</button>
-    <button type="button" class:on={tab === 'mentions'} onclick={() => (tab = 'mentions')}>Mentions {#if mentionCount}<em>{count(mentionCount)}</em>{/if}</button>
-    <button type="button" class:on={tab === 'unreads'} onclick={() => (tab = 'unreads')}>Unreads {#if unreadCount}<em>{count(unreadCount)}</em>{/if}</button>
+  <div class="inbox-tabs" role="tablist" aria-label="Inbox">
+    <button type="button" role="tab" aria-selected={tab === 'you'} class:on={tab === 'you'} onclick={() => (tab = 'you')}>For you {#if ui.incoming.length || (ui.missedCalls || []).length}<em>{count(ui.incoming.length + (ui.missedCalls || []).length)}</em>{/if}</button>
+    <button type="button" role="tab" aria-selected={tab === 'mentions'} class:on={tab === 'mentions'} onclick={() => (tab = 'mentions')}>Mentions {#if mentionCount}<em>{count(mentionCount)}</em>{/if}</button>
+    <button type="button" role="tab" aria-selected={tab === 'unreads'} class:on={tab === 'unreads'} onclick={() => (tab = 'unreads')}>Unreads {#if unreadCount}<em>{count(unreadCount)}</em>{/if}</button>
   </div>
   <button type="button" class="inbox-read" onclick={markAllRead}><Check size={14} /> Mark all read</button>
   <div class="inbox-body">

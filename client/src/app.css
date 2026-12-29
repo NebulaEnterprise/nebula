@@ -6178,20 +6178,26 @@ html:not(.app-blur) .inbox-pop.inbox-rail {
   background: rgb(14 6 28 / var(--panel-alpha, 0.84));
   border: 1px solid rgba(198, 146, 255, 0.72);
 }
-.inbox-rail .inbox-h { padding: 2px 4px 6px; }
-.inbox-rail .inbox-h strong { font-size: 16px; font-weight: 750; }
+.inbox-rail .inbox-h { padding: 4px 4px 8px; }
+.inbox-rail .inbox-h strong { font-size: 18px; font-weight: 750; letter-spacing: -0.01em; }
 .inbox-rail .inbox-tabs {
-  display: flex; flex-direction: column; gap: 2px; padding: 0; margin: 2px 0 0;
+  display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 2px;
+  margin: 0 0 8px; padding: 0 2px 8px; border-bottom: 1px solid var(--line);
 }
 .inbox-rail .inbox-tabs button {
-  width: 100%; justify-content: flex-start; padding: 8px 10px; border-radius: 12px;
-  color: #f4f0ff; font-weight: 650; font-size: 14px;
+  position: relative; width: auto; flex: 1; justify-content: center;
+  padding: 6px 4px; border-radius: 0; background: none;
+  color: var(--muted); font-weight: 650; font-size: 13px; white-space: nowrap;
 }
-.inbox-rail .inbox-tabs button.on,
-.inbox-rail .inbox-tabs button:hover { background: rgba(255, 255, 255, 0.06); color: #fff; }
+.inbox-rail .inbox-tabs button.on { background: none; color: #fff; }
+.inbox-rail .inbox-tabs button.on::after {
+  content: ""; position: absolute; left: 6px; right: 6px; bottom: -9px;
+  height: 2px; border-radius: 2px; background: var(--brand);
+}
+.inbox-rail .inbox-tabs button:hover { background: none; color: #fff; }
 .inbox-rail .inbox-read {
-  margin: 8px 0 6px; padding: 8px 10px; border-radius: 12px; width: 100%;
-  color: #d7b4ff; font-size: 13px; font-weight: 650; text-align: left;
+  margin: 0 0 8px; padding: 6px 8px; border-radius: 10px; width: auto; align-self: flex-start;
+  color: #d7b4ff; font-size: 12px; font-weight: 650; text-align: left;
 }
 .inbox-rail .inbox-read:hover { background: rgba(255, 255, 255, 0.06); }
 .inbox-rail .inbox-body { padding: 0; flex: 1; min-height: 0; }
