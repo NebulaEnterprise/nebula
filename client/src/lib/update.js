@@ -53,8 +53,7 @@ function reloadFresh() {
   try { sessionStorage.setItem('nebula-quiet-reload', '1'); } catch (_) {}
   const desk = typeof window !== 'undefined' ? window.nebulaDesktop : null;
   if (desk && typeof desk.reloadSite === 'function') {
-    desk.reloadSite();
-    return;
+    try { desk.reloadSite(); } catch (_) {}
   }
   const next = new URL(location.href);
   next.searchParams.set('_nebula', String(Date.now()));
