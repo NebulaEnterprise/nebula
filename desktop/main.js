@@ -650,8 +650,14 @@ function createWindow() {
     watchBoot();
     recoverIfBlank().catch(() => {});
   });
-  mainWindow.on('hide', markAway);
-  mainWindow.on('minimize', markAway);
+  mainWindow.on('hide', () => {
+    markAway();
+    applyPendingUpdate();
+  });
+  mainWindow.on('minimize', () => {
+    markAway();
+    applyPendingUpdate();
+  });
   mainWindow.on('restore', () => {
     wakeRenderer('restore').catch(() => {});
   });
@@ -823,7 +829,11 @@ ipcMain.handle('open-image', async (_event, payload) => {
   return !opened;
 });
 
-async function reloadFromPage() {
+async function reloadFromPage(force) {
+  if (!force && !windowAway()) {
+    pendingUpdate = true;
+    return;
+  }
   bootTries = 0;
   recovering = false;
   blankSince = 0;
@@ -832,12 +842,17 @@ async function reloadFromPage() {
   await openFresh(true);
 }
 
+function applyPendingUpdate() {
+  if (!pendingUpdate) return;
+  reloadFromPage(false).catch(() => {});
+}
+
 ipcMain.on('renderer-pulse', () => {
   lastPulse = Date.now();
   hungAt = 0;
 });
-ipcMain.on('retry', () => { reloadFromPage().catch(() => {}); });
-ipcMain.on('reload-site', () => { reloadFromPage().catch(() => {}); });
+ipcMain.on('retry', () => { reloadFromPage(true).catch(() => {}); });
+ipcMain.on('reload-site', () => { reloadFromPage(false).catch(() => {}); });
 ipcMain.on('win-min', () => { if (mainWindow) mainWindow.minimize(); });
 ipcMain.on('win-max', () => {
   if (!mainWindow) return;

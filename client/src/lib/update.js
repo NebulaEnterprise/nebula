@@ -1,4 +1,3 @@
-import { ui } from './state.svelte.js';
 import { onGateway } from './gateway.js';
 
 const TUNNEL = {
@@ -7,6 +6,11 @@ const TUNNEL = {
 };
 
 let reloading = false;
+let waiting = false;
+
+function pageHidden() {
+  return typeof document !== 'undefined' && document.hidden;
+}
 
 function stampFrom(value) {
   const found = [...String(value || '').matchAll(/assets\/index-[A-Za-z0-9_-]+\.(?:js|css)/g)].map((match) => match[0]);
@@ -38,8 +42,12 @@ async function filesReady(stamp) {
 
 function reloadFresh() {
   if (reloading) return;
+  if (!pageHidden()) {
+    waiting = true;
+    return;
+  }
   reloading = true;
-  ui.link = 'updating';
+  waiting = false;
   const desk = typeof window !== 'undefined' ? window.nebulaDesktop : null;
   if (desk && typeof desk.reloadSite === 'function') {
     desk.reloadSite();
@@ -47,7 +55,7 @@ function reloadFresh() {
   }
   const next = new URL(location.href);
   next.searchParams.set('_nebula', String(Date.now()));
-  setTimeout(() => location.replace(next.href), 200);
+  location.replace(next.href);
 }
 
 async function check() {
@@ -67,6 +75,7 @@ async function check() {
   const published = stampFrom(html);
   if (!published || published === mine) return;
   if (!(await filesReady(published))) return;
+  waiting = true;
   reloadFresh();
 }
 
@@ -74,6 +83,11 @@ export function watchForUpdates() {
   const tick = () => { check(); };
   setTimeout(tick, 4000);
   setInterval(tick, 15000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) return;
+    if (waiting) reloadFresh();
+    else tick();
+  });
   onGateway((packet) => {
     const type = packet && packet.t;
     if (type === 'READY' || type === 'RESUMED' || type === 'RESYNC') tick();
