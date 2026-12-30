@@ -19,8 +19,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Caveat:wght@600&family=Fraunces:opsz,wght@9..144,650&family=JetBrains+Mono:wght@650&family=Nunito:wght@750&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <title>Nebula</title>
-    <script type="module" crossorigin src="./assets/index-bYe46cSu.js?v=467"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BA1NJD9v.css?v=467">
+    <script type="module" crossorigin src="./assets/index-CEPGH1Pu.js?v=468"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BA1NJD9v.css?v=468">
   </head>
   <body>
     <div id="app"></div>
@@ -89,6 +89,80 @@
           }
           showGiveUp();
         }, 2000);
+      })();
+      (function () {
+        var checking = false;
+        function stampFrom(value) {
+          var found = String(value || '').match(/assets\/index-[A-Za-z0-9_-]+\.(?:js|css)/g) || [];
+          var out = [];
+          found.forEach(function (file) { if (out.indexOf(file) === -1) out.push(file); });
+          return out.sort().join('|');
+        }
+        function mine() {
+          var files = [];
+          document.querySelectorAll('script[src],link[rel="stylesheet"]').forEach(function (node) {
+            files.push(node.getAttribute('src') || node.getAttribute('href') || '');
+          });
+          return stampFrom(files.join('\n'));
+        }
+        function apiBase() {
+          try {
+            var saved = localStorage.getItem('dc_backend');
+            if (saved && !/\.ngrok(-free)?\.(dev|app|io)$/i.test(new URL(saved).hostname)) return saved.replace(/\/$/, '');
+          } catch (err) {}
+          var port = location.port;
+          if (location.protocol !== 'file:' && (port === '3850' || port === '4178')) return location.origin;
+          return 'https://chat.nebulaapp.space';
+        }
+        function splash() {
+          if (document.querySelector('.boot')) return;
+          var el = document.createElement('div');
+          el.className = 'boot';
+          el.setAttribute('role', 'status');
+          el.innerHTML = '<div><img src="./logo.webp?v=3" alt=""><strong>Nebula</strong><i></i></div>';
+          document.body.appendChild(el);
+        }
+        function reloadNow() {
+          if (window.__nebulaUpdating) return;
+          window.__nebulaUpdating = true;
+          splash();
+          var url = new URL(location.href);
+          url.searchParams.set('boot', String(Date.now()));
+          setTimeout(function () { location.replace(url.toString()); }, 60);
+        }
+        async function filesReady(stamp) {
+          var files = String(stamp || '').split('|').filter(Boolean);
+          if (!files.length) return false;
+          for (var i = 0; i < files.length; i++) {
+            try {
+              var res = await fetch(new URL(files[i], document.baseURI).href, { cache: 'no-store' });
+              if (!res.ok) return false;
+            } catch (err) { return false; }
+          }
+          return true;
+        }
+        async function check() {
+          if (checking || window.__nebulaUpdating) return;
+          var current = mine();
+          if (!current) return;
+          checking = true;
+          try {
+            var stamp = '';
+            try {
+              var res = await fetch(apiBase() + '/api/build?t=' + Date.now(), { cache: 'no-store' });
+              if (res.ok) {
+                var data = await res.json();
+                stamp = stampFrom(data && data.stamp);
+              }
+            } catch (err) {}
+            if (stamp && stamp !== current && await filesReady(stamp)) reloadNow();
+          } finally {
+            checking = false;
+          }
+        }
+        setTimeout(check, 2000);
+        setInterval(check, 4000);
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
       })();
     </script>
   </body>

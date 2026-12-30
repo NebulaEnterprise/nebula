@@ -1,4 +1,5 @@
 import { onGateway } from './gateway.js';
+import { getApiBase } from './api.js';
 
 const TUNNEL = {
   'ngrok-skip-browser-warning': 'true',
@@ -47,37 +48,63 @@ async function publishedHtml() {
   return '';
 }
 
-function reloadFresh() {
-  if (reloading) return;
-  reloading = true;
-  try { sessionStorage.setItem('nebula-quiet-reload', '1'); } catch (_) {}
-  const desk = typeof window !== 'undefined' ? window.nebulaDesktop : null;
-  if (desk && typeof desk.reloadSite === 'function') {
-    try { desk.reloadSite(); } catch (_) {}
-  }
-  const next = new URL(location.href);
-  next.searchParams.set('_nebula', String(Date.now()));
-  location.replace(next.href);
+async function publishedStamp(hint) {
+  const hinted = stampFrom(hint || '');
+  if (hinted) return hinted;
+  try {
+    const url = getApiBase().replace(/\/$/, '') + '/api/build?t=' + Date.now();
+    const res = await fetch(url, { cache: 'no-store', headers: TUNNEL });
+    if (res.ok) {
+      const data = await res.json();
+      const stamp = stampFrom(data && data.stamp);
+      if (stamp) return stamp;
+    }
+  } catch (_) {}
+  return stampFrom(await publishedHtml());
 }
 
-async function check() {
-  if (reloading) return;
+function showBoot() {
+  if (typeof document === 'undefined') return;
+  if (document.querySelector('.boot')) return;
+  const el = document.createElement('div');
+  el.className = 'boot';
+  el.setAttribute('role', 'status');
+  el.setAttribute('aria-label', 'Nebula');
+  el.innerHTML = '<div><img src="./logo.webp?v=3" alt="" /><strong>Nebula</strong><i></i></div>';
+  document.body.appendChild(el);
+}
+
+function reloadFresh() {
+  if (reloading || (typeof window !== 'undefined' && window.__nebulaUpdating)) return;
+  reloading = true;
+  if (typeof window !== 'undefined') window.__nebulaUpdating = true;
+  showBoot();
+  const next = new URL(location.href);
+  next.searchParams.set('boot', String(Date.now()));
+  setTimeout(() => { location.replace(next.href); }, 60);
+}
+
+async function check(hint) {
+  if (reloading || (typeof window !== 'undefined' && window.__nebulaUpdating)) return;
   const mine = runningBuild();
   if (!mine) return;
-  const html = await publishedHtml();
-  const published = stampFrom(html);
+  const published = await publishedStamp(hint);
   if (!published || published === mine) return;
   if (!(await filesReady(published))) return;
   reloadFresh();
 }
 
 export function watchForUpdates() {
-  const tick = () => { check(); };
-  setTimeout(tick, 2500);
-  setInterval(tick, 10000);
-  document.addEventListener('visibilitychange', () => { tick(); });
+  const tick = (hint) => { check(hint); };
+  setTimeout(tick, 1500);
+  setInterval(tick, 4000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
   onGateway((packet) => {
     const type = packet && packet.t;
+    if (type === 'SITE') {
+      tick(packet.d && packet.d.stamp);
+      return;
+    }
     if (type === 'READY' || type === 'RESUMED' || type === 'RESYNC') tick();
   });
 }

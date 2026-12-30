@@ -4210,6 +4210,19 @@ function resolveFrontendDir() {
 }
 const FRONTEND_DIR = resolveFrontendDir();
 
+function siteBuild() {
+  const files = [path.join(FRONTEND_DIR, 'index.html'), path.join(__dirname, 'index.html')];
+  for (const file of files) {
+    try {
+      const html = fs.readFileSync(file, 'utf8');
+      const found = [...String(html).matchAll(/assets\/index-[A-Za-z0-9_-]+\.(?:js|css)/g)].map((row) => row[0]);
+      const stamp = [...new Set(found)].sort().join('|');
+      if (stamp) return stamp;
+    } catch (_) {}
+  }
+  return '';
+}
+
 const app = express();
 app.set('etag', false);
 app.use(cors({ maxAge: 7200 }));
@@ -4227,6 +4240,10 @@ app.use((req, res, next) => {
   next();
 });
 app.use(express.static(FRONTEND_DIR));
+
+app.get('/api/build', (req, res) => {
+  res.json({ ok: true, stamp: siteBuild() });
+});
 
 app.post('/api/auth/request-code', async (req, res) => {
   const { email, username, password } = req.body || {};
@@ -11121,6 +11138,7 @@ async function pullUpdates() {
     const serverChanged = files.some((file) => !siteFile(file));
     if (!serverChanged) {
       console.log('  Site files updated from GitHub. Open pages will refresh themselves.');
+      try { if (hub) hub.all('SITE', { stamp: siteBuild() }); } catch (_) {}
       return;
     }
     if (files.some((file) => file === 'package.json' || file === 'package-lock.json')) {

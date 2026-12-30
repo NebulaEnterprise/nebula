@@ -45,12 +45,6 @@
   $effect(() => { if (paneDiscover) seenDiscover = true; });
   $effect(() => { if (paneChat) seenChat = true; });
 
-  let quietReload = false;
-  try {
-    quietReload = sessionStorage.getItem('nebula-quiet-reload') === '1';
-    if (quietReload) sessionStorage.removeItem('nebula-quiet-reload');
-  } catch (_) {}
-
   claimDirectLink();
   if (typeof location !== 'undefined') {
     const opened = authPageFromPath(location.pathname);
@@ -468,15 +462,13 @@
 
 <DesktopChrome web={!!ui.me && !ui.booting && !siteGuide && !siteLegal && !siteProfile} />
 {#if ui.booting}
-  {#if !quietReload}
-    <div class="boot" role="status" aria-label="Nebula">
-      <div>
-        <img src="./logo.webp?v=3" alt="" />
-        <strong>Nebula</strong>
-        <i></i>
-      </div>
+  <div class="boot" role="status" aria-label="Nebula">
+    <div>
+      <img src="./logo.webp?v=3" alt="" />
+      <strong>Nebula</strong>
+      <i></i>
     </div>
-  {/if}
+  </div>
 {:else if siteGuide || siteLegal || siteProfile || !ui.me}
   {#if !siteGuide && !siteLegal && !siteProfile && (ui.addingAccount || ui.authGate)}
     <Auth />
