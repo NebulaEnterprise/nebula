@@ -699,9 +699,11 @@
         </div>
 
       {:else if kind === 'channel-notify'}
-        {#each [['all', 'All messages'], ['mentions', 'Only @mentions'], ['nothing', 'Nothing']] as [id, title]}
-          <button class="btn" style="width:100%;margin-bottom:8px;justify-content:flex-start" class:brand={channelNotify(ui.dialog.channel?.id) === id || (id === 'all' && channelNotify(ui.dialog.channel?.id) === 'default')} onclick={() => { setChannelNotify(ui.dialog.channel?.id, id); close(); }}>{title}</button>
-        {/each}
+        <div class="stack">
+          {#each [['all', 'All messages'], ['mentions', 'Only @mentions'], ['nothing', 'Nothing']] as [id, title]}
+            <button class="btn sheet-choice" class:brand={channelNotify(ui.dialog.channel?.id) === id || (id === 'all' && channelNotify(ui.dialog.channel?.id) === 'default')} onclick={() => { setChannelNotify(ui.dialog.channel?.id, id); close(); }}>{title}</button>
+          {/each}
+        </div>
 
       {:else if kind === 'voice-log'}
         {@const people = ui.voiceRooms[ui.dialog.channel?.id] || []}
@@ -726,11 +728,14 @@
         })}>Send report</button>
 
       {:else if kind === 'notify'}
-        {#each [['all', 'All messages', 'Ping me for every message'], ['mentions', 'Only @mentions', 'Pings for @you and @everyone'], ['nothing', 'Nothing', 'Stay quiet']] as [id, title, sub]}
-          <button class="btn" style="width:100%;margin-bottom:8px;justify-content:flex-start" class:brand={notifyMode() === id} onclick={() => { localStorage.setItem('nebula-notify-' + ui.serverId, id); close(); }}>
-            <span><strong>{title}</strong><br /><span class="hint">{sub}</span></span>
-          </button>
-        {/each}
+        <div class="stack">
+          {#each [['all', 'All messages', 'Ping me for every message'], ['mentions', 'Only @mentions', 'Pings for @you and @everyone'], ['nothing', 'Nothing', 'Stay quiet']] as [id, title, sub]}
+            <button class="btn sheet-choice" class:brand={notifyMode() === id} onclick={() => { localStorage.setItem('nebula-notify-' + ui.serverId, id); close(); }}>
+              <strong>{title}</strong>
+              <span class="hint">{sub}</span>
+            </button>
+          {/each}
+        </div>
 
       {:else if kind === 'nick'}
         <div class="field"><label>Nickname on this server</label><input bind:value={name} maxlength="32" /></div>
@@ -739,7 +744,7 @@
       {:else if kind === 'mute'}
         <div class="stack">
           {#each [[900000, '15 minutes'], [3600000, '1 hour'], [28800000, '8 hours'], [86400000, '24 hours'], [31536000000, 'Until I turn it back on'], [0, 'Unmute']] as [ms, label]}
-            <button class="btn" onclick={() => { localStorage.setItem('nebula-mute-' + ui.serverId, ms ? String(Date.now() + ms) : '0'); close(); }}>{label}{serverMuted() && ms === 0 ? '' : ''}</button>
+            <button class="btn sheet-choice" onclick={() => { localStorage.setItem('nebula-mute-' + ui.serverId, ms ? String(Date.now() + ms) : '0'); close(); }}>{label}{serverMuted() && ms === 0 ? '' : ''}</button>
           {/each}
         </div>
 

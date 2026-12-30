@@ -178,6 +178,26 @@ img { max-width: 100%; }
 .btn.danger-fill:hover { filter: brightness(1.08); }
 .btn.danger-fill:disabled { opacity: 0.5; }
 .btn.sm { padding: 7px 10px; border-radius: 10px; font-size: 13px; }
+.sheet-choice,
+.btn.sheet-choice,
+.btn.sheet-choice.brand {
+  width: 100%;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 2px;
+  text-align: left;
+}
+.sheet-choice strong,
+.sheet-choice .hint,
+.sheet-choice span {
+  display: block;
+  width: 100%;
+  margin: 0;
+  text-align: left;
+}
 .btn.icon {
   width: 34px; height: 34px; padding: 0; border-radius: 10px; color: var(--muted);
 }
@@ -4092,6 +4112,7 @@ html.paint-mention .mention {
 .pop-meta span { display: block; color: var(--faint); font-size: 11px; font-weight: 600; }
 .pop-meta strong { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; }
 .stack { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.sheet .body > .stack:first-child { margin-top: 0; }
 .toast {
   position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
   background: #111218; border: 1px solid var(--line); padding: 10px 14px; border-radius: 12px;
