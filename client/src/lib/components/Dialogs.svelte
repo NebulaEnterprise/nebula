@@ -1,5 +1,5 @@
 <script>
-  import { ChevronLeft, ChevronRight, Cpu, Gamepad2, GraduationCap, Hash, Lock, Megaphone, MessageSquare, Music, Plus, Search, Star, UserPlus, Users, Volume2, VolumeX, X } from '@lucide/svelte';
+  import { BookOpen, ChevronLeft, ChevronRight, Clapperboard, Gamepad2, Hash, Image, Laptop, LayoutGrid, Link2, Lock, Megaphone, MessageSquare, Pencil, Search, Sparkles, Star, UserPlus, Users, Volume2, VolumeX, X, Zap } from '@lucide/svelte';
   import ChannelEditor from './ChannelEditor.svelte';
   import Avatar from './Avatar.svelte';
   import { ui, guildAction, openServer, reloadSettings, toast, notifyMode, serverMuted, loadMembers, openGroup, relation, friendAct, keepServerKey, serverInvite, openThread, channelNotify, setChannelNotify, applyGroup, shareGroupKey, loadMessages } from '../state.svelte.js';
@@ -27,17 +27,19 @@
   let channelPrivate = $state(false);
   let channelReadOnly = $state(false);
   let channelSlow = $state(0);
-  let addStep = $state('pick');
+  let addStep = $state('create');
   let addTemplate = $state('own');
+  let addCategory = $state('');
+  let createTab = $state('own');
   let addToken = '';
-  const SERVER_TEMPLATES = [
-    { id: 'gaming', label: 'Gaming', Icon: Gamepad2 },
-    { id: 'anime', label: 'Anime', Icon: Star },
-    { id: 'music', label: 'Music', Icon: Music },
-    { id: 'tech', label: 'Tech', Icon: Cpu },
-    { id: 'social', label: 'Social', Icon: Users },
-    { id: 'education', label: 'Education', Icon: GraduationCap },
-    { id: 'other', label: 'Other', Icon: Hash },
+  const SERVER_LAYOUTS = new Set(['gaming', 'anime', 'music', 'tech', 'social', 'education']);
+  const SERVER_CATEGORIES = [
+    { id: 'gaming', label: 'Gaming', Icon: Gamepad2, template: 'gaming' },
+    { id: 'anime', label: 'Anime', Icon: Star, template: 'anime' },
+    { id: 'entertainment', label: 'Entertainment', Icon: Clapperboard, template: 'own' },
+    { id: 'tech', label: 'Technology', Icon: Laptop, template: 'tech' },
+    { id: 'education', label: 'Education', Icon: BookOpen, template: 'education' },
+    { id: 'social', label: 'Friends', Icon: Users, template: 'social' },
   ];
   const SLOW = [
     [0, 'Off'],
@@ -146,12 +148,16 @@
       }
     }
     if (kind === 'add-server') {
-      const token = 'open:' + (ui.dialog?.step || 'pick');
+      const token = 'open:' + (ui.dialog?.step || 'create');
       if (addToken !== token) {
         addToken = token;
-        addStep = ui.dialog?.step === 'join' ? 'join' : 'pick';
+        addStep = ui.dialog?.step === 'join' ? 'join' : 'create';
         addTemplate = 'own';
-        name = defaultServerName();
+        addCategory = '';
+        createTab = 'own';
+        name = '';
+        extra = '';
+        iconUrl = '';
         code = '';
       }
     } else {
@@ -196,8 +202,10 @@
     extra = '';
     when = '';
     code = '';
-    addStep = 'pick';
+    addStep = 'create';
     addTemplate = 'own';
+    addCategory = '';
+    createTab = 'own';
     addToken = '';
     picked = [];
     groupQuery = '';
@@ -206,15 +214,57 @@
     groupToken = '';
   }
 
-  function defaultServerName() {
-    const who = String(ui.me?.displayName || ui.me?.username || 'My').trim() || 'My';
-    return (who + "'s server").slice(0, 40);
+  function pickTemplate(id) {
+    const row = SERVER_CATEGORIES.find((item) => item.id === id);
+    addCategory = row?.id || '';
+    addTemplate = row?.template || 'own';
+    addStep = 'create';
+    createTab = 'own';
   }
 
-  function pickTemplate(id) {
-    addTemplate = id || 'own';
-    addStep = 'customize';
-    if (!String(name || '').trim()) name = defaultServerName();
+  function pickCategory(id) {
+    if (addCategory === id) {
+      addCategory = '';
+      addTemplate = 'own';
+      return;
+    }
+    pickTemplate(id);
+  }
+
+  async function createNewServer() {
+    const trimmed = name.trim();
+    if (trimmed.length < 2) throw new Error('Server name must be at least 2 characters');
+    const roomKey = newRoomKey();
+    const template = SERVER_LAYOUTS.has(addTemplate) ? addTemplate : 'own';
+    const tags = addCategory ? [addCategory] : [];
+    const data = await api('/api/servers', {
+      method: 'POST',
+      body: {
+        name: trimmed,
+        discover: false,
+        template,
+        iconUrl: iconUrl || undefined,
+        about: extra.trim().slice(0, 200) || undefined,
+        tags,
+      },
+    });
+    if (data.server) keepServerKey(data.server.id, roomKey);
+    const link = serverInvite(data.slug || data.invite, data.server?.id);
+    try { await navigator.clipboard.writeText(link); } catch (_) {}
+    close();
+    toast('Server created. Invite link copied.');
+    await openServer(data.server.id, { stayHome: true });
+  }
+
+  async function joinServer() {
+    const slug = inviteSlug(code);
+    if (!slug) throw new Error('Paste an invite link');
+    const data = await api('/api/invites/' + encodeURIComponent(slug) + '/join', { method: 'POST', body: {} });
+    const secret = keyInLink(code);
+    if (secret && data.server) keepServerKey(data.server.id, secret);
+    if (data.pending) { toast('Request sent. An owner has to accept you.'); return; }
+    close();
+    await openServer(data.server.id, { stayHome: true });
   }
 
   function pickChannelKind(next) {
@@ -329,13 +379,163 @@
       </footer>
     </div>
   </div>
+{:else if kind === 'add-server'}
+<div class="overlay modal" role="presentation" onclick={close}>
+  <div class="sheet create-server" role="dialog" aria-labelledby="create-server-title" onclick={(e) => e.stopPropagation()}>
+    <div class="create-dash">
+      <aside class="create-art" aria-hidden="true" style="background-image: url('night.png?v=4')">
+        <div class="create-art-copy">
+          <h2 id="create-server-title">Create Your Server</h2>
+          <p>Bring people together, start a community, and make your own space on Nebula.</p>
+          <ul>
+            <li>
+              <span><UserPlus size={16} /></span>
+              <div>
+                <strong>Invite friends</strong>
+                <em>and grow your community</em>
+              </div>
+            </li>
+            <li>
+              <span><Zap size={16} /></span>
+              <div>
+                <strong>Customize your server</strong>
+                <em>with themes and settings</em>
+              </div>
+            </li>
+            <li>
+              <span><Star size={16} /></span>
+              <div>
+                <strong>Share your interests</strong>
+                <em>and connect with others</em>
+              </div>
+            </li>
+          </ul>
+          <p class="create-art-hand">Your community. Your rules. ♡</p>
+        </div>
+      </aside>
+      <div class="create-main">
+        {#if addStep === 'join'}
+          <header class="create-head">
+            <h3>Join a Server</h3>
+            <button type="button" class="create-x" title="Close" onclick={close}><X size={16} /></button>
+          </header>
+          <div class="create-form">
+            <p class="create-form-lead">Enter an invite below to join an existing server.</p>
+            <label class="create-label">Invite link</label>
+            <div class="create-input">
+              <input bind:value={code} maxlength="120" placeholder="https://nebulaapp.space/nebula" />
+            </div>
+          </div>
+          <footer class="create-actions">
+            <button type="button" class="create-join" onclick={() => (addStep = 'create')}>
+              <ChevronLeft size={16} /> Back
+            </button>
+            <button type="button" class="create-submit" disabled={busy || !code.trim()} onclick={() => go(joinServer)}>
+              Join Server
+            </button>
+          </footer>
+        {:else}
+          <header class="create-head">
+            <div class="create-tabs" role="tablist">
+              <button type="button" role="tab" class:on={createTab === 'own'} aria-selected={createTab === 'own'} onclick={() => (createTab = 'own')}>
+                <Sparkles size={15} /> Create Your Own
+              </button>
+              <button type="button" role="tab" class:on={createTab === 'template'} aria-selected={createTab === 'template'} onclick={() => (createTab = 'template')}>
+                <LayoutGrid size={15} /> Use a Template
+              </button>
+            </div>
+            <button type="button" class="create-x" title="Close" onclick={close}><X size={16} /></button>
+          </header>
+          {#if createTab === 'template'}
+            <div class="create-form create-templates">
+              <p class="create-form-lead">Start with channels and a category. You can still name it and add an icon.</p>
+              <div class="create-template-grid">
+                {#each SERVER_CATEGORIES as row (row.id)}
+                  {@const Icon = row.Icon}
+                  <button type="button" class="create-template-row" class:on={addCategory === row.id} onclick={() => pickTemplate(row.id)}>
+                    <span class="create-cat-ico">
+                      {#if row.id === 'anime'}
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M3 7h18" /><path d="M4 11h16" /><path d="M6 7v13" /><path d="M18 7v13" /><path d="M2 4.5 22 6" />
+                        </svg>
+                      {:else}
+                        <Icon size={18} />
+                      {/if}
+                    </span>
+                    <strong>{row.label}</strong>
+                    <ChevronRight size={16} />
+                  </button>
+                {/each}
+              </div>
+            </div>
+            <footer class="create-actions">
+              <button type="button" class="create-join" onclick={() => (addStep = 'join')}>
+                Have an invite already?
+              </button>
+            </footer>
+          {:else}
+            <div class="create-form">
+              <label class="create-icon-drop">
+                {#if iconUrl}
+                  <img src={iconUrl} alt="" />
+                {:else}
+                  <span class="create-icon-well"><Image size={22} /></span>
+                {/if}
+                <strong>Upload Server Icon</strong>
+                <em>Recommended: 512×512 • PNG, JPG</em>
+                <span class="create-icon-btn">Choose Image</span>
+                <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange={(e) => go(() => setGroupIcon(e))} />
+              </label>
+              <label class="create-label">Server Name <span>*</span></label>
+              <div class="create-input">
+                <Sparkles size={16} />
+                <input bind:value={name} maxlength="40" placeholder="Enter server name..." />
+              </div>
+              <label class="create-label">Description (Optional)</label>
+              <div class="create-input create-textarea">
+                <Pencil size={16} />
+                <textarea bind:value={extra} maxlength="200" rows="2" placeholder="Tell people what your server is about..."></textarea>
+                <small>{extra.length}/200</small>
+              </div>
+              <label class="create-label">Server Category</label>
+              <div class="create-cats">
+                {#each SERVER_CATEGORIES as row (row.id)}
+                  {@const Icon = row.Icon}
+                  <button type="button" class="create-cat" class:on={addCategory === row.id} onclick={() => pickCategory(row.id)}>
+                    <span>
+                      {#if row.id === 'anime'}
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M3 7h18" /><path d="M4 11h16" /><path d="M6 7v13" /><path d="M18 7v13" /><path d="M2 4.5 22 6" />
+                        </svg>
+                      {:else}
+                        <Icon size={20} />
+                      {/if}
+                    </span>
+                    {row.label}
+                  </button>
+                {/each}
+              </div>
+            </div>
+            <footer class="create-actions">
+              <button type="button" class="create-join" onclick={() => (addStep = 'join')}>
+                <Link2 size={16} /> Join a Server
+              </button>
+              <button type="button" class="create-submit" disabled={busy || name.trim().length < 2} onclick={() => go(createNewServer)}>
+                <Sparkles size={16} /> Create Server <ChevronRight size={16} />
+              </button>
+            </footer>
+          {/if}
+        {/if}
+      </div>
+    </div>
+  </div>
+</div>
 {:else}
 <div class="overlay modal" role="presentation" onclick={close}>
-  <div class="sheet" class:channel-sheet={kind === 'edit-channel'} class:create-channel={kind === 'channel' || kind === 'discussion'} class:create-server={kind === 'add-server'} class:report-sheet={kind === 'user-report'} class:confirm-sheet={kind === 'delete-channel'} role="dialog" onclick={(e) => e.stopPropagation()}>
+  <div class="sheet" class:channel-sheet={kind === 'edit-channel'} class:create-channel={kind === 'channel' || kind === 'discussion'} class:report-sheet={kind === 'user-report'} class:confirm-sheet={kind === 'delete-channel'} role="dialog" onclick={(e) => e.stopPropagation()}>
     <div class="sheet-h">
       <h3>
-        {#if kind === 'add-server'}{addStep === 'join' ? 'Join a Server' : addStep === 'customize' ? 'Customize Your Server' : 'Create Your Server'}
-        {:else if kind === 'invite'}Invite people
+        {#if kind === 'invite'}Invite people
         {:else if kind === 'channel' || kind === 'discussion'}Create channel
         {:else if kind === 'category'}Create category
         {:else if kind === 'lock'}Lock server
@@ -358,64 +558,7 @@
       {#if kind !== 'user-report'}<button class="btn icon" onclick={close}><X size={16} /></button>{/if}
     </div>
     <div class="body">
-      {#if kind === 'add-server'}
-        {#if addStep === 'pick'}
-          <p class="create-lead">Your server is where you and your friends hang out. Make yours and start talking.</p>
-          <button type="button" class="create-choice" onclick={() => pickTemplate('own')}>
-            <span class="create-choice-ico"><Plus size={18} /></span>
-            <strong>Create My Own</strong>
-            <ChevronRight size={18} />
-          </button>
-          <p class="create-section">Start from a template</p>
-          <div class="create-template-list">
-            {#each SERVER_TEMPLATES as row (row.id)}
-              {@const Icon = row.Icon}
-              <button type="button" class="create-choice" onclick={() => pickTemplate(row.id)}>
-                <span class="create-choice-ico"><Icon size={18} /></span>
-                <strong>{row.label}</strong>
-                <ChevronRight size={18} />
-              </button>
-            {/each}
-          </div>
-          <div class="create-join-foot">
-            <p>Have an invite already?</p>
-            <button type="button" class="btn" onclick={() => (addStep = 'join')}>Join a Server</button>
-          </div>
-        {:else if addStep === 'customize'}
-          <p class="create-lead">Give your new server a name. You can always change it later.</p>
-          <div class="field"><label>Server name</label><input bind:value={name} maxlength="40" placeholder="A name people will remember" /></div>
-          <div class="create-foot">
-            <button type="button" class="create-back" onclick={() => (addStep = 'pick')}><ChevronLeft size={16} /> Back</button>
-            <button class="btn brand" disabled={busy || name.trim().length < 2} onclick={() => go(async () => {
-              const roomKey = newRoomKey();
-              const data = await api('/api/servers', { method: 'POST', body: { name: name.trim(), discover: false, template: addTemplate } });
-              if (data.server) keepServerKey(data.server.id, roomKey);
-              const link = serverInvite(data.slug || data.invite, data.server?.id);
-              try { await navigator.clipboard.writeText(link); } catch (_) {}
-              close();
-              toast('Server created. Invite link copied.');
-              await openServer(data.server.id, { stayHome: true });
-            })}>Create</button>
-          </div>
-        {:else}
-          <p class="create-lead">Enter an invite below to join an existing server.</p>
-          <div class="field"><label>Invite link</label><input bind:value={code} maxlength="120" placeholder="https://nebulaapp.space/nebula" /></div>
-          <div class="create-foot">
-            <button type="button" class="create-back" onclick={() => (addStep = 'pick')}><ChevronLeft size={16} /> Back</button>
-            <button class="btn brand" disabled={busy || !code.trim()} onclick={() => go(async () => {
-              const slug = inviteSlug(code);
-              if (!slug) throw new Error('Paste an invite link');
-              const data = await api('/api/invites/' + encodeURIComponent(slug) + '/join', { method: 'POST', body: {} });
-              const secret = keyInLink(code);
-              if (secret && data.server) keepServerKey(data.server.id, secret);
-              if (data.pending) { toast('Request sent. An owner has to accept you.'); return; }
-              close();
-              await openServer(data.server.id, { stayHome: true });
-            })}>Join Server</button>
-          </div>
-        {/if}
-
-      {:else if kind === 'invite'}
+      {#if kind === 'invite'}
         {#if vanity}
           <p class="hint">Share this link. Anyone with it can join.</p>
           <div class="row"><code>{serverInvite(vanity)}</code></div>

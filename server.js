@@ -5895,6 +5895,12 @@ app.post('/api/servers', auth, (req, res) => {
     invites: {},
     discover: req.body?.discover === false ? false : true,
   };
+  const iconUrl = String(req.body?.iconUrl || '').trim().slice(0, 2000000);
+  if (iconUrl) g.iconUrl = iconUrl;
+  const about = String(req.body?.about || '').trim().slice(0, 200);
+  if (about) g.about = about;
+  const extraTags = cleanDiscoverTags(req.body?.tags);
+  if (extraTags.length) g.tags = cleanDiscoverTags([...(g.tags || []), ...extraTags]);
   if (g.discover) {
     const roomKey = String(req.body?.roomKey || '');
     if (!/^[A-Za-z0-9+/]{42,44}={0,2}$/.test(roomKey)) {
