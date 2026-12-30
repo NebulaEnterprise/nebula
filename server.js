@@ -4251,10 +4251,16 @@ function siteBuild() {
   return '';
 }
 
+const GIT_DIR = fs.existsSync(path.join(__dirname, '.git')) ? __dirname : '';
+
 function siteRev() {
+  if (!GIT_DIR) return '';
   try {
     return String(execFileSync('git', ['rev-parse', 'HEAD'], {
-      cwd: __dirname, timeout: 5000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+      cwd: GIT_DIR,
+      timeout: 5000,
+      stdio: ['ignore', 'pipe', 'ignore'],
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
     })).trim();
   } catch (_) {
     return '';
@@ -11169,8 +11175,14 @@ let httpServer = null;
 let listenTries = 0;
 
 function git(args, timeout = 20000) {
+  if (!GIT_DIR) return Promise.resolve(null);
   return new Promise((resolve) => {
-    execFile('git', args, { cwd: __dirname, timeout, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } }, (err, stdout) => {
+    execFile('git', args, {
+      cwd: GIT_DIR,
+      timeout,
+      stdio: ['ignore', 'pipe', 'ignore'],
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+    }, (err, stdout) => {
       resolve(err ? null : String(stdout || '').trim());
     });
   });
@@ -11178,7 +11190,7 @@ function git(args, timeout = 20000) {
 
 let pulling = false;
 async function pullUpdates() {
-  if (pulling || !fs.existsSync(path.join(__dirname, '.git'))) return;
+  if (pulling || !GIT_DIR) return;
   pulling = true;
   try {
     const before = await git(['rev-parse', 'HEAD']);
@@ -11298,10 +11310,12 @@ function listen() {
     console.log('  Email: ' + GMAIL_USER);
     console.log(r2Config() ? '  Scrambled chats: Cloudflare R2' : '  Scrambled chats: this PC (.env has no Cloudflare keys)');
     publishExistingMedia().catch((err) => console.log('  Cloudflare sync skipped: ' + (err.message || err)));
-    console.log('  Checking GitHub for updates every 15s.');
     pingSite();
-    pullUpdates().catch(() => {});
-    setInterval(() => { pullUpdates().catch(() => {}); }, 15000);
+    if (GIT_DIR) {
+      console.log('  Checking GitHub for updates every 15s.');
+      pullUpdates().catch(() => {});
+      setInterval(() => { pullUpdates().catch(() => {}); }, 15000);
+    }
     try { queueSavedSongs(); } catch (err) { console.log('  Profile songs will save when you open settings.'); }
   });
   httpServer.keepAliveTimeout = 65000;
