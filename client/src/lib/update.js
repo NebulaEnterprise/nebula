@@ -6,11 +6,6 @@ const TUNNEL = {
 };
 
 let reloading = false;
-let waiting = false;
-
-function pageHidden() {
-  return typeof document !== 'undefined' && document.hidden;
-}
 
 function stampFrom(value) {
   const found = [...String(value || '').matchAll(/assets\/index-[A-Za-z0-9_-]+\.(?:js|css)/g)].map((match) => match[0]);
@@ -40,14 +35,22 @@ async function filesReady(stamp) {
   return true;
 }
 
+async function publishedHtml() {
+  const pages = [new URL(document.baseURI), new URL('index.html', document.baseURI)];
+  for (const page of pages) {
+    page.searchParams.set('_nebula', String(Date.now()));
+    try {
+      const res = await fetch(page.href, { cache: 'no-store', headers: TUNNEL });
+      if (res.ok) return await res.text();
+    } catch (_) {}
+  }
+  return '';
+}
+
 function reloadFresh() {
   if (reloading) return;
-  if (!pageHidden()) {
-    waiting = true;
-    return;
-  }
   reloading = true;
-  waiting = false;
+  try { sessionStorage.setItem('nebula-quiet-reload', '1'); } catch (_) {}
   const desk = typeof window !== 'undefined' ? window.nebulaDesktop : null;
   if (desk && typeof desk.reloadSite === 'function') {
     desk.reloadSite();
@@ -62,32 +65,18 @@ async function check() {
   if (reloading) return;
   const mine = runningBuild();
   if (!mine) return;
-  const page = new URL('index.html', document.baseURI);
-  page.searchParams.set('_nebula', String(Date.now()));
-  let html = '';
-  try {
-    const res = await fetch(page.href, { cache: 'no-store', headers: TUNNEL });
-    if (!res.ok) return;
-    html = await res.text();
-  } catch (_) {
-    return;
-  }
+  const html = await publishedHtml();
   const published = stampFrom(html);
   if (!published || published === mine) return;
   if (!(await filesReady(published))) return;
-  waiting = true;
   reloadFresh();
 }
 
 export function watchForUpdates() {
   const tick = () => { check(); };
-  setTimeout(tick, 4000);
-  setInterval(tick, 15000);
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) return;
-    if (waiting) reloadFresh();
-    else tick();
-  });
+  setTimeout(tick, 2500);
+  setInterval(tick, 10000);
+  document.addEventListener('visibilitychange', () => { tick(); });
   onGateway((packet) => {
     const type = packet && packet.t;
     if (type === 'READY' || type === 'RESUMED' || type === 'RESYNC') tick();

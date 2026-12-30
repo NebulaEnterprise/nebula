@@ -852,7 +852,7 @@ ipcMain.on('renderer-pulse', () => {
   hungAt = 0;
 });
 ipcMain.on('retry', () => { reloadFromPage(true).catch(() => {}); });
-ipcMain.on('reload-site', () => { reloadFromPage(false).catch(() => {}); });
+ipcMain.on('reload-site', () => { reloadFromPage(true).catch(() => {}); });
 ipcMain.on('win-min', () => { if (mainWindow) mainWindow.minimize(); });
 ipcMain.on('win-max', () => {
   if (!mainWindow) return;
