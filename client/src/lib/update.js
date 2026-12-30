@@ -96,7 +96,7 @@ async function check(hint) {
 
 export function watchForUpdates() {
   const tick = (hint) => { check(hint); };
-  setTimeout(tick, 1500);
+  setTimeout(tick, 1600);
   setInterval(tick, 4000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
   onGateway((packet) => {
