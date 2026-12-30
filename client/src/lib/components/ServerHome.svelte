@@ -327,6 +327,16 @@
                 {#if muted}<BellOff size={16} />{:else}<Bell size={16} />{/if}
               </button>
               <button type="button" class="home-ico-btn home-dots" title="Server options" onclick={() => (moreOpen = !moreOpen)}><MoreHorizontal size={18} /></button>
+              {#if showEventMeta}
+                <div class="home-event-meta">
+                  {#if createdLabel}<span>{createdLabel}</span>{/if}
+                  {#if homeLink}
+                    <button type="button" class="home-event-link" onclick={copyHomeLink} title="Copy custom invite">
+                      <Link2 size={12} /> {homeLink}
+                    </button>
+                  {/if}
+                </div>
+              {/if}
             </div>
             {#if moreOpen}
               <div class="home-more" role="menu">
@@ -344,16 +354,6 @@
           </div>
         </section>
 
-        {#if showEventMeta}
-          <div class="home-event-meta">
-            {#if createdLabel}<span>{createdLabel}</span>{/if}
-            {#if homeLink}
-              <button type="button" class="home-event-link" onclick={copyHomeLink} title="Copy custom invite">
-                <Link2 size={12} /> {homeLink}
-              </button>
-            {/if}
-          </div>
-        {/if}
         <div class="home-actions">
           <button type="button" class="home-action" onclick={exploreServer}>
             <span class="home-action-ico"><MessagesSquare size={22} /></span>
