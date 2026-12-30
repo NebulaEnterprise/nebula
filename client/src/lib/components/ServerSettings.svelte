@@ -834,10 +834,10 @@
             </div>
             <div class="gset-split">
               <div>
-                <strong>Server link</strong>
-                <p class="hint">The invite link, even if this server is hidden from Discover.</p>
+                <strong>Custom invite link</strong>
+                <p class="hint">Shows nebulaapp.space/{s.official ? 'nebula' : (s.vanity || 'name')} above Events. Set the name under Custom invite link.</p>
               </div>
-              <button type="button" class="switch" class:on={!!s.showInviteLink} role="switch" aria-checked={!!s.showInviteLink} aria-label="Show server link" onclick={() => run(() => guildAction({ type: 'settings', showInviteLink: !s.showInviteLink }))}><i></i></button>
+              <button type="button" class="switch" class:on={!!s.showInviteLink} role="switch" aria-checked={!!s.showInviteLink} aria-label="Show custom invite link" onclick={() => run(() => guildAction({ type: 'settings', showInviteLink: !s.showInviteLink }))}><i></i></button>
             </div>
           </section>
 
@@ -877,8 +877,8 @@
           <p class="gset-kicker">Invites and sharing</p>
           <section class="gset-card">
             <h3>Custom invite link</h3>
-            {#if s.canCustomize}
-              <p class="hint">Unlocks at 5 members (you have {s.memberCount || people.length || 0}).</p>
+            {#if s.canSetVanity || s.canCustomize || s.official || s.discover === false}
+              <p class="hint">{s.official ? 'The official invite is nebulaapp.space/nebula.' : (s.discover === false ? 'Hidden servers can set a custom invite. Only members see it on the home page if you turn that on.' : 'Unlocks at 5 members (you have ' + (s.memberCount || people.length || 0) + ').')}</p>
               <div class="gset-inline">
                 <span class="gset-prefix">nebulaapp.space/</span>
                 <input bind:value={vanity} maxlength="20" placeholder="yourserver" disabled={s.official} />
@@ -886,7 +886,7 @@
               </div>
               {#if serverInvite(s.official ? 'nebula' : vanity)}<p class="hint">{serverInvite(s.official ? 'nebula' : vanity)}</p>{/if}
             {:else}
-              <p class="hint">This server needs 5 members before the invite can be a name. It has {s.memberCount || 0}. Invites still work. They get a random link.</p>
+              <p class="hint">This server needs 5 members before the invite can be a name, unless it is hidden from Discover. It has {s.memberCount || 0}.</p>
             {/if}
           </section>
           <section class="gset-card">

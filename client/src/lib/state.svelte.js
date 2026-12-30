@@ -1714,7 +1714,7 @@ export async function openServer(id, opts = {}) {
   ui.createdAt = data.createdAt || '';
   ui.showCreatedAt = !!data.showCreatedAt;
   ui.showInviteLink = !!data.showInviteLink;
-  ui.inviteSlug = data.inviteSlug || data.server?.slug || '';
+  ui.inviteSlug = data.inviteSlug || '';
   ui.hideMembers = !!data.hideMembers;
   ui.seeMembers = data.seeMembers !== false;
   if (!ui.seeMembers) ui.showMembers = false;
@@ -4201,7 +4201,7 @@ export async function refreshServerAccess() {
     ui.createdAt = data.createdAt || ui.createdAt || '';
     ui.showCreatedAt = !!data.showCreatedAt;
     ui.showInviteLink = !!data.showInviteLink;
-    ui.inviteSlug = data.inviteSlug || data.server?.slug || ui.inviteSlug || '';
+    ui.inviteSlug = data.inviteSlug || '';
     ui.hideMembers = !!data.hideMembers;
     ui.seeMembers = data.seeMembers !== false;
     if (!ui.seeMembers) ui.showMembers = false;
@@ -4233,7 +4233,13 @@ export async function reloadSettings() {
     if (data.settings.createdAt) ui.createdAt = data.settings.createdAt;
     if (data.settings.showCreatedAt != null) ui.showCreatedAt = !!data.settings.showCreatedAt;
     if (data.settings.showInviteLink != null) ui.showInviteLink = !!data.settings.showInviteLink;
-    if (data.settings.slug) ui.inviteSlug = data.settings.slug;
+    if (data.settings.showInviteLink) {
+      ui.inviteSlug = data.settings.official || String(data.settings.id || '') === 'nebula-official'
+        ? 'nebula'
+        : String(data.settings.vanity || '');
+    } else if (data.settings.showInviteLink === false) {
+      ui.inviteSlug = '';
+    }
   }
   if (Array.isArray(data.settings?.links)) ui.links = data.settings.links;
   await Promise.all([

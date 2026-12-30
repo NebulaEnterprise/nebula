@@ -2003,6 +2003,17 @@ function serverSlug(g) {
   return code || '';
 }
 
+function customInviteSlug(g) {
+  if (!g) return '';
+  if (g.id === OFFICIAL_ID) return 'nebula';
+  const slug = cleanSlug(g.vanity || '');
+  return slug.length >= 2 ? slug : '';
+}
+
+function canSetVanity(g) {
+  return !!g && (g.id === OFFICIAL_ID || canCustomize(g) || g.discover === false);
+}
+
 function guildCreatedAt(g) {
   if (g && g.createdAt && Date.parse(g.createdAt)) return g.createdAt;
   let earliest = Infinity;
@@ -6000,7 +6011,7 @@ app.get('/api/channels', auth, (req, res) => {
     createdAt: guildCreatedAt(g),
     showCreatedAt: !!g.showCreatedAt,
     showInviteLink: !!g.showInviteLink,
-    inviteSlug: g.showInviteLink ? serverSlug(g) : '',
+    inviteSlug: g.showInviteLink ? customInviteSlug(g) : '',
     events: (g.events || []).slice(0, 12),
     emoji: (g.emoji || []).map((e) => ({ id: e.id, name: e.name, url: e.url })),
     stickers: (g.stickers || []).map((e) => ({ id: e.id, name: e.name, url: e.url })),
@@ -8373,6 +8384,7 @@ function settingsView(g, user) {
     vanity: g.id === OFFICIAL_ID ? 'nebula' : (g.vanity || ''),
     memberCount: memberCount(g),
     canCustomize: canCustomize(g),
+    canSetVanity: canSetVanity(g),
     about: g.about || '',
     tags: Array.isArray(g.tags) ? g.tags : [],
     showLobby: !!g.showLobby,
@@ -8505,9 +8517,11 @@ app.post('/api/servers/:id/action', auth, (req, res) => {
       const nextIcon = b.tagIcon != null ? String(b.tagIcon || '') : (g.tagIcon || '');
       if (b.tag != null && nextTag && (nextTag.length < 2 || nextTag.length > 6)) return res.status(400).json({ error: 'A tag is 2 to 6 letters or numbers' });
       if (nextIcon && !TAG_ICONS.includes(nextIcon)) return res.status(400).json({ error: 'Pick a tag icon from the list' });
-      const wantsCustom = (b.tag != null && nextTag) || (b.vanity != null && g.id !== OFFICIAL_ID && cleanSlug(b.vanity));
-      if (wantsCustom && !canCustomize(g)) {
-        return res.status(400).json({ error: 'This server needs 5 members before it can have a tag or invite link' });
+      if (b.tag != null && nextTag && !canCustomize(g)) {
+        return res.status(400).json({ error: 'This server needs 5 members before it can have a tag' });
+      }
+      if (b.vanity != null && g.id !== OFFICIAL_ID && cleanSlug(b.vanity) && !canSetVanity(g)) {
+        return res.status(400).json({ error: 'This server needs 5 members before it can have a custom invite link' });
       }
       if (b.tag != null) g.tag = nextTag;
       if (b.tagIcon != null) g.tagIcon = nextIcon && TAG_ICONS.includes(nextIcon) ? nextIcon : '';

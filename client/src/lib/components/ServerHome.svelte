@@ -106,7 +106,7 @@
   });
   const homeLink = $derived.by(() => {
     if (!ui.showInviteLink) return '';
-    const slug = ui.inviteSlug || ui.serverMeta?.slug || '';
+    const slug = String(ui.inviteSlug || '').replace(/[^a-zA-Z0-9_-]/g, '');
     return slug ? 'nebulaapp.space/' + slug : '';
   });
   const showEventMeta = $derived(!!(createdLabel || homeLink));
@@ -253,7 +253,7 @@
   }
 
   async function copyHomeLink() {
-    const slug = ui.inviteSlug || ui.serverMeta?.slug || '';
+    const slug = String(ui.inviteSlug || '').replace(/[^a-zA-Z0-9_-]/g, '');
     const link = serverInvite(slug, ui.serverId) || (homeLink ? 'https://' + homeLink : '');
     if (!link) return;
     try { await navigator.clipboard.writeText(link); } catch (_) {}
@@ -344,6 +344,16 @@
           </div>
         </section>
 
+        {#if showEventMeta}
+          <div class="home-event-meta">
+            {#if createdLabel}<span>{createdLabel}</span>{/if}
+            {#if homeLink}
+              <button type="button" class="home-event-link" onclick={copyHomeLink} title="Copy custom invite">
+                <Link2 size={12} /> {homeLink}
+              </button>
+            {/if}
+          </div>
+        {/if}
         <div class="home-actions">
           <button type="button" class="home-action" onclick={exploreServer}>
             <span class="home-action-ico"><MessagesSquare size={22} /></span>
@@ -363,26 +373,14 @@
               <em><ChevronRight size={18} /></em>
             </button>
           {/if}
-          <div class="home-action-col">
-            {#if showEventMeta}
-              <div class="home-event-meta">
-                {#if createdLabel}<span>{createdLabel}</span>{/if}
-                {#if homeLink}
-                  <button type="button" class="home-event-link" onclick={copyHomeLink} title="Copy invite link">
-                    <Link2 size={12} /> {homeLink}
-                  </button>
-                {/if}
-              </div>
-            {/if}
-            <button type="button" class="home-action" onclick={openEvents}>
-              <span class="home-action-ico"><CalendarDays size={22} /></span>
-              <span>
-                <strong>Events</strong>
-                <small>{nextEvent ? (nextEvent.title || 'Event') + ' · ' + eventWhen(nextEvent) : 'Check upcoming events'}</small>
-              </span>
-              <em><ChevronRight size={18} /></em>
-            </button>
-          </div>
+          <button type="button" class="home-action" onclick={openEvents}>
+            <span class="home-action-ico"><CalendarDays size={22} /></span>
+            <span>
+              <strong>Events</strong>
+              <small>{nextEvent ? (nextEvent.title || 'Event') + ' · ' + eventWhen(nextEvent) : 'Check upcoming events'}</small>
+            </span>
+            <em><ChevronRight size={18} /></em>
+          </button>
         </div>
 
         <div class="home-lower">
