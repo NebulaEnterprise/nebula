@@ -681,7 +681,7 @@
       ['danger', 'Danger', 'Delete and other warning buttons'],
     ]},
     { title: 'Menus', note: 'The fill inside a menu, and the line around it.', rows: [
-      ['menu', 'Fill', 'Dropdowns, sheets, and settings'],
+      ['menu', 'Fill', 'Settings and dropdown menus'],
       ['outline', 'Outline', 'The line around menus and panels'],
     ]},
     { title: 'Voice messages', note: 'The play button and the pill on a voice clip.', rows: [

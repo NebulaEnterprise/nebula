@@ -211,30 +211,31 @@ export function applyLook() {
   const desktop = new URLSearchParams(location.search).has('app') || !!window.nebulaDesktop;
   root.classList.toggle('desktop-frame', desktop);
 
-  const panel = (name, key, amount) => {
+  const panel = (name, key) => {
     const hex = paintColor(key);
-    if (hex) {
-      const alpha = key === 'menu' ? Math.max(panelAlpha(), 0.86) : panelAlpha();
-      root.style.setProperty(name, SOLID.has(key) ? hex : hexAlpha(hex, alpha));
-    }
+    if (hex) root.style.setProperty(name, SOLID.has(key) ? hex : hexAlpha(hex, panelAlpha()));
     else root.style.removeProperty(name);
   };
-  panel('--btn-primary', 'button', 0);
-  panel('--btn-secondary', 'secondary', 0);
-  panel('--btn-danger', 'danger', 0);
-  panel('--panel-rail', 'rail', 58);
-  panel('--panel-side', 'side', 46);
-  panel('--panel-chat', 'chat', 32);
-  panel('--panel-members', 'members', 40);
-  panel('--menu-bg', 'menu', 38);
-  panel('--outline', 'outline', 0);
-  panel('--voice', 'voice', 0);
-  panel('--highlight', 'highlight', 0);
-  panel('--mention', 'mention', 0);
-  panel('--text', 'text', 0);
-  panel('--muted', 'muted', 0);
-  const panels = ['rail', 'side', 'chat', 'members', 'menu'].some((key) => paintColor(key));
-  root.classList.toggle('paint-panels', panels);
+  panel('--btn-primary', 'button');
+  panel('--btn-secondary', 'secondary');
+  panel('--btn-danger', 'danger');
+  panel('--panel-rail', 'rail');
+  panel('--panel-side', 'side');
+  panel('--panel-chat', 'chat');
+  panel('--panel-members', 'members');
+  panel('--menu-bg', 'menu');
+  panel('--outline', 'outline');
+  panel('--voice', 'voice');
+  panel('--highlight', 'highlight');
+  panel('--mention', 'mention');
+  panel('--text', 'text');
+  panel('--muted', 'muted');
+  root.classList.toggle('paint-rail', !!paintColor('rail'));
+  root.classList.toggle('paint-side', !!paintColor('side'));
+  root.classList.toggle('paint-chat', !!paintColor('chat'));
+  root.classList.toggle('paint-members', !!paintColor('members'));
+  root.classList.toggle('paint-menu', !!paintColor('menu'));
+  root.classList.toggle('paint-panels', ['rail', 'side', 'chat', 'members'].some((key) => paintColor(key)));
   root.classList.toggle('paint-text', !!paintColor('text'));
   root.classList.toggle('paint-primary', !!paintColor('button'));
   root.classList.toggle('paint-secondary', !!paintColor('secondary'));

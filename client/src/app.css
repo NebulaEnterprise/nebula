@@ -2677,19 +2677,17 @@ html[data-theme="amoled"] .dock.profile-dock {
   background: rgb(0 0 0 / var(--panel-alpha, 1));
   backdrop-filter: none;
 }
-html:not(.app-blur) .settings,
-html.app-blur .settings,
-html.paint-panels .settings {
+html:not(.app-blur):not(.paint-menu) .settings,
+html.app-blur:not(.paint-menu) .settings {
   background: #160a22 !important;
   backdrop-filter: none;
 }
-html[data-theme="light"] .settings,
-html[data-theme="light"].paint-panels .settings {
+html[data-theme="light"]:not(.paint-menu) .settings {
   background: #fff8fc !important;
   backdrop-filter: none;
 }
-html[data-theme="amoled"] .settings,
-html[data-theme="amoled"] .set-nav {
+html[data-theme="amoled"]:not(.paint-menu) .settings,
+html[data-theme="amoled"]:not(.paint-menu) .set-nav {
   background: #000 !important;
 }
 html[data-theme="amoled"],
@@ -2740,22 +2738,25 @@ html[data-theme="amoled"] #app { background-color: #000; }
 .gset-search input, .gset-upload input, .gset-swatches input {
   background: transparent; border: 0; box-shadow: none; padding: 8px 0;
 }
-html.paint-panels .rail { background: var(--panel-rail) !important; }
-html.paint-panels .side { background: var(--panel-side) !important; }
-html.paint-panels .main { background: var(--panel-chat) !important; }
-html.paint-panels .pal-nav,
-html.paint-panels .pal-rail,
-html.paint-panels .disc-nav { background: var(--panel-side) !important; }
-html.paint-panels .pal-center,
-html.paint-panels .disc-center { background: var(--panel-chat) !important; }
-html.paint-panels .members { background: var(--panel-members) !important; }
-html.paint-panels .menu,
-html.paint-panels .msg-menu,
-html.paint-panels .bell-menu,
-html.paint-panels .thread-menu,
-html.paint-panels .attach-menu,
-html.paint-panels .sheet,
-html.paint-panels .settings { background: var(--menu-bg, var(--panel-side)) !important; }
+html.paint-rail .rail { background: var(--panel-rail) !important; }
+html.paint-side .side { background: var(--panel-side) !important; }
+html.paint-chat .main { background: var(--panel-chat) !important; }
+html.paint-side .pal-nav,
+html.paint-side .pal-rail,
+html.paint-side .disc-nav { background: var(--panel-side) !important; }
+html.paint-chat .pal-center,
+html.paint-chat .disc-center { background: var(--panel-chat) !important; }
+html.paint-members .members { background: var(--panel-members) !important; }
+html.paint-menu .settings,
+html.paint-menu .set-nav,
+html.paint-menu .menu,
+html.paint-menu .msg-menu,
+html.paint-menu .bell-menu,
+html.paint-menu .thread-menu,
+html.paint-menu .attach-menu,
+html.paint-menu .sheet { background: var(--menu-bg) !important; }
+html.paint-menu.app-blur .settings,
+html.paint-menu.app-blur .set-nav { backdrop-filter: blur(16px); }
 html.paint-text, html.paint-text .shell, html.paint-text .side, html.paint-text .main, html.paint-text .members { color: var(--text); }
 html.paint-text .profile-card {
   --text: #f4f5f7;
@@ -5651,8 +5652,8 @@ html[data-theme="light"] .shell.directory:has(.friends-dash) .main,
 html[data-theme="light"] .shell.directory:has(.disc-dash) .main,
 html[data-theme="amoled"] .shell.directory:has(.friends-dash) .main,
 html[data-theme="amoled"] .shell.directory:has(.disc-dash) .main,
-html.paint-panels .shell.directory:has(.friends-dash) .main,
-html.paint-panels .shell.directory:has(.disc-dash) .main {
+html.paint-chat .shell.directory:has(.friends-dash) .main,
+html.paint-chat .shell.directory:has(.disc-dash) .main {
   background: transparent !important;
   border: 0;
   box-shadow: none;
