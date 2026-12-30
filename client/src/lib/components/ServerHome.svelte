@@ -326,7 +326,7 @@
 
         <div class="home-actions">
           <button type="button" class="home-action" onclick={exploreServer}>
-            <span class="home-action-ico"><MessagesSquare size={20} /></span>
+            <span class="home-action-ico"><MessagesSquare size={22} /></span>
             <span>
               <strong>Chat</strong>
               <small>Start chatting</small>
@@ -335,7 +335,7 @@
           </button>
           {#if showMembersCard}
             <button type="button" class="home-action" onclick={exploreMembers}>
-              <span class="home-action-ico"><Users size={20} /></span>
+              <span class="home-action-ico"><Users size={22} /></span>
               <span>
                 <strong>Members</strong>
                 <small>Browse people</small>
@@ -344,7 +344,7 @@
             </button>
           {/if}
           <button type="button" class="home-action" onclick={openEvents}>
-            <span class="home-action-ico"><CalendarDays size={20} /></span>
+            <span class="home-action-ico"><CalendarDays size={22} /></span>
             <span>
               <strong>Events</strong>
               <small>{nextEvent ? (nextEvent.title || 'Event') + ' · ' + eventWhen(nextEvent) : 'Check upcoming events'}</small>
