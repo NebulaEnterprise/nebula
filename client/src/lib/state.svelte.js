@@ -68,6 +68,10 @@ export const ui = $state({
   bannerUrl: '',
   about: '',
   showLobby: false,
+  createdAt: '',
+  showCreatedAt: false,
+  showInviteLink: false,
+  inviteSlug: '',
   links: [],
   events: [],
   rulesChannelId: '',
@@ -1707,6 +1711,10 @@ export async function openServer(id, opts = {}) {
   ui.bannerUrl = data.bannerUrl || '';
   ui.about = data.about || '';
   ui.showLobby = !!data.showLobby;
+  ui.createdAt = data.createdAt || '';
+  ui.showCreatedAt = !!data.showCreatedAt;
+  ui.showInviteLink = !!data.showInviteLink;
+  ui.inviteSlug = data.inviteSlug || data.server?.slug || '';
   ui.hideMembers = !!data.hideMembers;
   ui.seeMembers = data.seeMembers !== false;
   if (!ui.seeMembers) ui.showMembers = false;
@@ -1814,6 +1822,10 @@ function snapServer(id) {
     bannerUrl: ui.bannerUrl,
     about: ui.about,
     showLobby: ui.showLobby,
+    createdAt: ui.createdAt,
+    showCreatedAt: ui.showCreatedAt,
+    showInviteLink: ui.showInviteLink,
+    inviteSlug: ui.inviteSlug,
     links: (ui.links || []).slice(),
     events: (ui.events || []).slice(),
     rulesChannelId: ui.rulesChannelId,
@@ -1838,6 +1850,10 @@ function restoreServer(id) {
   ui.bannerUrl = snap.bannerUrl;
   ui.about = snap.about;
   ui.showLobby = snap.showLobby;
+  ui.createdAt = snap.createdAt || '';
+  ui.showCreatedAt = !!snap.showCreatedAt;
+  ui.showInviteLink = !!snap.showInviteLink;
+  ui.inviteSlug = snap.inviteSlug || '';
   ui.links = (snap.links || []).slice();
   ui.events = (snap.events || []).slice();
   ui.rulesChannelId = snap.rulesChannelId || '';
@@ -4090,6 +4106,9 @@ function settingsSnapshot() {
     stickers: ui.stickers || [],
     hideMembers: !!ui.hideMembers,
     showLobby: !!ui.showLobby,
+    createdAt: ui.createdAt || '',
+    showCreatedAt: !!ui.showCreatedAt,
+    showInviteLink: !!ui.showInviteLink,
     onboarding: ui.onboarding,
     rulesChannelId: ui.rulesChannelId || '',
     official: ui.serverId === 'nebula-official',
@@ -4179,6 +4198,10 @@ export async function refreshServerAccess() {
     ui.bannerUrl = data.bannerUrl || '';
     ui.about = data.about || '';
     ui.showLobby = !!data.showLobby;
+    ui.createdAt = data.createdAt || ui.createdAt || '';
+    ui.showCreatedAt = !!data.showCreatedAt;
+    ui.showInviteLink = !!data.showInviteLink;
+    ui.inviteSlug = data.inviteSlug || data.server?.slug || ui.inviteSlug || '';
     ui.hideMembers = !!data.hideMembers;
     ui.seeMembers = data.seeMembers !== false;
     if (!ui.seeMembers) ui.showMembers = false;
@@ -4206,6 +4229,12 @@ export async function reloadSettings() {
   ui.settings = data.settings;
   ui.settingsTick += 1;
   paintServerTag(data.settings);
+  if (data.settings) {
+    if (data.settings.createdAt) ui.createdAt = data.settings.createdAt;
+    if (data.settings.showCreatedAt != null) ui.showCreatedAt = !!data.settings.showCreatedAt;
+    if (data.settings.showInviteLink != null) ui.showInviteLink = !!data.settings.showInviteLink;
+    if (data.settings.slug) ui.inviteSlug = data.settings.slug;
+  }
   if (Array.isArray(data.settings?.links)) ui.links = data.settings.links;
   await Promise.all([
     refreshServerAccess(),

@@ -16,7 +16,7 @@
   const TAG_COLORS = ['#5865f2', '#57f287', '#fee75c', '#eb459e', '#ed4245', '#f47b67', '#9b59b6', '#3498db', '#e67e22', '#1abc9c'];
   const NAV = [
     { label: 'Overview', pages: [
-      { id: 'overview', label: 'Overview', icon: Image, keys: 'profile icon banner name tag discovery description tags gaming anime music tech social education other custom invite vanity template links rules tickets clips transfer delete hide server list' },
+      { id: 'overview', label: 'Overview', icon: Image, keys: 'profile icon banner name tag discovery description tags gaming anime music tech social education other custom invite vanity template links rules tickets clips transfer delete hide server list creation date created events homepage' },
       { id: 'theme', label: 'Theme', icon: Palette, keys: 'accent colour color tint background' },
       { id: 'channels', label: 'Channels', icon: Hash, keys: 'category reorder text voice' },
     ]},
@@ -819,6 +819,25 @@
                 <p class="hint">Hides every member in the list for this server. The list disappears for everyone except roles with See Server List. Owners and administrators still see it.</p>
               </div>
               <button type="button" class="switch" class:on={!!s.hideMembers} role="switch" aria-checked={!!s.hideMembers} aria-label="Hide server list" onclick={() => run(() => guildAction({ type: 'settings', hideMembers: !s.hideMembers }))}><i></i></button>
+            </div>
+          </section>
+
+          <section class="gset-card">
+            <h3>Homepage details</h3>
+            <p class="hint">Show these above Events on the server home. Hidden servers can use this too — only people already in the server see it.</p>
+            <div class="gset-split">
+              <div>
+                <strong>Creation date</strong>
+                <p class="hint">The day this server was created.</p>
+              </div>
+              <button type="button" class="switch" class:on={!!s.showCreatedAt} role="switch" aria-checked={!!s.showCreatedAt} aria-label="Show creation date" onclick={() => run(() => guildAction({ type: 'settings', showCreatedAt: !s.showCreatedAt }))}><i></i></button>
+            </div>
+            <div class="gset-split">
+              <div>
+                <strong>Server link</strong>
+                <p class="hint">The invite link, even if this server is hidden from Discover.</p>
+              </div>
+              <button type="button" class="switch" class:on={!!s.showInviteLink} role="switch" aria-checked={!!s.showInviteLink} aria-label="Show server link" onclick={() => run(() => guildAction({ type: 'settings', showInviteLink: !s.showInviteLink }))}><i></i></button>
             </div>
           </section>
 

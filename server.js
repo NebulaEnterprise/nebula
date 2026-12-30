@@ -1679,6 +1679,9 @@ function hydrateGuild(g) {
   if (!Array.isArray(g.links)) { g.links = []; changed = true; }
   if (g.hideMembers == null) { g.hideMembers = false; changed = true; }
   if (g.showLobby == null) { g.showLobby = false; changed = true; }
+  if (g.showCreatedAt == null) { g.showCreatedAt = false; changed = true; }
+  if (g.showInviteLink == null) { g.showInviteLink = false; changed = true; }
+  if (!g.createdAt || !Date.parse(g.createdAt)) { g.createdAt = guildCreatedAt(g); changed = true; }
   if (g.discover == null) { g.discover = true; changed = true; }
   if (g.discover && !g.roomKey) { g.roomKey = crypto.randomBytes(32).toString('base64'); changed = true; }
   if (g.discover === false && g.roomKey) { g.roomKey = ''; changed = true; }
@@ -1998,6 +2001,20 @@ function serverSlug(g) {
   if (g.vanity) return String(g.vanity);
   const code = g.invites && Object.keys(g.invites)[0];
   return code || '';
+}
+
+function guildCreatedAt(g) {
+  if (g && g.createdAt && Date.parse(g.createdAt)) return g.createdAt;
+  let earliest = Infinity;
+  for (const mem of Object.values((g && g.members) || {})) {
+    const t = Date.parse(mem && mem.joinedAt || '');
+    if (t && t < earliest) earliest = t;
+  }
+  for (const inv of Object.values((g && g.invites) || {})) {
+    const t = Date.parse(inv && inv.createdAt || '');
+    if (t && t < earliest) earliest = t;
+  }
+  return Number.isFinite(earliest) ? new Date(earliest).toISOString() : new Date().toISOString();
 }
 
 function publicServer(g, user) {
@@ -5910,6 +5927,9 @@ app.post('/api/servers', auth, (req, res) => {
     tags: layout.tags,
     members: { [req.user.id]: { roles: ['everyone', 'owner'], joinedAt: new Date().toISOString() } },
     invites: {},
+    createdAt: new Date().toISOString(),
+    showCreatedAt: false,
+    showInviteLink: false,
     discover: req.body?.discover === false ? false : true,
   };
   const iconUrl = String(req.body?.iconUrl || '').trim().slice(0, 2000000);
@@ -5977,6 +5997,10 @@ app.get('/api/channels', auth, (req, res) => {
     links: Array.isArray(g.links) ? g.links : [],
     hideMembers: !!g.hideMembers,
     seeMembers: canSeeMemberList(g, req.user),
+    createdAt: guildCreatedAt(g),
+    showCreatedAt: !!g.showCreatedAt,
+    showInviteLink: !!g.showInviteLink,
+    inviteSlug: g.showInviteLink ? serverSlug(g) : '',
     events: (g.events || []).slice(0, 12),
     emoji: (g.emoji || []).map((e) => ({ id: e.id, name: e.name, url: e.url })),
     stickers: (g.stickers || []).map((e) => ({ id: e.id, name: e.name, url: e.url })),
@@ -8354,6 +8378,9 @@ function settingsView(g, user) {
     showLobby: !!g.showLobby,
     links: Array.isArray(g.links) ? g.links : [],
     hideMembers: !!g.hideMembers,
+    createdAt: guildCreatedAt(g),
+    showCreatedAt: !!g.showCreatedAt,
+    showInviteLink: !!g.showInviteLink,
     color: g.color,
     theme: g.theme,
     categories: g.categories,
@@ -8504,6 +8531,8 @@ app.post('/api/servers/:id/action', auth, (req, res) => {
       })).filter((item) => item.label && /^https?:\/\//i.test(item.url));
     }
     if (b.hideMembers != null) g.hideMembers = !!b.hideMembers;
+    if (b.showCreatedAt != null) g.showCreatedAt = !!b.showCreatedAt;
+    if (b.showInviteLink != null) g.showInviteLink = !!b.showInviteLink;
     if (b.discover != null) {
       const listed = !!b.discover;
       if (listed) {

@@ -9,7 +9,7 @@
   import { isSealedText } from '../vault.js';
   import {
     ui, openServer, openServerSettings, openPopout, hasPerm, toast,
-    pickChannel, isVoiceRoom, revealList, serverMuted,
+    pickChannel, isVoiceRoom, revealList, serverMuted, serverInvite,
   } from '../state.svelte.js';
   import {
     isFavoriteServer,
@@ -98,6 +98,18 @@
     return text;
   });
   const aboutArt = $derived(ui.bannerUrl || '');
+  const createdLabel = $derived.by(() => {
+    if (!ui.showCreatedAt) return '';
+    const n = Date.parse(ui.createdAt || '');
+    if (!n) return '';
+    return 'Created ' + new Date(n).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+  });
+  const homeLink = $derived.by(() => {
+    if (!ui.showInviteLink) return '';
+    const slug = ui.inviteSlug || ui.serverMeta?.slug || '';
+    return slug ? 'nebulaapp.space/' + slug : '';
+  });
+  const showEventMeta = $derived(!!(createdLabel || homeLink));
 
   const activity = $derived.by(() => {
     const rows = [];
@@ -240,6 +252,14 @@
     ui.dialog = { kind: 'notify' };
   }
 
+  async function copyHomeLink() {
+    const slug = ui.inviteSlug || ui.serverMeta?.slug || '';
+    const link = serverInvite(slug, ui.serverId) || (homeLink ? 'https://' + homeLink : '');
+    if (!link) return;
+    try { await navigator.clipboard.writeText(link); } catch (_) {}
+    toast('Invite link copied');
+  }
+
   function star() {
     toggleFavoriteServer(ui.serverId);
     favTick += 1;
@@ -343,14 +363,26 @@
               <em><ChevronRight size={18} /></em>
             </button>
           {/if}
-          <button type="button" class="home-action" onclick={openEvents}>
-            <span class="home-action-ico"><CalendarDays size={22} /></span>
-            <span>
-              <strong>Events</strong>
-              <small>{nextEvent ? (nextEvent.title || 'Event') + ' · ' + eventWhen(nextEvent) : 'Check upcoming events'}</small>
-            </span>
-            <em><ChevronRight size={18} /></em>
-          </button>
+          <div class="home-action-col">
+            {#if showEventMeta}
+              <div class="home-event-meta">
+                {#if createdLabel}<span>{createdLabel}</span>{/if}
+                {#if homeLink}
+                  <button type="button" class="home-event-link" onclick={copyHomeLink} title="Copy invite link">
+                    <Link2 size={12} /> {homeLink}
+                  </button>
+                {/if}
+              </div>
+            {/if}
+            <button type="button" class="home-action" onclick={openEvents}>
+              <span class="home-action-ico"><CalendarDays size={22} /></span>
+              <span>
+                <strong>Events</strong>
+                <small>{nextEvent ? (nextEvent.title || 'Event') + ' · ' + eventWhen(nextEvent) : 'Check upcoming events'}</small>
+              </span>
+              <em><ChevronRight size={18} /></em>
+            </button>
+          </div>
         </div>
 
         <div class="home-lower">
