@@ -388,7 +388,7 @@
         </div>
       {:else}
         {#if ui.me}
-          <section class="pal-hero">
+          <section class="pal-hero" class:status-open={statusOpen}>
             <div class="pal-hero-banner">
               {#if ui.me.bannerUrl}<Photo url={ui.me.bannerUrl} fill />{/if}
             </div>

@@ -6,10 +6,12 @@ const TUNNEL = {
 };
 const RAW = 'https://raw.githubusercontent.com/NebulaEnterprise/nebula/main/index.html';
 const LIVE = 'https://nebulaapp.space/';
-const BUILD_PROBE = 'nebula-refresh-482';
+const BUILD_PROBE = 'nebula-refresh-485';
 
 let reloading = false;
 let checking = false;
+let pending = false;
+let lastTick = 0;
 
 function stampFrom(value) {
   const found = [...String(value || '').matchAll(/assets\/index-[A-Za-z0-9_-]+\.(?:js|css)/g)].map((match) => match[0]);
@@ -70,6 +72,13 @@ async function publishedStamp() {
   return stampFrom(await readText(page.href));
 }
 
+function clientActive() {
+  if (typeof document === 'undefined') return false;
+  if (document.hidden || document.visibilityState === 'hidden') return false;
+  if (typeof document.hasFocus === 'function' && !document.hasFocus()) return false;
+  return true;
+}
+
 function showBoot() {
   if (typeof document === 'undefined') return;
   if (document.querySelector('.boot')) return;
@@ -89,10 +98,13 @@ function desk() {
 
 function reloadFresh() {
   if (reloading || (typeof window !== 'undefined' && window.__nebulaUpdating)) return;
+  if (!clientActive()) {
+    pending = true;
+    return;
+  }
   reloading = true;
   if (typeof window !== 'undefined') window.__nebulaUpdating = true;
   showBoot();
-  try { desk()?.attention?.(); } catch (_) {}
   const go = () => {
     const api = desk();
     if (api && typeof api.reloadSite === 'function') {
@@ -113,29 +125,40 @@ async function check() {
   checking = true;
   try {
     const published = await publishedStamp();
-    if (!published || published === mine) return;
-    const start = Date.now();
-    while (!(await filesReady(published))) {
-      if (Date.now() - start > 90000) return;
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-      if (reloading) return;
+    if (!published || published === mine) {
+      pending = false;
+      return;
     }
+    if (!(await filesReady(published))) return;
     if (published === runningBuild()) return;
+    if (!clientActive()) {
+      pending = true;
+      return;
+    }
+    pending = false;
     reloadFresh();
   } finally {
     checking = false;
   }
 }
 
+function tick() {
+  const now = Date.now();
+  if (now - lastTick < 2000) return;
+  lastTick = now;
+  check();
+}
+
 export function watchForUpdates() {
-  const tick = () => { check(); };
-  setTimeout(tick, 800);
-  setInterval(tick, 4000);
-  document.addEventListener('visibilitychange', tick);
-  window.addEventListener('pageshow', tick);
-  window.addEventListener('focus', tick);
+  setTimeout(tick, 2500);
+  setInterval(() => {
+    if (clientActive() || pending) tick();
+  }, 15000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) tick();
+  });
+  window.addEventListener('focus', () => { tick(); });
   onGateway((packet) => {
-    const type = packet && packet.t;
-    if (type === 'SITE' || type === 'READY' || type === 'RESUMED' || type === 'RESYNC') tick();
+    if (packet && packet.t === 'SITE') tick();
   });
 }

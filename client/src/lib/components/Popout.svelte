@@ -344,11 +344,6 @@
         <div class="profile-row"><span><Clock size={14} /> Last seen</span><strong>{profileSeen(u, nowClock.t)}</strong></div>
         <div class="profile-row"><span><Circle size={14} /> Online status</span><strong><i style="background:{statusColor[u.status] || statusColor.offline}"></i>{statusName[u.status] || 'Offline'}</strong></div>
       </section>
-      {#if rel === 'outgoing'}
-        <div class="stack">
-          <button class="btn" onclick={() => act('cancel')}>Cancel request</button>
-        </div>
-      {/if}
       <div class="pop-meta">
         <div>
           <span>Member since</span>
@@ -443,6 +438,7 @@
       <div class="pop-menu">
         {#if rel === 'friends'}<button type="button" onclick={() => act('remove')}>Remove friend</button>{/if}
         {#if rel === 'none'}<button type="button" onclick={() => act('request')}>Add friend</button>{/if}
+        {#if rel === 'outgoing'}<button type="button" onclick={() => act('cancel')}>Cancel request</button>{/if}
         {#if rel === 'blocked'}<button type="button" onclick={() => act('unblock')}>Unblock</button>{/if}
         <button type="button" onclick={() => copyText(u.username ? '@' + u.username : u.id, 'username')}>Copy username</button>
         <button type="button" onclick={() => copyText(u.id, 'user ID')}>Copy user ID</button>

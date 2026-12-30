@@ -637,7 +637,7 @@ function createWindow() {
     loadedScript = await currentScript();
     lastPulse = Date.now();
     hungAt = 0;
-    contents.focus();
+    if (mainWindow.isFocused()) contents.focus();
     sendChromeState();
     watchBoot();
     if (pulseFresh() || await appMounted()) {
@@ -649,17 +649,20 @@ function createWindow() {
   mainWindow.on('show', () => {
     watchBoot();
     recoverIfBlank().catch(() => {});
+    applyPendingUpdate();
   });
   mainWindow.on('hide', () => {
     markAway();
-    applyPendingUpdate();
   });
   mainWindow.on('minimize', () => {
     markAway();
-    applyPendingUpdate();
   });
   mainWindow.on('restore', () => {
     wakeRenderer('restore').catch(() => {});
+    applyPendingUpdate();
+  });
+  mainWindow.on('focus', () => {
+    applyPendingUpdate();
   });
 
   mainWindow.on('resize', layout);
@@ -829,8 +832,12 @@ ipcMain.handle('open-image', async (_event, payload) => {
   return !opened;
 });
 
+function windowIdle() {
+  return windowAway() || !mainWindow || mainWindow.isDestroyed() || !mainWindow.isFocused();
+}
+
 async function reloadFromPage(force) {
-  if (!force && !windowAway()) {
+  if (!force && windowIdle()) {
     pendingUpdate = true;
     return;
   }
@@ -844,26 +851,37 @@ async function reloadFromPage(force) {
 
 function applyPendingUpdate() {
   if (!pendingUpdate) return;
-  reloadFromPage(false).catch(() => {});
+  if (windowIdle()) return;
+  reloadFromPage(true).catch(() => {});
 }
 
 ipcMain.on('renderer-pulse', () => {
   lastPulse = Date.now();
   hungAt = 0;
 });
+let flashing = false;
 function flashTaskbar() {
   if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isFocused()) return;
+  if (flashing) return;
+  flashing = true;
   try {
     mainWindow.flashFrame(true);
     mainWindow.once('focus', () => {
+      flashing = false;
       try { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.flashFrame(false); } catch (_) {}
     });
-  } catch (_) {}
+  } catch (_) {
+    flashing = false;
+  }
 }
 
 ipcMain.on('retry', () => { reloadFromPage(true).catch(() => {}); });
 ipcMain.on('reload-site', () => {
-  flashTaskbar();
+  if (windowIdle()) {
+    pendingUpdate = true;
+    return;
+  }
   reloadFromPage(true).catch(() => {});
 });
 ipcMain.on('taskbar-attention', () => { flashTaskbar(); });
