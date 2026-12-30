@@ -121,65 +121,24 @@
           el.innerHTML = '<div><img src="./logo.webp?v=3" alt=""><strong>Nebula</strong><i></i></div>';
           document.body.appendChild(el);
         }
-        function pointAssets(html, origin) {
-          var host = String(origin || '').replace(/\/$/, '');
-          var bust = String(Date.now());
-          return String(html || '').replace(
-            /(\s(?:src|href)=)(["'])(?:\.\/)?assets\/(index-[A-Za-z0-9_-]+\.(?:js|css))(?:\?[^"']*)?\2/g,
-            function (_, attr, quote, file) {
-              return attr + quote + host + '/assets/' + file + '?v=' + bust + quote;
-            }
-          );
-        }
-        async function probe(url) {
-          try {
-            var res = await fetch(url, { cache: 'no-store' });
-            if (!res.ok) return false;
-            var type = String(res.headers.get('content-type') || '');
-            if (url.indexOf('.js') !== -1 && /html/i.test(type) && !/javascript|ecmascript/i.test(type)) return false;
-            if (url.indexOf('.css') !== -1 && /html/i.test(type) && !/css/i.test(type)) return false;
-            return true;
-          } catch (err) { return false; }
-        }
-        async function filesOn(origin, stamp) {
-          var files = String(stamp || '').split('|').filter(Boolean);
-          if (!files.length) return false;
-          for (var i = 0; i < files.length; i++) {
-            var name = files[i].replace(/^.*assets\//, 'assets/');
-            if (!(await probe(origin.replace(/\/$/, '') + '/' + name + '?t=' + Date.now()))) return false;
-          }
-          return true;
-        }
-        async function readText(url) {
-          try {
-            var res = await fetch(url, { cache: 'no-store' });
-            if (!res.ok) return '';
-            return await res.text();
-          } catch (err) { return ''; }
-        }
-        async function applyBuild(stamp) {
+        function reloadNow() {
           if (window.__nebulaUpdating) return;
           window.__nebulaUpdating = true;
           splash();
-          var api = apiBase();
-          var pages = new URL('./', document.baseURI).origin;
-          var origin = (await filesOn(api, stamp)) ? api : ((await filesOn(pages, stamp)) ? pages : '');
-          var html = '';
-          if (origin) {
-            html = await readText(api + '/api/site?t=' + Date.now());
-            if (!html) html = await readText(api + '/index.html?t=' + Date.now());
-          }
-          if (html && stampFrom(html)) {
-            try {
-              document.open('text/html');
-              document.write(pointAssets(html, origin));
-              document.close();
-              return;
-            } catch (err) {}
-          }
           var url = new URL(location.href);
           url.searchParams.set('boot', String(Date.now()));
-          location.replace(url.toString());
+          setTimeout(function () { location.replace(url.toString()); }, 60);
+        }
+        async function filesReady(stamp) {
+          var files = String(stamp || '').split('|').filter(Boolean);
+          if (!files.length) return false;
+          for (var i = 0; i < files.length; i++) {
+            try {
+              var res = await fetch(new URL(files[i], document.baseURI).href, { cache: 'no-store' });
+              if (!res.ok) return false;
+            } catch (err) { return false; }
+          }
+          return true;
         }
         async function check() {
           if (checking || window.__nebulaUpdating) return;
@@ -195,14 +154,13 @@
                 stamp = stampFrom(data && data.stamp);
               }
             } catch (err) {}
-            if (!stamp) stamp = stampFrom(await readText('https://raw.githubusercontent.com/NebulaEnterprise/nebula/main/index.html?t=' + Date.now()));
-            if (stamp && stamp !== current) await applyBuild(stamp);
+            if (stamp && stamp !== current && await filesReady(stamp)) reloadNow();
           } finally {
             checking = false;
           }
         }
-        setTimeout(check, 800);
-        setInterval(check, 3000);
+        setTimeout(check, 2000);
+        setInterval(check, 4000);
         document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
       })();
     </script>

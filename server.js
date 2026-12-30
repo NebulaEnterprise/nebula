@@ -4273,14 +4273,6 @@ app.get('/api/build', (req, res) => {
   res.json({ ok: true, stamp: siteBuild() });
 });
 
-app.get('/api/site', (req, res) => {
-  const file = path.join(FRONTEND_DIR, 'index.html');
-  if (!fs.existsSync(file)) return res.status(404).json({ error: 'site not found' });
-  res.set('Access-Control-Allow-Origin', '*');
-  res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
-  res.type('html').send(fs.readFileSync(file, 'utf8'));
-});
-
 app.post('/api/auth/request-code', async (req, res) => {
   const { email, username, password } = req.body || {};
   if (!email || !username || !password) {
@@ -11180,11 +11172,8 @@ async function pullUpdates() {
     const remote = await git(['rev-parse', 'origin/main']);
     if (!remote || remote === before) return;
     if ((await git(['pull', '--ff-only', 'origin', 'main'])) === null) {
-      if ((await git(['reset', '--hard', 'origin/main'])) === null) {
-        console.log('  GitHub has a newer Nebula, but this folder has local changes so it was left as-is.');
-        return;
-      }
-      console.log('  Reset to origin/main so the GitHub site update can load.');
+      console.log('  GitHub has a newer Nebula, but this folder has local changes so it was left as-is.');
+      return;
     }
     const changed = await git(['diff', '--name-only', before, 'HEAD']);
     const files = String(changed || '').split('\n').map((file) => file.trim()).filter(Boolean);
@@ -11290,9 +11279,8 @@ function listen() {
     console.log('  Email: ' + GMAIL_USER);
     console.log(r2Config() ? '  Scrambled chats: Cloudflare R2' : '  Scrambled chats: this PC (.env has no Cloudflare keys)');
     publishExistingMedia().catch((err) => console.log('  Cloudflare sync skipped: ' + (err.message || err)));
-    console.log('  Checking GitHub for updates every 12s.');
-    pullUpdates().catch(() => {});
-    setInterval(() => { pullUpdates().catch(() => {}); }, 12000);
+    console.log('  Checking GitHub for updates every 30s.');
+    setInterval(() => { pullUpdates().catch(() => {}); }, 30000);
     try { queueSavedSongs(); } catch (err) { console.log('  Profile songs will save when you open settings.'); }
   });
   httpServer.keepAliveTimeout = 65000;
