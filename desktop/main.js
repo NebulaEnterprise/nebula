@@ -637,7 +637,7 @@ function createWindow() {
     loadedScript = await currentScript();
     lastPulse = Date.now();
     hungAt = 0;
-    if (mainWindow.isFocused()) contents.focus();
+    contents.focus();
     sendChromeState();
     watchBoot();
     if (pulseFresh() || await appMounted()) {
@@ -649,20 +649,11 @@ function createWindow() {
   mainWindow.on('show', () => {
     watchBoot();
     recoverIfBlank().catch(() => {});
-    applyPendingUpdate();
   });
-  mainWindow.on('hide', () => {
-    markAway();
-  });
-  mainWindow.on('minimize', () => {
-    markAway();
-  });
+  mainWindow.on('hide', markAway);
+  mainWindow.on('minimize', markAway);
   mainWindow.on('restore', () => {
     wakeRenderer('restore').catch(() => {});
-    applyPendingUpdate();
-  });
-  mainWindow.on('focus', () => {
-    applyPendingUpdate();
   });
 
   mainWindow.on('resize', layout);
@@ -832,15 +823,7 @@ ipcMain.handle('open-image', async (_event, payload) => {
   return !opened;
 });
 
-function windowIdle() {
-  return windowAway() || !mainWindow || mainWindow.isDestroyed() || !mainWindow.isFocused();
-}
-
-async function reloadFromPage(force) {
-  if (!force && windowIdle()) {
-    pendingUpdate = true;
-    return;
-  }
+async function reloadFromPage() {
   bootTries = 0;
   recovering = false;
   blankSince = 0;
@@ -849,42 +832,13 @@ async function reloadFromPage(force) {
   await openFresh(true);
 }
 
-function applyPendingUpdate() {
-  if (!pendingUpdate) return;
-  if (windowIdle()) return;
-  reloadFromPage(true).catch(() => {});
-}
-
 ipcMain.on('renderer-pulse', () => {
   lastPulse = Date.now();
   hungAt = 0;
 });
-let flashing = false;
-function flashTaskbar() {
-  if (!mainWindow || mainWindow.isDestroyed()) return;
-  if (mainWindow.isFocused()) return;
-  if (flashing) return;
-  flashing = true;
-  try {
-    mainWindow.flashFrame(true);
-    mainWindow.once('focus', () => {
-      flashing = false;
-      try { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.flashFrame(false); } catch (_) {}
-    });
-  } catch (_) {
-    flashing = false;
-  }
-}
-
-ipcMain.on('retry', () => { reloadFromPage(true).catch(() => {}); });
-ipcMain.on('reload-site', () => {
-  if (windowIdle()) {
-    pendingUpdate = true;
-    return;
-  }
-  reloadFromPage(true).catch(() => {});
-});
-ipcMain.on('taskbar-attention', () => { flashTaskbar(); });
+ipcMain.on('retry', () => { reloadFromPage().catch(() => {}); });
+ipcMain.on('reload-site', () => { reloadFromPage().catch(() => {}); });
+ipcMain.on('taskbar-attention', () => {});
 ipcMain.on('win-min', () => { if (mainWindow) mainWindow.minimize(); });
 ipcMain.on('win-max', () => {
   if (!mainWindow) return;
