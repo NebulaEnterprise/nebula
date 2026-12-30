@@ -6,7 +6,7 @@ const TUNNEL = {
 };
 const RAW = 'https://raw.githubusercontent.com/NebulaEnterprise/nebula/main/index.html';
 const LIVE = 'https://nebulaapp.space/';
-const BUILD_PROBE = 'nebula-refresh-479';
+const BUILD_PROBE = 'nebula-refresh-480';
 
 let reloading = false;
 let checking = false;
@@ -119,7 +119,6 @@ async function reloadFresh() {
 
 async function check() {
   if (checking || reloading || (typeof window !== 'undefined' && window.__nebulaUpdating)) return;
-  if (typeof document !== 'undefined' && document.hidden) return;
   const mine = runningBuild();
   if (!mine) return;
   checking = true;
@@ -129,8 +128,8 @@ async function check() {
     const start = Date.now();
     while (!(await filesReady(published))) {
       if (Date.now() - start > 90000) return;
-      await new Promise((resolve) => setTimeout(resolve, 2500));
-      if (reloading || (typeof document !== 'undefined' && document.hidden)) return;
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      if (reloading) return;
     }
     if (published === runningBuild()) return;
     await reloadFresh();
@@ -140,9 +139,14 @@ async function check() {
 }
 
 export function watchForUpdates() {
-  setTimeout(check, 2500);
-  setInterval(check, 8000);
+  const tick = () => { check(); };
+  setTimeout(tick, 800);
+  setInterval(tick, 4000);
+  document.addEventListener('visibilitychange', tick);
+  window.addEventListener('pageshow', tick);
+  window.addEventListener('focus', tick);
   onGateway((packet) => {
-    if (packet && packet.t === 'SITE') check();
+    const type = packet && packet.t;
+    if (type === 'SITE' || type === 'READY' || type === 'RESUMED' || type === 'RESYNC') tick();
   });
 }

@@ -178,7 +178,7 @@
           location.replace(url.toString());
         }
         async function check() {
-          if (checking || window.__nebulaUpdating || document.hidden) return;
+          if (checking || window.__nebulaUpdating) return;
           var current = mine();
           if (!current) return;
           checking = true;
@@ -187,8 +187,8 @@
             if (!stamp || stamp === current) return;
             var start = Date.now();
             while (!(await filesReady(stamp))) {
-              if (Date.now() - start > 90000 || document.hidden) return;
-              await new Promise(function (resolve) { setTimeout(resolve, 2500); });
+              if (Date.now() - start > 90000) return;
+              await new Promise(function (resolve) { setTimeout(resolve, 2000); });
             }
             if (stamp === mine()) return;
             await reloadNow();
@@ -196,8 +196,11 @@
             checking = false;
           }
         }
-        setTimeout(check, 2500);
-        setInterval(check, 8000);
+        setTimeout(check, 800);
+        setInterval(check, 4000);
+        document.addEventListener('visibilitychange', check);
+        window.addEventListener('pageshow', check);
+        window.addEventListener('focus', check);
       })();
     </script>
   </body>
