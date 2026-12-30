@@ -851,8 +851,22 @@ ipcMain.on('renderer-pulse', () => {
   lastPulse = Date.now();
   hungAt = 0;
 });
+function flashTaskbar() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  try {
+    mainWindow.flashFrame(true);
+    mainWindow.once('focus', () => {
+      try { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.flashFrame(false); } catch (_) {}
+    });
+  } catch (_) {}
+}
+
 ipcMain.on('retry', () => { reloadFromPage(true).catch(() => {}); });
-ipcMain.on('reload-site', () => { reloadFromPage(true).catch(() => {}); });
+ipcMain.on('reload-site', () => {
+  flashTaskbar();
+  reloadFromPage(true).catch(() => {});
+});
+ipcMain.on('taskbar-attention', () => { flashTaskbar(); });
 ipcMain.on('win-min', () => { if (mainWindow) mainWindow.minimize(); });
 ipcMain.on('win-max', () => {
   if (!mainWindow) return;

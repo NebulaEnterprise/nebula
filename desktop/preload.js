@@ -7,6 +7,9 @@ contextBridge.exposeInMainWorld('nebulaDesktop', {
   reloadSite() {
     ipcRenderer.send('reload-site');
   },
+  attention() {
+    ipcRenderer.send('taskbar-attention');
+  },
   openImage(payload) {
     return ipcRenderer.invoke('open-image', payload);
   },

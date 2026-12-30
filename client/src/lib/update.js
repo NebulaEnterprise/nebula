@@ -6,7 +6,7 @@ const TUNNEL = {
 };
 const RAW = 'https://raw.githubusercontent.com/NebulaEnterprise/nebula/main/index.html';
 const LIVE = 'https://nebulaapp.space/';
-const BUILD_PROBE = 'nebula-refresh-480';
+const BUILD_PROBE = 'nebula-refresh-481';
 
 let reloading = false;
 let checking = false;
@@ -46,18 +46,10 @@ async function probe(url) {
 async function filesReady(stamp) {
   const files = String(stamp || '').split('|').filter(Boolean);
   if (!files.length) return false;
-  const bases = [document.baseURI, LIVE];
-  for (const base of bases) {
-    let ok = true;
-    for (const file of files) {
-      if (!(await probe(assetUrl(file, base)))) {
-        ok = false;
-        break;
-      }
-    }
-    if (ok) return true;
+  for (const file of files) {
+    if (!(await probe(assetUrl(file, document.baseURI)))) return false;
   }
-  return false;
+  return true;
 }
 
 async function readText(url) {
@@ -83,6 +75,7 @@ function showBoot() {
   if (document.querySelector('.boot')) return;
   const el = document.createElement('div');
   el.className = 'boot';
+  el.id = 'nebula-boot';
   el.setAttribute('data-build', BUILD_PROBE);
   el.setAttribute('role', 'status');
   el.setAttribute('aria-label', 'Nebula');
@@ -90,31 +83,27 @@ function showBoot() {
   document.body.appendChild(el);
 }
 
-function sameOriginHtml(html) {
-  const bust = String(Date.now());
-  return String(html || '').replace(
-    /(\s(?:src|href)=)(["'])(?:\.\/)?assets\/(index-[A-Za-z0-9_-]+\.(?:js|css))(?:\?[^"']*)?\2/g,
-    (_, attr, quote, file) => attr + quote + './assets/' + file + '?v=' + bust + quote
-  );
+function desk() {
+  return typeof window !== 'undefined' ? window.nebulaDesktop : null;
 }
 
-async function reloadFresh() {
+function reloadFresh() {
   if (reloading || (typeof window !== 'undefined' && window.__nebulaUpdating)) return;
   reloading = true;
   if (typeof window !== 'undefined') window.__nebulaUpdating = true;
   showBoot();
-  const html = await readText(RAW + '?t=' + Date.now());
-  if (html && stampFrom(html)) {
-    try {
-      document.open('text/html');
-      document.write(sameOriginHtml(html));
-      document.close();
+  try { desk()?.attention?.(); } catch (_) {}
+  const go = () => {
+    const api = desk();
+    if (api && typeof api.reloadSite === 'function') {
+      api.reloadSite();
       return;
-    } catch (_) {}
-  }
-  const next = new URL(location.href);
-  next.searchParams.set('boot', String(Date.now()));
-  location.replace(next.href);
+    }
+    const next = new URL(location.href);
+    next.searchParams.set('boot', String(Date.now()));
+    location.replace(next.href);
+  };
+  requestAnimationFrame(() => setTimeout(go, 60));
 }
 
 async function check() {
@@ -132,7 +121,7 @@ async function check() {
       if (reloading) return;
     }
     if (published === runningBuild()) return;
-    await reloadFresh();
+    reloadFresh();
   } finally {
     checking = false;
   }

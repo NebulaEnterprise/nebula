@@ -14,5 +14,6 @@ preloadLook()
 const app = mount(App, {
   target: document.getElementById('app'),
 })
+document.getElementById('nebula-boot')?.remove()
 
 export default app
