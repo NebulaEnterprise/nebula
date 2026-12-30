@@ -121,24 +121,53 @@
           el.innerHTML = '<div><img src="./logo.webp?v=3" alt=""><strong>Nebula</strong><i></i></div>';
           document.body.appendChild(el);
         }
-        function reloadNow() {
-          if (window.__nebulaUpdating) return;
-          window.__nebulaUpdating = true;
-          splash();
-          var url = new URL(location.href);
-          url.searchParams.set('boot', String(Date.now()));
-          setTimeout(function () { location.replace(url.toString()); }, 60);
+        function sameOriginHtml(html) {
+          var bust = String(Date.now());
+          return String(html || '').replace(
+            /(\s(?:src|href)=)(["'])(?:\.\/)?assets\/(index-[A-Za-z0-9_-]+\.(?:js|css))(?:\?[^"']*)?\2/g,
+            function (_, attr, quote, file) {
+              return attr + quote + './assets/' + file + '?v=' + bust + quote;
+            }
+          );
+        }
+        async function readText(url) {
+          try {
+            var res = await fetch(url, { cache: 'no-store' });
+            if (!res.ok) return '';
+            return await res.text();
+          } catch (err) { return ''; }
         }
         async function filesReady(stamp) {
           var files = String(stamp || '').split('|').filter(Boolean);
           if (!files.length) return false;
           for (var i = 0; i < files.length; i++) {
             try {
-              var res = await fetch(new URL(files[i], document.baseURI).href, { cache: 'no-store' });
+              var url = new URL(files[i].replace(/^.*assets\//, 'assets/'), document.baseURI);
+              url.searchParams.set('t', String(Date.now()));
+              var res = await fetch(url.href, { cache: 'no-store' });
               if (!res.ok) return false;
+              var type = String(res.headers.get('content-type') || '');
+              if (files[i].indexOf('.js') !== -1 && /html/i.test(type) && !/javascript|ecmascript/i.test(type)) return false;
             } catch (err) { return false; }
           }
           return true;
+        }
+        async function reloadNow(stamp) {
+          if (window.__nebulaUpdating) return;
+          window.__nebulaUpdating = true;
+          splash();
+          var html = await readText('https://raw.githubusercontent.com/NebulaEnterprise/nebula/main/index.html?t=' + Date.now());
+          if (html && stampFrom(html)) {
+            try {
+              document.open('text/html');
+              document.write(sameOriginHtml(html));
+              document.close();
+              return;
+            } catch (err) {}
+          }
+          var url = new URL(location.href);
+          url.searchParams.set('boot', String(Date.now()));
+          location.replace(url.toString());
         }
         async function check() {
           if (checking || window.__nebulaUpdating) return;
@@ -154,13 +183,26 @@
                 stamp = stampFrom(data && data.stamp);
               }
             } catch (err) {}
-            if (stamp && stamp !== current && await filesReady(stamp)) reloadNow();
+            if (!stamp) stamp = stampFrom(await readText('https://raw.githubusercontent.com/NebulaEnterprise/nebula/main/index.html?t=' + Date.now()));
+            if (stamp && stamp !== current) {
+              splash();
+              var start = Date.now();
+              while (!(await filesReady(stamp))) {
+                if (Date.now() - start > 90000) {
+                  var el = document.querySelector('.boot');
+                  if (el) el.remove();
+                  return;
+                }
+                await new Promise(function (resolve) { setTimeout(resolve, 2000); });
+              }
+              await reloadNow(stamp);
+            }
           } finally {
             checking = false;
           }
         }
-        setTimeout(check, 2000);
-        setInterval(check, 4000);
+        setTimeout(check, 800);
+        setInterval(check, 3000);
         document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
       })();
     </script>

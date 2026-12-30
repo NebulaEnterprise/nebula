@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const zlib = require('zlib');
-const { execFile, spawn } = require('child_process');
+const { execFile, execFileSync, spawn } = require('child_process');
 const https = require('https');
 const http = require('http');
 const { v4: uuidv4 } = require('uuid');
@@ -4251,6 +4251,20 @@ function siteBuild() {
   return '';
 }
 
+function siteRev() {
+  try {
+    return String(execFileSync('git', ['rev-parse', 'HEAD'], {
+      cwd: __dirname, timeout: 5000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+    })).trim();
+  } catch (_) {
+    return '';
+  }
+}
+
+function pingSite() {
+  try { if (hub) hub.all('SITE', { stamp: siteBuild(), rev: siteRev() }); } catch (_) {}
+}
+
 const app = express();
 app.set('etag', false);
 app.use(cors({ maxAge: 7200 }));
@@ -4270,7 +4284,7 @@ app.use((req, res, next) => {
 app.use(express.static(FRONTEND_DIR));
 
 app.get('/api/build', (req, res) => {
-  res.json({ ok: true, stamp: siteBuild() });
+  res.json({ ok: true, stamp: siteBuild(), rev: siteRev() });
 });
 
 app.post('/api/auth/request-code', async (req, res) => {
@@ -11168,20 +11182,25 @@ async function pullUpdates() {
   pulling = true;
   try {
     const before = await git(['rev-parse', 'HEAD']);
-    if (!before || (await git(['fetch', 'origin', 'main'])) === null) return;
-    const remote = await git(['rev-parse', 'origin/main']);
+    if (!before) return;
+    const fetched = await git(['fetch', 'origin', '+refs/heads/main:refs/remotes/origin/main']);
+    if (fetched === null && (await git(['fetch', 'origin'])) === null) return;
+    const remote = (await git(['rev-parse', 'origin/main'])) || (await git(['rev-parse', 'FETCH_HEAD']));
     if (!remote || remote === before) return;
-    if ((await git(['pull', '--ff-only', 'origin', 'main'])) === null) {
-      console.log('  GitHub has a newer Nebula, but this folder has local changes so it was left as-is.');
-      return;
+    if ((await git(['merge', '--ff-only', remote])) === null) {
+      if ((await git(['reset', '--hard', remote])) === null) {
+        console.log('  GitHub has a newer Nebula, but this folder has local changes so it was left as-is.');
+        return;
+      }
+      console.log('  Reset to GitHub main so the new site can load.');
     }
     const changed = await git(['diff', '--name-only', before, 'HEAD']);
     const files = String(changed || '').split('\n').map((file) => file.trim()).filter(Boolean);
-    const siteFile = (file) => /^(client\/|dist\/|assets\/)/.test(file) || file === 'index.html' || file === 'favicon.svg' || file.endsWith('.md');
+    const siteFile = (file) => /^(client\/|dist\/|assets\/)/.test(file) || file === 'index.html' || file === '404.html' || file === 'sw.js' || file === 'favicon.svg' || file === 'favicon.png' || file.endsWith('.md');
     const serverChanged = files.some((file) => !siteFile(file));
+    pingSite();
     if (!serverChanged) {
       console.log('  Site files updated from GitHub. Open pages will refresh themselves.');
-      try { if (hub) hub.all('SITE', { stamp: siteBuild() }); } catch (_) {}
       return;
     }
     if (files.some((file) => file === 'package.json' || file === 'package-lock.json')) {
@@ -11279,8 +11298,10 @@ function listen() {
     console.log('  Email: ' + GMAIL_USER);
     console.log(r2Config() ? '  Scrambled chats: Cloudflare R2' : '  Scrambled chats: this PC (.env has no Cloudflare keys)');
     publishExistingMedia().catch((err) => console.log('  Cloudflare sync skipped: ' + (err.message || err)));
-    console.log('  Checking GitHub for updates every 30s.');
-    setInterval(() => { pullUpdates().catch(() => {}); }, 30000);
+    console.log('  Checking GitHub for updates every 15s.');
+    pingSite();
+    pullUpdates().catch(() => {});
+    setInterval(() => { pullUpdates().catch(() => {}); }, 15000);
     try { queueSavedSongs(); } catch (err) { console.log('  Profile songs will save when you open settings.'); }
   });
   httpServer.keepAliveTimeout = 65000;
