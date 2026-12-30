@@ -6,6 +6,7 @@ const TUNNEL = {
   'bypass-tunnel-reminder': 'true',
 };
 const RAW = 'https://raw.githubusercontent.com/NebulaEnterprise/nebula/main/index.html';
+const BUILD_PROBE = 'nebula-refresh-477';
 
 let reloading = false;
 let checking = false;
@@ -79,6 +80,7 @@ function showBoot() {
   if (document.querySelector('.boot')) return;
   const el = document.createElement('div');
   el.className = 'boot';
+  el.setAttribute('data-build', BUILD_PROBE);
   el.setAttribute('role', 'status');
   el.setAttribute('aria-label', 'Nebula');
   el.innerHTML = '<div><img src="./logo.webp?v=3" alt="" /><strong>Nebula</strong><i></i></div>';
