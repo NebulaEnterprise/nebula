@@ -19,8 +19,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Caveat:wght@600&family=Fraunces:opsz,wght@9..144,650&family=JetBrains+Mono:wght@650&family=Nunito:wght@750&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <title>Nebula</title>
-    <script type="module" crossorigin src="./assets/index-BdkhPEws.js?v=459"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-DRDF_lDv.css?v=459">
+    <script type="module" crossorigin src="./assets/index-BpK_cSMg.js?v=460"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DRDF_lDv.css?v=460">
   </head>
   <body>
     <div id="app"></div>
@@ -68,7 +68,11 @@
           Promise.all(jobs).then(done, done);
         }
         var lastOk = Date.now();
+        document.addEventListener('visibilitychange', function () {
+          if (!document.hidden && alive()) lastOk = Date.now();
+        });
         setInterval(function () {
+          if (document.hidden) return;
           if (alive()) {
             lastOk = Date.now();
             try { sessionStorage.removeItem(KEY); } catch (err) {}

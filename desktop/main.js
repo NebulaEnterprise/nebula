@@ -249,7 +249,6 @@ let checking = false;
 let hungAt = 0;
 let lastPulse = 0;
 let lastFresh = 0;
-const HIDDEN_RELOAD_MS = 20 * 60 * 1000;
 const PING_MS = 1500;
 const PULSE_STALE_MS = 10000;
 const HUNG_MS = 12000;
@@ -447,11 +446,12 @@ async function recoverIfBlank() {
   if (!url || url.startsWith('file:') || !isSiteUrl(url)) return;
   checking = true;
   try {
-    if (pulseFresh()) {
+    if (pulseFresh() || await pingRenderer() || await appMounted()) {
       bootTries = 0;
       blankSince = 0;
       recovering = false;
       hungAt = 0;
+      lastPulse = Date.now();
       return;
     }
     if (typeof contents.isLoading === 'function' && contents.isLoading()) {
@@ -508,34 +508,28 @@ async function wakeRenderer(reason) {
   if (waking || quitting) return;
   const contents = page();
   if (!contents || contents.isDestroyed()) return;
-  const awayLong = hiddenAt && Date.now() - hiddenAt > HIDDEN_RELOAD_MS;
   hiddenAt = 0;
   waking = true;
   try {
-    if (pulseFresh() && !awayLong && reason !== 'resume') {
-      asleep = false;
-      nudgeRenderer(reason);
-      return;
-    }
-    if (!asleep && !awayLong && reason !== 'unresponsive') {
-      const alive = pulseFresh() || await pingRenderer();
+    asleep = false;
+    const hung = reason === 'unresponsive' && hungAt && Date.now() - hungAt > HUNG_MS;
+    if (!hung) {
+      const alive = pulseFresh() || await pingRenderer() || await appMounted();
       if (alive) {
-        asleep = false;
+        hungAt = 0;
+        lastPulse = Date.now();
         nudgeRenderer(reason);
         return;
       }
     }
     if (!hungAt && await inCall()) {
-      asleep = false;
       nudgeRenderer(reason);
       return;
     }
     if (Date.now() - lastFresh < FRESH_GAP) {
-      asleep = false;
       nudgeRenderer(reason);
       return;
     }
-    asleep = false;
     bootTries = 0;
     recovering = false;
     blankSince = 0;
@@ -1459,11 +1453,9 @@ if (gotLock) {
     bindOverlayKey();
     try {
       powerMonitor.on('resume', () => {
-        asleep = true;
         wakeRenderer('resume').catch(() => {});
       });
       powerMonitor.on('unlock-screen', () => {
-        asleep = true;
         wakeRenderer('unlock').catch(() => {});
       });
     } catch (_) {}

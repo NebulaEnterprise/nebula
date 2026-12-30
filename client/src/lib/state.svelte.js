@@ -4969,29 +4969,27 @@ if (typeof window !== 'undefined') {
   };
   const wake = () => {
     catchUpRead();
-    catchUpVisible();
   };
   window.addEventListener('focus', wake);
   window.addEventListener('online', wakeLink);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       hiddenAt = Date.now();
-      dropLive();
       return;
     }
     const away = hiddenAt && Date.now() - hiddenAt > 12000;
     hiddenAt = 0;
-    if (away) wakeLink();
-    else wake();
+    pokeGateway();
+    catchUpRead();
+    if (away) catchUpVisible();
   });
   const desk = window.nebulaDesktop;
   if (desk && typeof desk.onWake === 'function') {
     desk.onWake((reason) => {
-      if (reason === 'resume' || reason === 'unlock' || reason === 'unresponsive') wakeLink();
-      else {
-        pokeGateway();
-        wake();
-      }
+      pokeGateway();
+      catchUpRead();
+      if (reason === 'unresponsive') wakeLink();
+      else if (reason === 'resume' || reason === 'unlock') catchUpVisible();
     });
   }
 }

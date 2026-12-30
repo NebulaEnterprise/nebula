@@ -67,7 +67,11 @@
           Promise.all(jobs).then(done, done);
         }
         var lastOk = Date.now();
+        document.addEventListener('visibilitychange', function () {
+          if (!document.hidden && alive()) lastOk = Date.now();
+        });
         setInterval(function () {
+          if (document.hidden) return;
           if (alive()) {
             lastOk = Date.now();
             try { sessionStorage.removeItem(KEY); } catch (err) {}

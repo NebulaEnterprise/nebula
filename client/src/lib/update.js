@@ -74,9 +74,6 @@ export function watchForUpdates() {
   const tick = () => { check(); };
   setTimeout(tick, 4000);
   setInterval(tick, 15000);
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) tick();
-  });
   onGateway((packet) => {
     const type = packet && packet.t;
     if (type === 'READY' || type === 'RESUMED' || type === 'RESYNC') tick();
