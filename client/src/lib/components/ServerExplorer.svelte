@@ -8,13 +8,19 @@
     isFavoriteServer,
     memberLine,
     onlineLine,
+    orderedServers,
+    reorderServers,
     serverFace,
+    serverOrderIds,
     toggleFavoriteServer,
   } from '../serverface.js';
 
   let q = $state('');
   let moreId = $state('');
   let favTick = $state(0);
+  let orderTick = $state(0);
+  let dragId = $state('');
+  let dropId = $state('');
   let menuAt = $state({ x: 0, y: 0 });
 
   $effect(() => {
@@ -47,13 +53,51 @@
 
   const yours = $derived.by(() => {
     favTick;
+    orderTick;
+    const rows = (ui.servers || []).filter(matches);
+    if (serverOrderIds().length) return orderedServers(rows);
     const favs = favIds;
-    return [...(ui.servers || []).filter(matches)].sort((a, b) => {
+    return [...rows].sort((a, b) => {
       const pin = (favs.has(String(a.id)) ? 0 : 1) - (favs.has(String(b.id)) ? 0 : 1);
       if (pin) return pin;
       return String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' });
     });
   });
+
+  function canDrag() {
+    return !query;
+  }
+
+  function dragStart(event, server) {
+    if (!canDrag() || event.target?.closest?.('.exp-dots')) {
+      event.preventDefault();
+      return;
+    }
+    dragId = String(server.id);
+    dropId = '';
+    try { event.dataTransfer.setData('text/plain', String(server.id)); event.dataTransfer.effectAllowed = 'move'; } catch (_) {}
+  }
+
+  function dragOver(event, server) {
+    if (!dragId || dragId === String(server.id)) return;
+    event.preventDefault();
+    dropId = String(server.id);
+  }
+
+  function dragDrop(event, server) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!dragId || dragId === String(server.id)) return;
+    reorderServers(dragId, server.id, yours, ui.servers || []);
+    orderTick += 1;
+    dragId = '';
+    dropId = '';
+  }
+
+  function dragEnd() {
+    dragId = '';
+    dropId = '';
+  }
 
   const moreServer = $derived((ui.servers || []).find((server) => String(server.id) === String(moreId)) || null);
 
@@ -136,11 +180,18 @@
       <div
         class="exp-card"
         class:on
+        class:dragging={dragId === String(server.id)}
+        class:drop-target={dropId === String(server.id)}
         role="button"
         tabindex="0"
+        draggable={canDrag()}
         onclick={() => pick(server)}
         onkeydown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); pick(server); } }}
         oncontextmenu={(event) => openMenu(server, event)}
+        ondragstart={(event) => dragStart(event, server)}
+        ondragover={(event) => dragOver(event, server)}
+        ondrop={(event) => dragDrop(event, server)}
+        ondragend={dragEnd}
       >
         <i class="exp-mark" class:on></i>
         <span class="exp-face" style="--srv:{face.color}">
@@ -152,7 +203,7 @@
         </span>
         {#if note?.mentions}<b class="exp-ping">{note.mentions > 99 ? '99+' : note.mentions}</b>
         {:else if note?.unread}<i class="exp-unread"></i>{/if}
-        <button type="button" class="exp-dots" title="Server options" onclick={(event) => openMenu(server, event)}>
+        <button type="button" class="exp-dots" title="Server options" draggable="false" onclick={(event) => openMenu(server, event)}>
           <MoreVertical size={16} />
         </button>
       </div>

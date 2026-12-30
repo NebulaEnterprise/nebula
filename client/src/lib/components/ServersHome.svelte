@@ -8,9 +8,12 @@
     memberLine,
     onlineCountOf,
     onlineLine,
+    orderedServers,
     recentServerIds,
+    reorderServers,
     serverBlurb,
     serverFace,
+    serverOrderIds,
     toggleFavoriteServer,
   } from '../serverface.js';
   import Photo from './Photo.svelte';
@@ -19,6 +22,9 @@
   let filter = $state('all');
   let moreId = $state('');
   let favTick = $state(0);
+  let orderTick = $state(0);
+  let dragId = $state('');
+  let dropId = $state('');
 
   $effect(() => {
     if (!moreId) return;
@@ -43,6 +49,7 @@
 
   const yours = $derived.by(() => {
     favTick;
+    orderTick;
     let rows = (ui.servers || []).filter(matches);
     if (filter === 'favorites') {
       const favs = new Set(favoriteServerIds());
@@ -56,9 +63,46 @@
         const score = (note) => (Number(note?.mentions) || 0) * 10 + (Number(note?.unread) || 0);
         return score(noteB) - score(noteA) || onlineCountOf(b) - onlineCountOf(a);
       });
+      return rows;
     }
+    if (serverOrderIds().length) return orderedServers(rows);
     return rows;
   });
+
+  function canDrag() {
+    return !query && filter !== 'active';
+  }
+
+  function dragStart(event, server) {
+    if (!canDrag() || event.target?.closest?.('.srv-dots')) {
+      event.preventDefault();
+      return;
+    }
+    dragId = String(server.id);
+    dropId = '';
+    try { event.dataTransfer.setData('text/plain', String(server.id)); event.dataTransfer.effectAllowed = 'move'; } catch (_) {}
+  }
+
+  function dragOver(event, server) {
+    if (!dragId || dragId === String(server.id)) return;
+    event.preventDefault();
+    dropId = String(server.id);
+  }
+
+  function dragDrop(event, server) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!dragId || dragId === String(server.id)) return;
+    reorderServers(dragId, server.id, yours, ui.servers || []);
+    orderTick += 1;
+    dragId = '';
+    dropId = '';
+  }
+
+  function dragEnd() {
+    dragId = '';
+    dropId = '';
+  }
 
   const recent = $derived.by(() => {
     const byId = new Map((ui.servers || []).map((server) => [String(server.id), server]));
@@ -188,7 +232,17 @@
             {@const face = serverFace(server)}
             {@const note = ui.activity.servers[server.id]}
             {@const fav = favIds.has(String(server.id))}
-            <div class="srv-row" class:on={ui.serverId === server.id}>
+            <div
+              class="srv-row"
+              class:on={ui.serverId === server.id}
+              class:dragging={dragId === String(server.id)}
+              class:drop-target={dropId === String(server.id)}
+              draggable={canDrag()}
+              ondragstart={(event) => dragStart(event, server)}
+              ondragover={(event) => dragOver(event, server)}
+              ondrop={(event) => dragDrop(event, server)}
+              ondragend={dragEnd}
+            >
               <button type="button" class="srv-open" onclick={() => openServer(server.id)}>
                 <span class="hub-mini lg" style="--srv:{face.color}">
                   {#if face.image}<Photo url={face.image} fill />{:else}{face.mark}{/if}

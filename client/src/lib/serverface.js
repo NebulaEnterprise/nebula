@@ -74,6 +74,7 @@ export function serverBlurb(server) {
 
 const PIN_KEY = 'nebula-pinned-servers';
 const FAV_KEY = 'nebula-favorite-servers';
+const ORDER_KEY = 'nebula-server-order';
 
 function readIds(key) {
   try {
@@ -86,8 +87,8 @@ function readIds(key) {
   }
 }
 
-function writeIds(key, ids) {
-  localStorage.setItem(key, JSON.stringify([...new Set(ids.map(String))].slice(0, 40)));
+function writeIds(key, ids, max = 80) {
+  localStorage.setItem(key, JSON.stringify([...new Set(ids.map(String))].slice(0, max)));
 }
 
 export function pinnedServerIds() {
@@ -137,4 +138,48 @@ export function rememberServer(id) {
   if (!id) return;
   const next = [String(id), ...recentServerIds().filter((row) => row !== String(id))].slice(0, 8);
   localStorage.setItem('nebula-recent-servers', JSON.stringify(next));
+}
+
+export function serverOrderIds() {
+  return readIds(ORDER_KEY) || [];
+}
+
+export function orderedServers(servers) {
+  const rows = Array.isArray(servers) ? servers.slice() : [];
+  const order = serverOrderIds();
+  if (!order.length) return rows;
+  const have = new Map(rows.map((row) => [String(row.id), row]));
+  const out = [];
+  for (const id of order) {
+    const row = have.get(String(id));
+    if (!row) continue;
+    out.push(row);
+    have.delete(String(id));
+  }
+  for (const row of rows) {
+    if (have.has(String(row.id))) out.push(row);
+  }
+  return out;
+}
+
+export function reorderServers(fromId, toId, shown, all) {
+  const from = String(fromId || '');
+  const to = String(toId || '');
+  if (!from || !to || from === to) return serverOrderIds();
+  const ids = [];
+  const seen = new Set();
+  for (const row of [...(shown || []), ...(all || [])]) {
+    const id = String(row && row.id || '');
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    ids.push(id);
+  }
+  const i = ids.indexOf(from);
+  let j = ids.indexOf(to);
+  if (i < 0 || j < 0) return ids;
+  ids.splice(i, 1);
+  j = ids.indexOf(to);
+  ids.splice(j, 0, from);
+  writeIds(ORDER_KEY, ids);
+  return ids;
 }
