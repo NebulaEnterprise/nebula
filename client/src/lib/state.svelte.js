@@ -140,6 +140,30 @@ export function hasPerm(flag) {
   return hasBit(ui.serverPerms, flag);
 }
 
+function onServerPage() {
+  if (!ui.serverId) return false;
+  if (ui.hub === 'home' || ui.hub === 'servers') return true;
+  return ui.mode === 'chat' || ui.mode === 'thread';
+}
+
+function hideMemberList() {
+  ui.members = [];
+  ui.hideMembers = true;
+  ui.seeMembers = false;
+  ui.showMembers = false;
+  if (ui.phone === 'people') ui.phone = 'chat';
+}
+
+function applySeeMembers(on) {
+  const allowed = on !== false;
+  ui.seeMembers = allowed;
+  if (!allowed) {
+    ui.members = [];
+    ui.showMembers = false;
+    if (ui.phone === 'people') ui.phone = 'chat';
+  }
+}
+
 function unionPerm(bits, extra) {
   let out = Number(bits) || 0;
   for (const flag of Object.values(PERM)) {
@@ -1696,7 +1720,11 @@ export async function openServer(id, opts = {}) {
   }
   if (voiceLeave) import('./voice.js').then((mod) => mod.leaveVoice()).catch(() => {});
   rememberServer(ui.serverId);
-  if (stayHome && String(target) === String(fromServer) && ui.serverMeta) return;
+  if (stayHome && String(target) === String(fromServer) && ui.serverMeta) {
+    await refreshServerAccess();
+    await loadMembers();
+    return;
+  }
   const data = await api('/api/channels?serverId=' + encodeURIComponent(ui.serverId));
   ui.channels = data.channels || [];
   if (data.servers) ui.servers = data.servers;
@@ -1716,8 +1744,7 @@ export async function openServer(id, opts = {}) {
   ui.showInviteLink = !!data.showInviteLink;
   ui.inviteSlug = data.inviteSlug || '';
   ui.hideMembers = !!data.hideMembers;
-  ui.seeMembers = data.seeMembers !== false;
-  if (!ui.seeMembers) ui.showMembers = false;
+  applySeeMembers(data.seeMembers !== false);
   if (Array.isArray(data.links)) ui.links = data.links;
   else if (target !== fromServer) ui.links = [];
   ui.events = data.events || [];
@@ -2383,10 +2410,10 @@ export function catchUpVisible() {
   if (now - caughtUpAt < 1200) return;
   caughtUpAt = now;
   pollActivity().catch(() => {});
-  if (ui.mode === 'chat' || ui.mode === 'thread') {
+  if (onServerPage()) {
     refreshServerAccess();
     loadMembers(true);
-    loadMessages(true).catch(() => {});
+    if (ui.mode === 'chat' || ui.mode === 'thread') loadMessages(true).catch(() => {});
   } else if (ui.mode === 'dm' || ui.mode === 'group') {
     loadMessages(true).catch(() => {});
     loadDms();
@@ -2399,7 +2426,7 @@ async function catchUpLink() {
   ui.link = 'catching';
   try {
     const jobs = [pollActivity().catch(() => {})];
-    if (ui.mode === 'chat' || ui.mode === 'thread') {
+    if (onServerPage()) {
       jobs.push(refreshServerAccess());
       jobs.push(loadMembers(true));
     }
@@ -2476,14 +2503,14 @@ function applySocket(packet) {
   }
   if (type === 'MEMBERS') {
     if (data.serverId) syncRoomKey('server', data.serverId).catch(() => {});
-    if ((ui.mode === 'chat' || ui.mode === 'thread') && data.serverId === ui.serverId) {
+    if (onServerPage() && data.serverId === ui.serverId) {
       loadMembers(true);
       refreshServerAccess();
     }
     return;
   }
   if (type === 'PROFILES') {
-    if (ui.mode === 'chat' || ui.mode === 'thread') {
+    if (onServerPage()) {
       loadMembers(true);
       refreshServerAccess();
     } else if (ui.mode === 'dm' || ui.mode === 'group') loadMessages(true);
@@ -2862,10 +2889,7 @@ export async function loadMembers(quiet) {
       const stampAtFetch = ui.popout?.roleStamp || 0;
       const data = await api('/api/members?serverId=' + encodeURIComponent(ui.serverId));
       if (data.hidden) {
-        ui.members = [];
-        ui.hideMembers = true;
-        ui.seeMembers = false;
-        ui.showMembers = false;
+        hideMemberList();
       } else {
         ui.members = (data.members || []).map(withBotLook);
       }
@@ -4172,7 +4196,7 @@ let accessBusy = false;
 let accessAgain = false;
 
 export async function refreshServerAccess() {
-  if (!ui.serverId || (ui.mode !== 'chat' && ui.mode !== 'thread')) return;
+  if (!ui.serverId || !onServerPage()) return;
   if (accessBusy) {
     accessAgain = true;
     return;
@@ -4203,8 +4227,7 @@ export async function refreshServerAccess() {
     ui.showInviteLink = !!data.showInviteLink;
     ui.inviteSlug = data.inviteSlug || '';
     ui.hideMembers = !!data.hideMembers;
-    ui.seeMembers = data.seeMembers !== false;
-    if (!ui.seeMembers) ui.showMembers = false;
+    applySeeMembers(data.seeMembers !== false);
     if (Array.isArray(data.links)) ui.links = data.links;
     if (Array.isArray(data.events)) ui.events = data.events;
     if (Array.isArray(data.emoji)) ui.emoji = data.emoji;
@@ -4242,6 +4265,10 @@ export async function reloadSettings() {
     }
   }
   if (Array.isArray(data.settings?.links)) ui.links = data.settings.links;
+  if (data.settings && data.settings.hideMembers != null) {
+    ui.hideMembers = !!data.settings.hideMembers;
+    applySeeMembers(data.settings.seeMembers !== false);
+  }
   await Promise.all([
     refreshServerAccess(),
     loadMembers(true),

@@ -8454,6 +8454,8 @@ function settingsView(g, user) {
     showLobby: !!g.showLobby,
     links: Array.isArray(g.links) ? g.links : [],
     hideMembers: !!g.hideMembers,
+    seeMembers: canSeeMemberList(g, user),
+    owner: isOwner(g, user),
     createdAt: guildCreatedAt(g),
     showCreatedAt: !!g.showCreatedAt,
     showInviteLink: !!g.showInviteLink,
@@ -8608,6 +8610,7 @@ app.post('/api/servers/:id/action', auth, (req, res) => {
         url: clip(item && item.url, 200).trim(),
       })).filter((item) => item.label && /^https?:\/\//i.test(item.url));
     }
+    const membersHiddenChanged = b.hideMembers != null && !!g.hideMembers !== !!b.hideMembers;
     if (b.hideMembers != null) g.hideMembers = !!b.hideMembers;
     if (b.showCreatedAt != null) g.showCreatedAt = !!b.showCreatedAt;
     if (b.showInviteLink != null) g.showInviteLink = !!b.showInviteLink;
@@ -8659,6 +8662,7 @@ app.post('/api/servers/:id/action', auth, (req, res) => {
     audit(g, req.user, 'changed the server settings');
     saveGuilds();
     touchProfiles();
+    if (membersHiddenChanged) wakeGuild(g);
     return res.json({ ok: true, settings: settingsView(g, req.user) });
   }
   if (type === 'lock') {

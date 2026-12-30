@@ -47,20 +47,19 @@ function colorsFrom(raw) {
 }
 
 export const DEFAULT_BACKGROUND = 'night';
-export const DEFAULT_TRANSPARENCY = 23;
 
-function defaultTransparency(theme) {
+function defaultTransparency(theme, blur) {
   if (theme === 'amoled') return 0;
   if (theme === 'light') return 38;
-  return DEFAULT_TRANSPARENCY;
+  return blur === false ? 16 : 58;
 }
 
-function readTransparency(raw, theme) {
+function readTransparency(raw, theme, blur) {
   if (raw && raw.transparency != null && raw.transparency !== '') {
     const n = Math.round(Number(raw.transparency));
-    if (Number.isFinite(n)) return Math.max(0, Math.min(100, n));
+    if (Number.isFinite(n) && n !== 23) return Math.max(0, Math.min(100, n));
   }
-  return defaultTransparency(theme);
+  return defaultTransparency(theme, blur);
 }
 
 const initialTheme = ['dark', 'light', 'amoled'].includes(saved.theme) ? saved.theme : 'dark';
@@ -73,7 +72,7 @@ export const look = $state({
   logo: hexOk(saved.logo) ? saved.logo : '',
   background: typeof saved.background === 'string' ? saved.background : DEFAULT_BACKGROUND,
   blur: initialBlur,
-  transparency: readTransparency(saved, initialTheme),
+  transparency: readTransparency(saved, initialTheme, initialBlur),
   motion: saved.motion !== false,
   paint: ['theme', 'one', 'custom'].includes(saved.paint) ? saved.paint : 'theme',
   one: hexOk(saved.one) ? saved.one : '#a855f7',
@@ -158,7 +157,7 @@ function hideVideo() {
 
 function panelAlpha() {
   const n = Math.round(Number(look.transparency));
-  const clear = Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : DEFAULT_TRANSPARENCY;
+  const clear = Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 58;
   return (100 - clear) / 100;
 }
 
@@ -415,7 +414,7 @@ export function normalizePack(raw) {
     accent: hexOk(raw.accent) ? raw.accent : DEFAULT_ACCENT,
     logo: hexOk(raw.logo) ? raw.logo : '',
     blur: raw.blur !== false,
-    transparency: readTransparency(raw, ['dark', 'light', 'amoled'].includes(raw.theme) ? raw.theme : 'dark'),
+    transparency: readTransparency(raw, ['dark', 'light', 'amoled'].includes(raw.theme) ? raw.theme : 'dark', raw.blur !== false),
     motion: raw.motion !== false,
     paint: ['theme', 'one', 'custom'].includes(raw.paint) ? raw.paint : 'theme',
     one: hexOk(raw.one) ? raw.one : '#a855f7',
