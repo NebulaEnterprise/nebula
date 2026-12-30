@@ -8,7 +8,6 @@
   import { matchBind, isRecordingBind, pttKeyDown, pttChord, chordUsesMouse, mouseName } from './lib/keybinds.js';
   import { playEvent } from './lib/sounds.js';
   import Avatar from './lib/components/Avatar.svelte';
-  import Auth from './lib/components/Auth.svelte';
   import Home from './lib/components/Home.svelte';
   import Rail from './lib/components/Rail.svelte';
   import Sidebar from './lib/components/Sidebar.svelte';
@@ -470,11 +469,7 @@
     </div>
   </div>
 {:else if siteGuide || siteLegal || siteProfile || !ui.me}
-  {#if !siteGuide && !siteLegal && !siteProfile && (ui.addingAccount || ui.authGate)}
-    <Auth />
-  {:else}
-    <Home />
-  {/if}
+  <Home />
 {:else}
   <div class="shell" class:directory={paneFriends || paneDiscover || panePick} class:home-dash={paneHome} class:phone-browse={ui.phone === 'browse'} class:phone-chat={ui.phone === 'chat'} class:phone-people={ui.phone === 'people'}>
     <Rail />

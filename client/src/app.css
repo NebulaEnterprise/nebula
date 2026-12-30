@@ -112,9 +112,7 @@ img { max-width: 100%; }
 
 .auth {
   min-height: 100%; display: flex; align-items: center; justify-content: center; gap: 36px; padding: 24px;
-  background:
-    radial-gradient(900px 420px at 50% -10%, rgba(124, 106, 247, 0.28), transparent 60%),
-    var(--bg);
+  background: none;
 }
 .auth-rail { display: flex; flex-direction: column; align-items: center; gap: 18px; }
 .auth-rail button {
@@ -128,11 +126,12 @@ img { max-width: 100%; }
 }
 .auth-card {
   width: min(420px, 100%);
-  background: rgba(22, 23, 30, 0.92);
-  border: 1px solid var(--line);
+  background: rgba(16, 6, 34, 0.72);
+  border: 1px solid rgba(196, 146, 255, 0.32);
   border-radius: 22px;
   padding: 32px 28px 26px;
   box-shadow: var(--shadow);
+  backdrop-filter: blur(18px);
 }
 .mark {
   width: 84px; height: 84px; border-radius: 22px;
@@ -154,6 +153,9 @@ img { max-width: 100%; }
 .field input, .field textarea, .field select, .textin {
   width: 100%; background: #101117; border: 1px solid var(--line); border-radius: 12px;
   padding: 12px 14px; outline: none;
+}
+.auth-card .field input, .auth-card .field textarea, .auth-card .field select {
+  background: rgba(10, 4, 22, 0.55); border-color: rgba(196, 146, 255, 0.28);
 }
 .field textarea { min-height: 96px; resize: vertical; }
 .field input, .field textarea, .textin, .search {

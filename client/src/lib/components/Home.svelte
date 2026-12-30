@@ -1,17 +1,18 @@
 <script>
   import { onMount } from 'svelte';
-  import { ArrowRight, Code2, Lock, Moon, Palette, Sun, Zap } from '@lucide/svelte';
-  import { ui } from '../state.svelte.js';
-  import { t } from '../i18n.svelte.js';
-  import { getApiBase } from '../api.js';
+  import { BookOpen, ChevronDown, Folder, Globe, Home as HomeIcon, Lock, LogIn, Moon, Shield, Sun, User } from '@lucide/svelte';
+  import { ui, login, requestCode, cancelAdd, savedAccounts, switchAccount, loginWithPasskey } from '../state.svelte.js';
+  import { t, locale, languages, applyLanguage } from '../i18n.svelte.js';
+  import { recoveryCode } from '../vault.js';
   import DeveloperDocs from './DeveloperDocs.svelte';
   import Guide from './Guide.svelte';
   import Legal from './Legal.svelte';
+  import Auth from './Auth.svelte';
+  import Avatar from './Avatar.svelte';
   import { legalPageFromPath } from '../legal.js';
   import { guideIdFromPath } from '../guide.js';
   import { profileNameFromPath } from '../format.js';
-  import { openAuthPage, openLegalLink, plainClick, goPath } from '../site.js';
-  import { DESKTOP_VERSION } from '../desktopVersion.js';
+  import { openAuthPage, openLegalLink, plainClick, goPath, authPageFromPath } from '../site.js';
   import ProfileShare from './ProfileShare.svelte';
 
   let theme = $state(localStorage.getItem('nebula-home-theme') === 'light' ? 'light' : 'dark');
@@ -19,22 +20,19 @@
   let guide = $state('');
   let legal = $state('');
   let profileName = $state('');
-  let online = $state(null);
-  let onlineState = $state('loading');
+  let langOpen = $state(false);
+  let email = $state('');
+  let username = $state('');
+  let password = $state('');
+  let secret = $state('');
+  let method = $state('code');
+  let generated = $state(recoveryCode());
+  let saved = $state(false);
+  let busy = $state(false);
 
-  const desktop = typeof window !== 'undefined' && (!!window.nebulaDesktop || /Electron/i.test(navigator.userAgent));
-  const downloadUrl = 'https://github.com/NebulaEnterprise/nebula/releases/latest/download/Nebula.exe?v=122';
-  const features = $derived([
-    { icon: Zap, title: t('Blazing Fast'), text: t('Messages show up as soon as they are sent, wherever you are.') },
-    { icon: Lock, title: t('Private rooms'), text: t('Servers and chats stay with the people you let in.') },
-    { icon: Palette, title: t('Fully Customizable'), text: t('Names, colors, badges, and profiles can look like yours.') },
-    { icon: Code2, title: t('Built for communities'), text: t('Roles, tags, and channels for the people you talk with.') },
-  ]);
-  const preview = [
-    { name: 'princess', time: 'Today at 9:41 PM', text: 'Welcome to Nebula!', tone: '#c084fc' },
-    { name: 'Nova', time: 'Today at 9:42 PM', text: 'this is amazing!', tone: '#f0abfc' },
-    { name: 'Star', time: 'Today at 9:43 PM', text: 'finally a better place to talk', tone: '#a78bfa' },
-  ];
+  const signing = $derived(ui.auth === 'register');
+  const extraGate = $derived(['locked', 'mfa', 'verify', 'setup', 'appeal'].includes(ui.auth));
+  const currentLang = $derived(languages.find((row) => row.code === locale.code) || languages[0]);
 
   function toggleTheme() {
     theme = theme === 'light' ? 'dark' : 'light';
@@ -58,6 +56,10 @@
     docs = nextDocs;
     profileName = nextProfile;
     legal = nextGuide || nextDocs || nextProfile ? '' : legalPageFromPath(path);
+    if (typeof location !== 'undefined' && !ui.me) {
+      const auth = authPageFromPath(location.pathname);
+      if (auth && (ui.auth === 'login' || ui.auth === 'register' || !extraGate)) ui.auth = auth;
+    }
   }
 
   if (typeof location !== 'undefined') readPath();
@@ -67,6 +69,15 @@
     guide = '';
     legal = '';
     profileName = '';
+    langOpen = false;
+    if (!ui.me) {
+      ui.auth = 'login';
+      ui.authError = '';
+      ui.authOk = '';
+      ui.authGate = false;
+      ui.mfa = null;
+      ui.pending = null;
+    }
     const path = location.pathname.replace(/\/+$/, '');
     if (path && path !== '/') {
       history.pushState({}, '', '/');
@@ -101,36 +112,40 @@
     requestAnimationFrame(() => document.querySelector('.home')?.scrollTo({ top: 0 }));
   }
 
-  async function loadOnline() {
-    try {
-      const res = await fetch(`${getApiBase()}/api/online`, {
-        headers: {
-          'ngrok-skip-browser-warning': 'true',
-          'bypass-tunnel-reminder': 'true',
-        },
-        cache: 'no-store',
-      });
-      const data = await res.json().catch(() => ({}));
-      const count = Number(data.online);
-      if (!res.ok || !Number.isFinite(count)) {
-        onlineState = 'error';
-        return;
-      }
-      online = count;
-      onlineState = 'ready';
-    } catch {
-      onlineState = 'error';
+  function chosenSecret() {
+    if (method === 'code') {
+      if (!saved) throw new Error('Save the recovery code before you continue');
+      return generated;
     }
+    if (String(secret).trim().length < 8) throw new Error('Use a passphrase of at least 8 characters');
+    return secret.trim();
+  }
+
+  async function run(fn) {
+    busy = true;
+    ui.authError = '';
+    ui.authOk = '';
+    try { await fn(); }
+    catch (err) { ui.authError = err.message; }
+    finally { busy = false; }
+  }
+
+  function onSubmit(event) {
+    event.preventDefault();
+    if (signing) run(() => requestCode(email, username, password, chosenSecret(), method));
+    else run(() => login(email, password));
   }
 
   onMount(() => {
     readPath();
     window.addEventListener('popstate', readPath);
-    loadOnline();
-    const timer = setInterval(loadOnline, 15000);
+    const closeLang = (event) => {
+      if (!event.target?.closest?.('.lang')) langOpen = false;
+    };
+    window.addEventListener('pointerdown', closeLang);
     return () => {
-      clearInterval(timer);
       window.removeEventListener('popstate', readPath);
+      window.removeEventListener('pointerdown', closeLang);
     };
   });
 </script>
@@ -141,20 +156,25 @@
   {:else}
   <div class="sky" aria-hidden="true"></div>
   <header class="bar">
+    <nav class="nav" aria-label="Site">
+      <button type="button" class="nav-item" class:on={!docs && !legal && !guide} onclick={goHome}>
+        <HomeIcon size={16} /> {t('Home')}
+      </button>
+      <a class="nav-item" href="/docs" class:on={!!guide} onclick={(event) => openGuide(event, 'home')}>
+        <Folder size={16} /> Docs
+      </a>
+      <a class="nav-item" href="/guidelines" class:on={legal === 'guidelines'} onclick={(event) => openLegal(event, 'guidelines')}>
+        <BookOpen size={16} /> {t('Guidelines')}
+      </a>
+      <a class="nav-item" href="/privacy" class:on={legal === 'privacy'} onclick={(event) => openLegal(event, 'privacy')}>
+        <Shield size={16} /> {t('Privacy')}
+      </a>
+    </nav>
     <button class="logo" type="button" onclick={goHome}>
       <img class="gem" src="/logo.webp?v=3" alt="" />
       Nebula
     </button>
-    <nav class="nav" aria-label="Site">
-      <button type="button" class:on={!docs && !legal && !guide} onclick={goHome}>{t('Home')}</button>
-      {#if !desktop}
-        <a href={downloadUrl} download="Nebula.exe">{t('Download')} {DESKTOP_VERSION}</a>
-      {/if}
-      <a href="/docs" class:on={!!guide} onclick={(event) => openGuide(event, 'home')}>Docs</a>
-      <button type="button" class:on={docs} onclick={openDocs}>{t('Developers')}</button>
-    </nav>
     <div class="tools">
-      <a class="tool-docs" href="/docs" class:on={!!guide} onclick={(event) => openGuide(event, 'home')}>Docs</a>
       <button class="theme" type="button" onclick={toggleTheme} aria-label={theme === 'dark' ? 'Switch to light' : 'Switch to dark'}>
         {#if theme === 'dark'}
           <Sun size={16} />
@@ -162,11 +182,30 @@
           <Moon size={16} />
         {/if}
       </button>
+      <div class="lang">
+        <button class="lang-btn" type="button" aria-haspopup="listbox" aria-expanded={langOpen} onclick={() => (langOpen = !langOpen)}>
+          <Globe size={15} />
+          <span>{currentLang.native}</span>
+          <ChevronDown size={14} />
+        </button>
+        {#if langOpen}
+          <div class="lang-menu" role="listbox">
+            {#each languages as row (row.code)}
+              <button type="button" class:on={row.code === locale.code} onclick={() => { applyLanguage(row.code); langOpen = false; }}>
+                {row.native}
+              </button>
+            {/each}
+          </div>
+        {/if}
+      </div>
       {#if ui.me}
-        <button class="login" type="button" onclick={goHome}>Open Nebula <ArrowRight size={15} /></button>
+        <button class="signup-btn" type="button" onclick={goHome}>{t('Open Nebula')}</button>
+      {:else if extraGate}
+        <button class="signup-btn" type="button" onclick={goHome}>{t('Home')}</button>
+      {:else if signing}
+        <a class="signup-btn" href="/login" onclick={(event) => openAuth('login', event)}>{t('Login')}</a>
       {:else}
-        <a class="signup" href="/register" onclick={(event) => openAuth('register', event)}>{t('Sign up')}</a>
-        <a class="login" href="/login" onclick={(event) => openAuth('login', event)}>{t('Login')} <ArrowRight size={15} /></a>
+        <a class="signup-btn" href="/register" onclick={(event) => openAuth('register', event)}>{t('Sign up')}</a>
       {/if}
     </div>
   </header>
@@ -183,105 +222,100 @@
     <section class="home-docs">
       <Legal id={legal} />
     </section>
+  {:else if extraGate}
+    <section class="hero extra">
+      <Auth />
+    </section>
   {:else}
   <section class="hero">
-    <div class="copy">
-      <p class="pill"><span class="dot"></span> {t('The next generation chat platform')}</p>
-      <h1>{t('Connect beyond')}<br /><em>{t('the stars.')}</em></h1>
-      <p class="lead">Nebula is a fast, secure, and beautiful platform to chat, share, and build with your community.</p>
-      <div class="actions">
-        {#if !desktop}
-          <a class="cta" href={downloadUrl} download="Nebula.exe">{t('Download')} {DESKTOP_VERSION}</a>
-        {/if}
-        <a class="cta" href="/register" onclick={(event) => openAuth('register', event)}>{t('Sign up')}</a>
-        <a class="ghost" href="/login" onclick={(event) => openAuth('login', event)}>{t('Login')}</a>
-      </div>
-      {#if !desktop}
-        <p class="release">Windows desktop app, version {DESKTOP_VERSION}</p>
-      {/if}
-      <p class="live">
-        <span class="faces" aria-hidden="true"><i></i><i></i><i></i></span>
-        {#if onlineState === 'ready'}
-          <strong>{online.toLocaleString()}</strong> {t('online now')}
-          <span class="pulse" aria-hidden="true"></span>
-        {:else if onlineState === 'error'}
-          Online count unavailable
+    <form class="hero-form" class:signup={signing} onsubmit={onSubmit}>
+      <div class="hero-fields">
+        {#if signing}
+          <label class="hero-field">
+            <User size={18} />
+            <input bind:value={email} type="email" autocomplete="email" placeholder={t('Email')} />
+          </label>
+          <label class="hero-field">
+            <User size={18} />
+            <input bind:value={username} maxlength="32" autocomplete="username" placeholder={t('Username')} />
+          </label>
         {:else}
-          Checking who’s online
+          <label class="hero-field">
+            <User size={18} />
+            <input name="username" bind:value={email} autocomplete="username" spellcheck="false" placeholder="{t('Username')}..." />
+          </label>
         {/if}
-      </p>
-    </div>
-
-    <div class="stage" aria-hidden="true">
-      <div class="window">
-        <div class="chrome">
-          <span></span><span></span><span></span>
-          <strong><img src="/logo.webp?v=3" alt="" /> Nebula</strong>
-          <em>×</em>
-        </div>
-        <div class="app">
-          <aside>
-            <b>Nebula</b>
-            <small>Home</small>
-            <small class="here"># general</small>
-            <small>Announcements</small>
-            <small>Gaming</small>
-            <small>Music</small>
-            <small>Voice</small>
-          </aside>
-          <div class="thread">
-            <header># general</header>
-            {#each preview as row}
-              <article>
-                <i style="background: {row.tone}"></i>
-                <div>
-                  <strong>{row.name}</strong> <time>{row.time}</time>
-                  <p>{row.text}</p>
-                </div>
-              </article>
+        <label class="hero-field">
+          <Lock size={18} />
+          <input name="password" bind:value={password} type="password" autocomplete={signing ? 'new-password' : 'current-password'} placeholder="{t('Password')}..." />
+        </label>
+        {#if signing}
+          <p class="hero-hint">{t('Pick how you will unlock this account. Email and password alone will not open it.')}</p>
+          <label class="hero-field select">
+            <span>{t('Unlock method')}</span>
+            <select bind:value={method}>
+              <option value="code">{t('Recovery code')}</option>
+              <option value="pass">{t('Passphrase')}</option>
+            </select>
+          </label>
+          {#if method === 'pass'}
+            <label class="hero-field">
+              <Lock size={18} />
+              <input bind:value={secret} type="password" autocomplete="new-password" placeholder={t('Passphrase')} />
+            </label>
+          {:else}
+            <label class="hero-field">
+              <Lock size={18} />
+              <input value={generated} readonly aria-label={t('Recovery code')} />
+            </label>
+            <label class="hero-check">
+              <input type="checkbox" bind:checked={saved} />
+              {t('I saved this code somewhere safe')}
+            </label>
+            <button class="hero-text" type="button" onclick={() => { generated = recoveryCode(); saved = false; }}>{t('Make another code')}</button>
+          {/if}
+          <p class="hero-legal">
+            Creating an account means you agree to the
+            <a href="/terms" onclick={(event) => openLegalLink(event, 'terms')}>Terms of Service</a>,
+            the <a href="/guidelines" onclick={(event) => openLegalLink(event, 'guidelines')}>Community Guidelines</a>,
+            and the <a href="/privacy" onclick={(event) => openLegalLink(event, 'privacy')}>Privacy Policy</a>.
+          </p>
+        {/if}
+        {#if ui.authError || ui.authOk}
+          <p class="hero-note" class:err={!!ui.authError}>{ui.authError || ui.authOk}</p>
+        {/if}
+        {#if !signing}
+          <button class="hero-text" type="button" disabled={busy} onclick={() => run(() => loginWithPasskey())}>Sign in with a passkey</button>
+        {/if}
+        {#if ui.addingAccount}
+          <button class="hero-text" type="button" onclick={() => run(() => cancelAdd())}>Back</button>
+        {/if}
+        {#if !signing && savedAccounts().length}
+          <div class="hero-accounts">
+            {#each savedAccounts() as row (row.id)}
+              <button type="button" onclick={() => run(() => switchAccount(row.id))} disabled={busy}>
+                <Avatar user={row} size={44} dot={false} />
+                <span>{row.displayName || row.username}</span>
+              </button>
             {/each}
-            <footer>Message #general</footer>
           </div>
-          <aside class="people">
-            <header>Members — 3</header>
-            {#each preview as row}
-              <p><i style="background: {row.tone}"></i> {row.name}</p>
-            {/each}
-          </aside>
-        </div>
+        {/if}
       </div>
-    </div>
-  </section>
-
-  <section class="features">
-  {#each features as card}
-    {@const Icon = card.icon}
-    <article>
-      <span class="ico"><Icon size={18} /></span>
-        <div>
-          <h2>{card.title}</h2>
-          <p>{card.text}</p>
-        </div>
-      </article>
-    {/each}
-  </section>
-
-  <section class="join">
-    <p class="eyebrow">Get Started Today</p>
-    <h2>{t('Join Nebula')}</h2>
-    <p>Create an account or log in and talk with the people who are online right now.</p>
-    <div class="actions">
-      <a class="cta" href="/register" onclick={(event) => openAuth('register', event)}>{t('Sign up')}</a>
-      <a class="ghost" href="/login" onclick={(event) => openAuth('login', event)}>{t('Login')}</a>
-    </div>
+      <button class="hero-go" type="submit" disabled={busy}>
+        <LogIn size={18} />
+        {signing ? t('Sign up') : t('Login')}
+      </button>
+    </form>
   </section>
   {/if}
-  <footer class="legal-foot">
-    <span>Desktop {DESKTOP_VERSION}</span>
-    <a href="/terms" onclick={(event) => openLegal(event, 'terms')}>Terms</a>
-    <a href="/guidelines" onclick={(event) => openLegal(event, 'guidelines')}>Community Guidelines</a>
-    <a href="/privacy" onclick={(event) => openLegal(event, 'privacy')}>Privacy</a>
-  </footer>
+  {#if docs || guide || legal}
+    <footer class="legal-foot">
+      <a href="/terms" onclick={(event) => openLegal(event, 'terms')}>Terms</a>
+      <a href="/guidelines" onclick={(event) => openLegal(event, 'guidelines')}>Community Guidelines</a>
+      <a href="/privacy" onclick={(event) => openLegal(event, 'privacy')}>Privacy</a>
+      <button type="button" onclick={openDocs}>{t('Developers')}</button>
+    </footer>
+  {/if}
   {/if}
 </div>
 
@@ -292,7 +326,7 @@
     z-index: 30;
     overflow: auto;
     color: #f6f3ff;
-    background: #05010d;
+    background: #120428;
   }
   .sky {
     position: fixed;
@@ -300,26 +334,24 @@
     z-index: 0;
     pointer-events: none;
     background:
-      radial-gradient(ellipse at center, transparent 0%, rgba(5, 1, 13, 0.28) 62%, rgba(5, 1, 13, 0.78) 100%),
-      url('/space.png?v=4') center / cover no-repeat;
+      radial-gradient(1200px 520px at 50% 110%, rgba(8, 0, 22, 0.35), transparent 58%),
+      linear-gradient(180deg, rgba(12, 2, 28, 0.18) 0%, rgba(12, 2, 28, 0.04) 42%, rgba(10, 0, 22, 0.22) 100%),
+      url('/horizon.png?v=5') center / cover no-repeat;
   }
-  .home.light { color: #1b1230; background: #f7f3ff; }
+  .home.light { color: #1b1230; }
   .home.light .sky {
-    background:
-      radial-gradient(ellipse at 12% 88%, rgba(167, 112, 255, 0.28), transparent 46%),
-      radial-gradient(ellipse at 92% 8%, rgba(186, 140, 255, 0.34), transparent 40%),
-      linear-gradient(180deg, #fcfbff 0%, #efe7ff 100%);
+    filter: saturate(0.92) brightness(1.08);
   }
-  .bar, .hero, .features, .join, .home-docs, .legal-foot { position: relative; z-index: 1; }
+  .bar, .hero, .home-docs, .legal-foot { position: relative; z-index: 1; }
   .bar {
     display: grid;
     grid-template-columns: 1fr auto 1fr;
     align-items: center;
     gap: 16px;
-    width: min(1180px, calc(100% - 32px));
-    margin: 18px auto 0;
+    width: 100%;
+    padding: 18px 28px 0;
   }
-  .logo, .login, .theme, .nav button {
+  .logo, .theme, .nav-item, .lang-btn, .signup-btn, .hero-go, .hero-text {
     border: 0;
     cursor: pointer;
     font: inherit;
@@ -328,61 +360,53 @@
     display: inline-flex;
     align-items: center;
     gap: 10px;
-    justify-self: start;
+    justify-self: center;
     padding: 0;
     background: none;
     color: inherit;
-    font-size: 20px;
+    font-size: 22px;
     font-weight: 700;
     letter-spacing: -0.03em;
   }
   .gem {
-    width: 48px;
-    height: 48px;
-    border-radius: 12px;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
     object-fit: cover;
     background: #000;
-    box-shadow: 0 0 18px rgba(160, 100, 255, 0.7);
+    filter: drop-shadow(0 0 12px rgba(196, 120, 255, 0.7));
   }
-  .chrome strong { display: inline-flex; align-items: center; gap: 6px; }
-  .chrome strong img { width: 22px; height: 22px; object-fit: contain; background: transparent; }
   .nav {
     display: flex;
     align-items: center;
-    gap: 4px;
-    padding: 5px;
-    border-radius: 999px;
-    background: rgba(12, 8, 24, 0.72);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.28);
-    backdrop-filter: blur(16px);
+    gap: 2px;
+    justify-self: start;
   }
-  .nav button, .nav span, .nav a {
-    padding: 8px 14px;
-    border-radius: 999px;
-    color: rgba(244, 240, 255, 0.72);
-    font-size: 14px;
-    font-weight: 600;
-    text-decoration: none;
-  }
-  .nav a:hover { color: #fff; }
-  .nav button.on, .nav a.on {
-    background: #f4f1ff;
-    color: #1a1028;
-  }
-  .tool-docs {
-    display: none;
+  .nav-item {
+    display: inline-flex;
     align-items: center;
-    padding: 8px 12px;
-    border-radius: 999px;
-    color: inherit;
+    gap: 8px;
+    padding: 10px 12px;
+    color: rgba(244, 236, 255, 0.82);
     font-size: 14px;
-    font-weight: 700;
+    font-weight: 650;
     text-decoration: none;
-    background: rgba(12, 8, 24, 0.72);
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: none;
+    position: relative;
   }
-  .tool-docs.on { background: #f4f1ff; color: #1a1028; }
+  .nav-item:hover { color: #fff; }
+  .nav-item.on { color: #fff; }
+  .nav-item.on::after {
+    content: '';
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 4px;
+    height: 2px;
+    border-radius: 99px;
+    background: #e879f9;
+    box-shadow: 0 0 10px rgba(232, 121, 249, 0.7);
+  }
   .legal-foot {
     display: flex;
     flex-wrap: wrap;
@@ -393,267 +417,263 @@
     color: rgba(236, 230, 255, 0.62);
     font-size: 13px;
   }
-  .legal-foot a { color: inherit; }
+  .legal-foot a, .legal-foot button { color: inherit; background: none; }
   .tools { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
+  .theme, .lang-btn {
+    color: inherit;
+    background: rgba(18, 6, 40, 0.38);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    backdrop-filter: blur(14px);
+  }
   .theme {
-    width: 36px;
-    height: 36px;
+    width: 40px;
+    height: 40px;
     display: grid;
     place-items: center;
     border-radius: 50%;
-    color: inherit;
-    background: rgba(12, 8, 24, 0.72);
-    border: 1px solid rgba(255, 255, 255, 0.1);
   }
-  .signup, .login, .cta, .ghost {
-    border: 0;
-    cursor: pointer;
-    font: inherit;
-    text-decoration: none;
-  }
-  .signup {
-    display: inline-flex;
-    align-items: center;
-    padding: 9px 16px;
-    border-radius: 999px;
-    color: inherit;
-    font-weight: 700;
-    background: rgba(12, 8, 24, 0.72);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-  }
-  .login {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 9px 16px;
-    border-radius: 999px;
-    background: #7c3aed;
-    color: white;
-    font-weight: 700;
-    box-shadow: 0 8px 24px rgba(124, 58, 237, 0.45);
-  }
-  .login:hover, .cta:hover { background: #6d28d9; }
-  .hero {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(280px, 520px);
-    gap: 28px;
-    align-items: center;
-    width: min(1180px, calc(100% - 40px));
-    margin: 54px auto 10px;
-  }
-  .pill {
+  .lang { position: relative; }
+  .lang-btn {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    margin: 0 0 18px;
-    padding: 7px 12px 7px 10px;
+    height: 40px;
+    padding: 0 14px;
     border-radius: 999px;
-    background: rgba(18, 10, 36, 0.62);
-    border: 1px solid rgba(196, 160, 255, 0.28);
-    font-size: 13px;
+    font-weight: 650;
+  }
+  .lang-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 8px);
+    z-index: 4;
+    width: 220px;
+    max-height: 320px;
+    overflow: auto;
+    padding: 8px;
+    border-radius: 16px;
+    background: rgba(16, 6, 34, 0.92);
+    border: 1px solid rgba(196, 146, 255, 0.28);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+    backdrop-filter: blur(18px);
+  }
+  .lang-menu button {
+    display: block;
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 10px;
+    text-align: left;
+    color: #efe6ff;
     font-weight: 600;
+    background: none;
   }
-  .dot, .pulse {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: #c084fc;
-    box-shadow: 0 0 10px #c084fc;
-  }
-  h1 {
-    margin: 0;
-    font-size: clamp(46px, 6vw, 78px);
-    line-height: 0.95;
-    letter-spacing: -0.045em;
-    font-weight: 700;
-  }
-  h1 em {
-    font-style: normal;
-    background: linear-gradient(90deg, #d8b4fe, #a855f7 40%, #7c3aed);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-  .lead {
-    max-width: 460px;
-    margin: 18px 0 0;
-    color: rgba(236, 230, 255, 0.78);
-    font-size: 16px;
-    line-height: 1.55;
-  }
-  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
-  .release { margin: 14px 0 0; color: rgba(236, 230, 255, 0.72); font-size: 14px; }
-  .join .actions { justify-content: center; }
-  a.cta, a.ghost { text-decoration: none; }
-  .cta, .ghost {
+  .lang-menu button:hover, .lang-menu button.on { background: rgba(168, 85, 247, 0.28); }
+  .signup-btn {
     display: inline-flex;
     align-items: center;
-    padding: 12px 18px;
+    padding: 10px 18px;
     border-radius: 999px;
+    color: #fff;
     font-weight: 700;
-    font-size: 14px;
+    text-decoration: none;
+    background: linear-gradient(90deg, #d946ef, #7c3aed);
+    box-shadow: 0 8px 24px rgba(168, 85, 247, 0.45);
   }
-  .cta { background: #7c3aed; color: white; box-shadow: 0 10px 28px rgba(124, 58, 237, 0.4); }
-  .ghost {
+  .signup-btn:hover { filter: brightness(1.08); }
+  .hero {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    min-height: calc(100dvh - 88px);
+    width: min(1080px, calc(100% - 48px));
+    margin: 0 auto;
+    padding: 24px 0 64px;
+  }
+  .hero.extra {
+    justify-content: center;
+    width: 100%;
+  }
+  .hero.extra :global(.auth) {
+    width: 100%;
+    min-height: auto;
+    padding: 12px 16px 48px;
+  }
+  .hero-form {
+    display: grid;
+    grid-template-columns: minmax(260px, 460px) auto;
+    gap: 28px 36px;
+    align-items: center;
+    width: min(760px, 100%);
+  }
+  .hero-form.signup {
+    align-items: start;
+  }
+  .hero-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+  }
+  .hero-field {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 56px;
+    padding: 0 18px;
+    border-radius: 18px;
+    color: #f4e8ff;
+    background: rgba(28, 10, 58, 0.42);
+    border: 1.5px solid rgba(196, 146, 255, 0.55);
+    box-shadow: 0 10px 28px rgba(20, 0, 50, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(16px);
+  }
+  .hero-field :global(svg) { flex: none; opacity: 0.86; }
+  .hero-field input, .hero-field select {
+    flex: 1;
+    min-width: 0;
+    background: none;
+    border: 0;
+    outline: none;
     color: inherit;
-    background: rgba(10, 6, 20, 0.45);
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    font: inherit;
+    font-size: 16px;
+    box-shadow: none;
+    padding: 12px 0;
   }
-  .live {
+  .hero-field input::placeholder { color: rgba(226, 196, 255, 0.58); }
+  .hero-field.select {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 12px;
+    align-items: center;
+  }
+  .hero-field.select span {
+    font-size: 13px;
+    font-weight: 700;
+    color: rgba(226, 196, 255, 0.78);
+    white-space: nowrap;
+  }
+  .hero-field select {
+    appearance: none;
+    background-image: linear-gradient(45deg, transparent 50%, #e9d5ff 50%), linear-gradient(135deg, #e9d5ff 50%, transparent 50%);
+    background-position: calc(100% - 14px) 50%, calc(100% - 8px) 50%;
+    background-size: 6px 6px, 6px 6px;
+    background-repeat: no-repeat;
+    padding-right: 28px;
+  }
+  .hero-check {
     display: flex;
     align-items: center;
     gap: 10px;
-    margin: 22px 0 0;
+    color: rgba(236, 224, 255, 0.86);
     font-size: 14px;
-    color: rgba(236, 230, 255, 0.86);
+    font-weight: 600;
   }
-  .live strong { font-weight: 700; }
-  .faces { display: inline-flex; }
-  .faces i, .thread i, .people i {
-    width: 26px;
-    height: 26px;
-    border-radius: 50%;
-    display: inline-block;
-    border: 2px solid #12081f;
+  .hero-hint, .hero-legal, .hero-text, .hero-note {
+    margin: 0;
+    color: rgba(232, 220, 255, 0.78);
+    font-size: 13px;
+    line-height: 1.45;
   }
-  .faces i:nth-child(1) { background: linear-gradient(145deg, #f9a8d4, #7c3aed); }
-  .faces i:nth-child(2) { background: linear-gradient(145deg, #ddd6fe, #6d28d9); margin-left: -8px; }
-  .faces i:nth-child(3) { background: linear-gradient(145deg, #c4b5fd, #4c1d95); margin-left: -8px; }
-  .pulse { background: #3dd68c; box-shadow: 0 0 0 4px rgba(61, 214, 140, 0.18); }
-  .stage { perspective: 1400px; min-height: 360px; }
-  .window {
-    transform: rotateY(-18deg) rotateX(8deg) rotate(7deg);
-    transform-origin: center;
-    border-radius: 18px;
-    overflow: hidden;
-    background: rgba(18, 12, 32, 0.88);
-    border: 1px solid rgba(196, 160, 255, 0.28);
-    box-shadow: 0 30px 80px rgba(40, 0, 80, 0.45), 0 0 40px rgba(140, 70, 255, 0.18);
-    backdrop-filter: blur(8px);
+  .hero-legal a { color: #f5e1ff; text-decoration: underline; }
+  .hero-text {
+    align-self: flex-start;
+    padding: 0;
+    background: none;
+    color: rgba(244, 232, 255, 0.86);
+    font-weight: 700;
   }
-  .chrome {
+  .hero-note.err { color: #ff8a9a; font-weight: 700; }
+  .hero-go {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    height: 64px;
+    min-width: 180px;
+    padding: 0 32px;
+    border-radius: 999px;
+    color: #fff;
+    font-size: 18px;
+    font-weight: 750;
+    background: linear-gradient(90deg, #e879f9, #a855f7 42%, #7c3aed);
+    box-shadow: 0 14px 36px rgba(168, 85, 247, 0.45);
+  }
+  .hero-go:hover { filter: brightness(1.06); }
+  .hero-go:disabled { opacity: 0.6; }
+  .hero-accounts {
     display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 4px;
+  }
+  .hero-accounts button {
+    display: flex;
+    flex-direction: column;
     align-items: center;
     gap: 6px;
-    padding: 10px 12px;
-    background: rgba(255, 255, 255, 0.03);
-    font-size: 12px;
-  }
-  .chrome span { width: 8px; height: 8px; border-radius: 50%; background: #5b4a78; }
-  .chrome span:first-child { background: #f87171; }
-  .chrome span:nth-child(2) { background: #fbbf24; }
-  .chrome span:nth-child(3) { background: #34d399; }
-  .chrome strong { margin-left: 8px; }
-  .chrome em { margin-left: auto; font-style: normal; opacity: 0.6; }
-  .app { display: grid; grid-template-columns: 118px 1fr 108px; min-height: 280px; }
-  aside, .thread { padding: 12px; }
-  aside { background: rgba(0, 0, 0, 0.22); font-size: 12px; }
-  aside b, .thread header, .people header { display: block; margin-bottom: 10px; font-size: 12px; }
-  aside small, .people p { display: flex; align-items: center; gap: 6px; margin: 7px 0; opacity: 0.72; }
-  aside small.here { opacity: 1; color: #e9d5ff; }
-  .thread header { opacity: 0.8; }
-  .thread article { display: flex; gap: 8px; margin: 0 0 12px; }
-  .thread i { width: 28px; height: 28px; flex: none; }
-  .thread strong { font-size: 13px; }
-  .thread time { font-size: 10px; opacity: 0.5; }
-  .thread p { margin: 2px 0 0; font-size: 13px; }
-  .thread footer {
-    margin-top: 18px;
-    padding: 8px 10px;
-    border-radius: 8px;
-    background: rgba(255, 255, 255, 0.05);
-    color: rgba(255, 255, 255, 0.4);
-    font-size: 12px;
-  }
-  .people i { width: 18px; height: 18px; }
-  .features {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 14px;
-    width: min(1180px, calc(100% - 40px));
-    margin: 28px auto;
-  }
-  .features article {
-    display: flex;
-    gap: 12px;
-    min-height: 118px;
-    padding: 18px;
-    border-radius: 22px;
-    background: rgba(14, 8, 28, 0.72);
-    border: 1px solid rgba(196, 160, 255, 0.16);
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.22);
-    backdrop-filter: blur(10px);
-  }
-  .ico {
-    width: 36px;
-    height: 36px;
-    flex: none;
-    display: grid;
-    place-items: center;
-    border-radius: 12px;
-    color: #e9d5ff;
-    background: rgba(124, 58, 237, 0.28);
-  }
-  .features h2 { margin: 2px 0 6px; font-size: 15px; letter-spacing: -0.02em; }
-  .features p, .join p { margin: 0; color: rgba(232, 224, 255, 0.72); font-size: 13px; line-height: 1.45; }
-  .join {
-    width: min(1180px, calc(100% - 40px));
-    margin: 8px auto 48px;
-    padding: 42px 24px 36px;
-    text-align: center;
-    border-radius: 28px;
-    background: rgba(10, 6, 22, 0.66);
-    border: 1px solid rgba(196, 160, 255, 0.16);
-    backdrop-filter: blur(12px);
-  }
-  .eyebrow {
-    display: inline-flex;
-    margin: 0 0 12px;
-    padding: 6px 10px;
-    border-radius: 999px;
-    background: rgba(124, 58, 237, 0.22);
-    color: #e9d5ff;
+    width: 72px;
+    padding: 0;
+    background: none;
+    color: #efe6ff;
     font-size: 12px;
     font-weight: 700;
+  }
+  .hero-accounts span {
+    max-width: 72px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .home-docs {
     width: min(1140px, calc(100% - 32px));
     margin: 28px auto 72px;
     padding: 22px 28px 36px;
     border-radius: 28px;
-    background: rgba(8, 4, 18, 0.92);
+    background: rgba(8, 4, 18, 0.86);
     border: 1px solid rgba(196, 160, 255, 0.22);
     box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(18px);
   }
   .home.light .home-docs {
-    background: rgba(255, 255, 255, 0.94);
+    background: rgba(255, 255, 255, 0.92);
     border-color: rgba(90, 40, 160, 0.14);
-    box-shadow: 0 18px 50px rgba(80, 40, 140, 0.12);
   }
-  .join h2 { margin: 0 0 8px; font-size: clamp(28px, 4vw, 40px); letter-spacing: -0.04em; }
-  .home.light .nav, .home.light .theme, .home.light .pill, .home.light .signup, .home.light .ghost, .home.light .features article, .home.light .join {
-    background: rgba(255, 255, 255, 0.82);
-    border-color: rgba(90, 40, 160, 0.12);
-    box-shadow: 0 12px 32px rgba(80, 40, 140, 0.08);
+  .home.light .nav-item, .home.light .logo, .home.light .theme, .home.light .lang-btn { color: #1b1230; }
+  .home.light .nav-item { color: rgba(28, 16, 48, 0.78); }
+  .home.light .nav-item.on, .home.light .nav-item:hover { color: #1b1230; }
+  .home.light .hero-field {
+    background: rgba(255, 248, 255, 0.72);
+    border-color: rgba(140, 80, 210, 0.35);
+    color: #1b1230;
   }
-  .home.light .nav span, .home.light .nav a, .home.light .nav button, .home.light .lead, .home.light .live, .home.light .release, .home.light .features p, .home.light .join p { color: #5c4d78; }
-  .home.light .nav a:hover { color: #1b1230; }
-  .home.light .nav button.on { background: #1b1230; color: white; }
-  .home.light .legal-foot, .home.light .legal-foot a { color: #6b5b86; }
-  .home.light .window { background: #fff; color: #1b1230; border-color: rgba(90, 40, 160, 0.16); }
-  .home.light aside { background: #f6f1ff; }
-  .home.light .thread footer { background: #f3eefe; color: #8b7aa8; }
-  .home.light .faces i, .home.light .thread i { border-color: white; }
-  @media (max-width: 980px) {
-    .bar { grid-template-columns: auto 1fr; }
-    .nav { display: none; }
-    .tool-docs { display: inline-flex; }
-    .signup, .login { white-space: nowrap; padding: 8px 12px; }
+  .home.light .hero-field input::placeholder { color: rgba(70, 40, 110, 0.5); }
+  .home.light .hero-hint, .home.light .hero-legal, .home.light .hero-text { color: rgba(40, 24, 70, 0.78); }
+  .home.light .legal-foot, .home.light .legal-foot a, .home.light .legal-foot button { color: #6b5b86; }
+  @media (max-width: 860px) {
+    .bar {
+      grid-template-columns: auto 1fr;
+      grid-template-areas:
+        "logo tools"
+        "nav nav";
+      padding: 12px 14px 0;
+    }
+    .logo { grid-area: logo; justify-self: start; font-size: 18px; }
+    .tools { grid-area: tools; }
+    .nav {
+      grid-area: nav;
+      width: 100%;
+      overflow-x: auto;
+      padding: 4px 0 2px;
+    }
+    .nav-item { white-space: nowrap; padding: 8px 10px; }
+    .hero, .hero-form, .hero-form.signup {
+      width: 100%;
+      grid-template-columns: 1fr;
+      justify-items: stretch;
+    }
+    .hero { min-height: calc(100dvh - 112px); align-items: flex-start; padding-top: 36px; }
+    .hero-go { width: 100%; }
     .home-docs { width: calc(100% - 16px); padding: 16px 14px 28px; }
-    .hero, .features { grid-template-columns: 1fr; }
-    .stage { min-height: 0; }
-    .window { transform: none; }
-    .app { grid-template-columns: 1fr; }
-    .people { display: none; }
   }
 </style>

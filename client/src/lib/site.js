@@ -50,6 +50,8 @@ export function leaveAuthPage() {
   ui.mfa = null;
   ui.pending = null;
   ui.authGate = false;
+  ui.auth = 'login';
+  ui.authError = '';
   takeProfileAct();
   if (!ui.addingAccount) goPath('/');
 }
