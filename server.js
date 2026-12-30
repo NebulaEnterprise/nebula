@@ -4238,17 +4238,59 @@ function resolveFrontendDir() {
 }
 const FRONTEND_DIR = resolveFrontendDir();
 
+function stampFromHtml(html) {
+  const found = [...String(html || '').matchAll(/assets\/index-[A-Za-z0-9_-]+\.(?:js|css)/g)].map((row) => row[0]);
+  return [...new Set(found)].sort().join('|');
+}
+
 function siteBuild() {
   const files = [path.join(FRONTEND_DIR, 'index.html'), path.join(__dirname, 'index.html')];
   for (const file of files) {
     try {
-      const html = fs.readFileSync(file, 'utf8');
-      const found = [...String(html).matchAll(/assets\/index-[A-Za-z0-9_-]+\.(?:js|css)/g)].map((row) => row[0]);
-      const stamp = [...new Set(found)].sort().join('|');
+      const stamp = stampFromHtml(fs.readFileSync(file, 'utf8'));
       if (stamp) return stamp;
     } catch (_) {}
   }
   return '';
+}
+
+function readHttps(url) {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (value) => {
+      if (done) return;
+      done = true;
+      resolve(value || '');
+    };
+    try {
+      const req = https.get(url, { headers: { 'User-Agent': 'Nebula', 'Cache-Control': 'no-store' } }, (res) => {
+        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+          res.resume();
+          readHttps(res.headers.location).then(finish);
+          return;
+        }
+        const chunks = [];
+        res.on('data', (chunk) => chunks.push(chunk));
+        res.on('end', () => finish(Buffer.concat(chunks).toString('utf8')));
+      });
+      req.on('error', () => finish(''));
+      req.setTimeout(8000, () => {
+        try { req.destroy(); } catch (_) {}
+        finish('');
+      });
+    } catch (_) {
+      finish('');
+    }
+  });
+}
+
+let githubStamp = { at: 0, stamp: '' };
+async function githubBuild() {
+  if (githubStamp.stamp && Date.now() - githubStamp.at < 8000) return githubStamp.stamp;
+  const html = await readHttps('https://raw.githubusercontent.com/NebulaEnterprise/nebula/main/index.html?t=' + Date.now());
+  const stamp = stampFromHtml(html);
+  if (stamp) githubStamp = { at: Date.now(), stamp };
+  return githubStamp.stamp || '';
 }
 
 const GIT_DIR = fs.existsSync(path.join(__dirname, '.git')) ? __dirname : '';
@@ -4267,8 +4309,9 @@ function siteRev() {
   }
 }
 
-function pingSite() {
-  try { if (hub) hub.all('SITE', { stamp: siteBuild(), rev: siteRev() }); } catch (_) {}
+async function pingSite() {
+  const stamp = (await githubBuild()) || siteBuild();
+  try { if (hub) hub.all('SITE', { stamp, rev: siteRev() }); } catch (_) {}
 }
 
 const app = express();
@@ -4289,8 +4332,9 @@ app.use((req, res, next) => {
 });
 app.use(express.static(FRONTEND_DIR));
 
-app.get('/api/build', (req, res) => {
-  res.json({ ok: true, stamp: siteBuild(), rev: siteRev() });
+app.get('/api/build', async (req, res) => {
+  const stamp = (await githubBuild()) || siteBuild();
+  res.json({ ok: true, stamp, rev: siteRev() });
 });
 
 app.post('/api/auth/request-code', async (req, res) => {
@@ -11310,12 +11354,12 @@ function listen() {
     console.log('  Email: ' + GMAIL_USER);
     console.log(r2Config() ? '  Scrambled chats: Cloudflare R2' : '  Scrambled chats: this PC (.env has no Cloudflare keys)');
     publishExistingMedia().catch((err) => console.log('  Cloudflare sync skipped: ' + (err.message || err)));
-    pingSite();
-    if (GIT_DIR) {
-      console.log('  Checking GitHub for updates every 15s.');
-      pullUpdates().catch(() => {});
-      setInterval(() => { pullUpdates().catch(() => {}); }, 15000);
-    }
+    pingSite().catch(() => {});
+    setInterval(() => {
+      if (GIT_DIR) pullUpdates().catch(() => {});
+      pingSite().catch(() => {});
+    }, 15000);
+    if (GIT_DIR) pullUpdates().catch(() => {});
     try { queueSavedSongs(); } catch (err) { console.log('  Profile songs will save when you open settings.'); }
   });
   httpServer.keepAliveTimeout = 65000;

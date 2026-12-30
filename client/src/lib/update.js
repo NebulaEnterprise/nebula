@@ -1,12 +1,12 @@
 import { onGateway } from './gateway.js';
-import { getApiBase } from './api.js';
 
 const TUNNEL = {
   'ngrok-skip-browser-warning': 'true',
   'bypass-tunnel-reminder': 'true',
 };
 const RAW = 'https://raw.githubusercontent.com/NebulaEnterprise/nebula/main/index.html';
-const BUILD_PROBE = 'nebula-refresh-477';
+const LIVE = 'https://nebulaapp.space/';
+const BUILD_PROBE = 'nebula-refresh-478';
 
 let reloading = false;
 let checking = false;
@@ -22,6 +22,12 @@ function runningBuild() {
     files.push(node.getAttribute('src') || node.getAttribute('href') || '');
   }
   return stampFrom(files.join('\n'));
+}
+
+function assetUrl(file, base) {
+  const url = new URL(String(file || '').replace(/^.*assets\//, 'assets/'), base);
+  url.searchParams.set('t', String(Date.now()));
+  return url.href;
 }
 
 async function probe(url) {
@@ -40,12 +46,18 @@ async function probe(url) {
 async function filesReady(stamp) {
   const files = String(stamp || '').split('|').filter(Boolean);
   if (!files.length) return false;
-  for (const file of files) {
-    const url = new URL(file.replace(/^.*assets\//, 'assets/'), document.baseURI);
-    url.searchParams.set('t', String(Date.now()));
-    if (!(await probe(url.href))) return false;
+  const bases = [document.baseURI, LIVE];
+  for (const base of bases) {
+    let ok = true;
+    for (const file of files) {
+      if (!(await probe(assetUrl(file, base)))) {
+        ok = false;
+        break;
+      }
+    }
+    if (ok) return true;
   }
-  return true;
+  return false;
 }
 
 async function readText(url) {
@@ -58,21 +70,12 @@ async function readText(url) {
   }
 }
 
-async function publishedStamp(hint) {
-  const hinted = stampFrom(hint || '');
-  if (hinted) return hinted;
-  try {
-    const res = await fetch(getApiBase().replace(/\/$/, '') + '/api/build?t=' + Date.now(), {
-      cache: 'no-store',
-      headers: TUNNEL,
-    });
-    if (res.ok) {
-      const data = await res.json();
-      const stamp = stampFrom(data && data.stamp);
-      if (stamp) return stamp;
-    }
-  } catch (_) {}
-  return stampFrom(await readText(RAW + '?t=' + Date.now()));
+async function publishedStamp() {
+  const fromGithub = stampFrom(await readText(RAW + '?t=' + Date.now()));
+  if (fromGithub) return fromGithub;
+  const page = new URL('index.html', LIVE);
+  page.searchParams.set('_nebula', String(Date.now()));
+  return stampFrom(await readText(page.href));
 }
 
 function showBoot() {
@@ -95,15 +98,12 @@ function sameOriginHtml(html) {
   );
 }
 
-async function reloadFresh(stamp) {
+async function reloadFresh() {
   if (reloading || (typeof window !== 'undefined' && window.__nebulaUpdating)) return;
   reloading = true;
   if (typeof window !== 'undefined') window.__nebulaUpdating = true;
   showBoot();
-  let html = await readText(RAW + '?t=' + Date.now());
-  if (!html || !stampFrom(html)) {
-    html = await readText(getApiBase().replace(/\/$/, '') + '/index.html?t=' + Date.now());
-  }
+  const html = await readText(RAW + '?t=' + Date.now());
   if (html && stampFrom(html)) {
     try {
       document.open('text/html');
@@ -117,42 +117,32 @@ async function reloadFresh(stamp) {
   location.replace(next.href);
 }
 
-async function check(hint) {
+async function check() {
   if (checking || reloading || (typeof window !== 'undefined' && window.__nebulaUpdating)) return;
+  if (typeof document !== 'undefined' && document.hidden) return;
   const mine = runningBuild();
   if (!mine) return;
   checking = true;
   try {
-    const published = await publishedStamp(hint);
+    const published = await publishedStamp();
     if (!published || published === mine) return;
-    showBoot();
     const start = Date.now();
     while (!(await filesReady(published))) {
-      if (Date.now() - start > 90000) {
-        const splash = document.querySelector('.boot');
-        if (splash && !reloading) splash.remove();
-        return;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-      if (reloading) return;
+      if (Date.now() - start > 90000) return;
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      if (reloading || (typeof document !== 'undefined' && document.hidden)) return;
     }
-    await reloadFresh(published);
+    if (published === runningBuild()) return;
+    await reloadFresh();
   } finally {
     checking = false;
   }
 }
 
 export function watchForUpdates() {
-  const tick = (hint) => { check(hint); };
-  setTimeout(tick, 900);
-  setInterval(tick, 3000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+  setTimeout(check, 2500);
+  setInterval(check, 8000);
   onGateway((packet) => {
-    const type = packet && packet.t;
-    if (type === 'SITE') {
-      tick(packet.d && packet.d.stamp);
-      return;
-    }
-    if (type === 'READY' || type === 'RESUMED' || type === 'RESYNC') tick();
+    if (packet && packet.t === 'SITE') check();
   });
 }
