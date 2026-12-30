@@ -1,10 +1,16 @@
 <script>
-  import { ChevronLeft, ChevronRight, Hash, Info, MoreHorizontal, Star, Users } from '@lucide/svelte';
+  import { Bell, BellOff, Calendar, ChevronLeft, ChevronRight, FileText, Hash, Image as ImageIcon, Info, Link2, MessageSquare, MoreHorizontal, Pin, Search, Star, UserPlus, Users } from '@lucide/svelte';
   import Photo from './Photo.svelte';
   import Avatar from './Avatar.svelte';
   import Name from './Name.svelte';
+  import FullPhoto from './FullPhoto.svelte';
   import { hasBit, PERM } from '../format.js';
-  import { ui, openServer, openServerSettings, openPopout, hasPerm, toast } from '../state.svelte.js';
+  import { fileUrl, api } from '../api.js';
+  import { isSealedText } from '../vault.js';
+  import {
+    ui, openServer, openServerSettings, openPopout, hasPerm, toast,
+    pickChannel, isVoiceRoom, revealList, serverMuted,
+  } from '../state.svelte.js';
   import {
     isFavoriteServer,
     memberCountOf,
@@ -17,11 +23,21 @@
   let moreOpen = $state(false);
   let aboutOpen = $state(false);
   let favTick = $state(0);
+  let shareTab = $state('media');
+  let pins = $state([]);
+  let media = $state([]);
+  let docs = $state([]);
+  let full = $state('');
 
   $effect(() => {
     ui.serverId;
     aboutOpen = false;
     moreOpen = false;
+    shareTab = 'media';
+    pins = [];
+    media = [];
+    docs = [];
+    full = '';
   });
 
   $effect(() => {
@@ -53,8 +69,38 @@
   const aboutShort = $derived(about.length > 160 && !aboutOpen ? about.slice(0, 150).replace(/\s+\S*$/, '') + '…' : about);
   const canInvite = $derived(hasPerm(PERM.INVITE) || hasPerm(PERM.ADMIN) || !!server?.owner);
   const canManage = $derived(!!(server?.owner || hasBit(server?.permissions, PERM.ADMIN) || hasBit(server?.permissions, PERM.MANAGE_SERVER) || hasPerm(PERM.MANAGE_SERVER)));
+  const canManageEvents = $derived(canManage || hasPerm(PERM.MANAGE_EVENTS));
   const onlineN = $derived(onlineCountOf(server) < 0 ? (ui.members || []).filter((m) => m && m.status && m.status !== 'offline').length : onlineCountOf(server));
   const memberN = $derived(memberCountOf(server) < 0 ? (ui.members || []).length : memberCountOf(server));
+  const muted = $derived.by(() => {
+    ui.muteTick;
+    ui.serverId;
+    return serverMuted();
+  });
+  const textChannel = $derived.by(() => {
+    const list = ui.channels || [];
+    return list.find((c) => c && c.type === 'text' && !isVoiceRoom(c))
+      || list.find((c) => c && c.type === 'text')
+      || null;
+  });
+  const showMembersCard = $derived(ui.seeMembers !== false);
+  const upcoming = $derived.by(() => (ui.events || [])
+    .filter((ev) => ev && ev.status !== 'cancelled')
+    .slice()
+    .sort((a, b) => Date.parse(a.start || 0) - Date.parse(b.start || 0)));
+  const showEventsCard = $derived(upcoming.length > 0 || canManageEvents);
+  const nextEvent = $derived(upcoming[0] || null);
+  const links = $derived(ui.links || []);
+  const showShare = $derived(media.length > 0 || docs.length > 0 || links.length > 0);
+  const actionN = $derived(1 + (showMembersCard ? 1 : 0) + (showEventsCard ? 1 : 0));
+  const pinMsg = $derived(pins[0] || null);
+  const pinLine = $derived.by(() => {
+    const msg = pinMsg;
+    if (!msg) return '';
+    const text = String(msg.content || '').replace(/\[\[(?:gif|sticker):[^\]]+\]\]/g, '').trim();
+    if (!text || isSealedText(text)) return msg.files?.length ? 'Pinned attachment' : '';
+    return text;
+  });
 
   const activity = $derived.by(() => {
     const rows = [];
@@ -92,6 +138,42 @@
     return rows;
   });
 
+  $effect(() => {
+    const id = String(ui.serverId || '');
+    const ch = textChannel;
+    if (!id || !ch?.id) return;
+    let stop = false;
+    const roomId = String(ch.id);
+    const q = 'channelId=' + encodeURIComponent(roomId) + '&serverId=' + encodeURIComponent(id);
+    Promise.all([
+      api('/api/room/pins?' + q).then((data) => data.messages || []).catch(() => []),
+      api('/api/room/media?' + q + '&kind=all&user=anyone').then((data) => data.files || []).catch(() => []),
+    ]).then(async ([pinMsgs, files]) => {
+      if (stop || String(ui.serverId) !== id) return;
+      pins = await revealList(pinMsgs || []);
+      const shots = [];
+      const other = [];
+      const seen = new Set();
+      for (const file of files || []) {
+        if (!file?.url || file.kind === 'audio' || file.voice) continue;
+        const key = String(file.messageId || '') + '|' + String(file.url);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const name = file.name || file.url || '';
+        const image = file.kind === 'image' || /\.(png|jpe?g|gif|webp)(\?|$)/i.test(name);
+        const video = file.kind === 'video' || /\.(mp4|webm|mov)(\?|$)/i.test(name);
+        if (image || video) shots.push(file);
+        else other.push(file);
+      }
+      media = shots.slice(-12).reverse();
+      docs = other.slice(-8).reverse();
+      if (media.length) shareTab = 'media';
+      else if (docs.length) shareTab = 'files';
+      else if ((ui.links || []).length) shareTab = 'links';
+    }).catch(() => {});
+    return () => { stop = true; };
+  });
+
   function when(iso) {
     const n = typeof iso === 'number' ? iso : Date.parse(iso || '');
     if (!n) return '';
@@ -106,8 +188,27 @@
     return d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' at ' + time;
   }
 
+  function eventWhen(ev) {
+    if (!ev) return 'Check upcoming events';
+    if (ev.status === 'live') return 'Happening now';
+    const at = ev.start ? new Date(ev.start) : null;
+    if (!at || Number.isNaN(at.getTime())) return ev.when || 'Scheduled';
+    const mins = Math.round((at.getTime() - Date.now()) / 60000);
+    if (mins < -1) return at.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    if (mins < 60) return 'in ' + Math.max(1, mins) + ' min';
+    if (mins < 60 * 24) return 'in ' + Math.round(mins / 60) + ' hr';
+    return at.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric' });
+  }
+
+  function goChat(dock = '') {
+    const ch = textChannel;
+    if (ch) pickChannel(ch);
+    else openServer(ui.serverId).catch((err) => toast(err.message || 'Could not open that server'));
+    if (dock) ui.dock = dock;
+  }
+
   function exploreServer() {
-    openServer(ui.serverId).catch((err) => toast(err.message || 'Could not open that server'));
+    goChat();
   }
 
   function exploreMembers() {
@@ -115,6 +216,15 @@
     ui.showMembers = true;
     const node = document.querySelector('.members.home-members .mem-search input');
     if (node) node.focus();
+  }
+
+  function openEvents() {
+    if (canManageEvents) return openServerSettings('events');
+    const ev = nextEvent;
+    const id = ev?.announceChannelId || ev?.channelId || '';
+    const ch = (ui.channels || []).find((row) => String(row.id) === String(id) && row.type === 'text');
+    if (ch) pickChannel(ch);
+    else goChat();
   }
 
   function invite() {
@@ -125,6 +235,10 @@
     ui.dialog = { kind: 'invite' };
   }
 
+  function notify() {
+    ui.dialog = { kind: 'notify' };
+  }
+
   function star() {
     toggleFavoriteServer(ui.serverId);
     favTick += 1;
@@ -133,6 +247,9 @@
   function runMore(act) {
     moreOpen = false;
     if (act === 'chat') return exploreServer();
+    if (act === 'search') return goChat('search');
+    if (act === 'notify') return notify();
+    if (act === 'events') return openEvents();
     if (act === 'favorite') return star();
     if (act === 'settings') return openServerSettings('overview');
     if (act === 'leave') ui.dialog = { kind: 'leave-server' };
@@ -140,6 +257,16 @@
 
   function seeAll() {
     ui.inboxOpen = true;
+  }
+
+  function seeShare() {
+    if (shareTab === 'links' && !media.length && !docs.length) return;
+    goChat(shareTab === 'files' ? 'media' : 'media');
+  }
+
+  function shotKind(file) {
+    const name = file?.name || file?.url || '';
+    return file?.kind === 'video' || /\.(mp4|webm|mov)(\?|$)/i.test(name);
   }
 </script>
 
@@ -170,13 +297,23 @@
             </div>
             <div class="home-id-acts">
               {#if canInvite}
-                <button type="button" class="home-invite" onclick={invite}>Invite</button>
+                <button type="button" class="home-invite" onclick={invite}><UserPlus size={15} /> Invite</button>
               {/if}
+              <button type="button" class="home-open" onclick={exploreServer}>Open Chat</button>
+              {#if textChannel}
+                <button type="button" class="home-ico-btn" title="Search" onclick={() => goChat('search')}><Search size={16} /></button>
+              {/if}
+              <button type="button" class="home-ico-btn" class:muted={muted} title="Notifications" onclick={notify}>
+                {#if muted}<BellOff size={16} />{:else}<Bell size={16} />{/if}
+              </button>
               <button type="button" class="home-dots" title="Server options" onclick={() => (moreOpen = !moreOpen)}><MoreHorizontal size={18} /></button>
             </div>
             {#if moreOpen}
               <div class="home-more" role="menu">
-                <button type="button" onclick={() => runMore('chat')}>Explore server</button>
+                <button type="button" onclick={() => runMore('chat')}>Open chat</button>
+                {#if textChannel}<button type="button" onclick={() => runMore('search')}>Search messages</button>{/if}
+                <button type="button" onclick={() => runMore('notify')}>Notifications</button>
+                {#if showEventsCard}<button type="button" onclick={() => runMore('events')}>Events</button>{/if}
                 <button type="button" onclick={() => runMore('favorite')}>{fav ? 'Remove favorite' : 'Mark as favorite'}</button>
                 {#if canManage}<button type="button" onclick={() => runMore('settings')}>Server settings</button>{/if}
                 {#if !server.official && String(server.id) !== 'nebula-official'}
@@ -187,66 +324,151 @@
           </div>
         </section>
 
-        <div class="home-actions">
+        <div class="home-actions" class:n3={actionN >= 3}>
           <button type="button" class="home-action" onclick={exploreServer}>
-            <Hash size={22} />
-            <strong>Explore server</strong>
+            <span class="home-action-ico"><MessageSquare size={18} /></span>
+            <span>
+              <strong>Chat</strong>
+              <small>Start chatting</small>
+            </span>
             <em><ChevronRight size={16} /></em>
           </button>
-          <button type="button" class="home-action" onclick={exploreMembers}>
-            <Users size={22} />
-            <strong>Explore members</strong>
-            <em><ChevronRight size={16} /></em>
-          </button>
+          {#if showMembersCard}
+            <button type="button" class="home-action" onclick={exploreMembers}>
+              <span class="home-action-ico"><Users size={18} /></span>
+              <span>
+                <strong>Members</strong>
+                <small>Browse people</small>
+              </span>
+              <em><ChevronRight size={16} /></em>
+            </button>
+          {/if}
+          {#if showEventsCard}
+            <button type="button" class="home-action" onclick={openEvents}>
+              <span class="home-action-ico"><Calendar size={18} /></span>
+              <span>
+                <strong>Events</strong>
+                <small>{nextEvent ? (nextEvent.title || 'Event') + ' · ' + eventWhen(nextEvent) : 'Check upcoming events'}</small>
+              </span>
+              <em><ChevronRight size={16} /></em>
+            </button>
+          {/if}
         </div>
 
         <div class="home-lower">
-          <article class="home-about">
-            <span class="home-about-art" style="--srv:{face.color}">
-              {#if ui.bannerUrl}<Photo url={ui.bannerUrl} fill />
-              {:else if face.image}<Photo url={face.image} fill />
-              {:else}{face.mark}{/if}
-            </span>
-            <div class="home-about-copy">
-              <h2><Info size={16} /> About This Server</h2>
-              <p>{aboutShort || 'A community on Nebula. Meet people, share what you love, and hang out.'}</p>
-              {#if about.length > 160}
-                <button type="button" class="home-more-link" onclick={() => (aboutOpen = !aboutOpen)}>{aboutOpen ? 'Show less' : 'Read more'} →</button>
-              {/if}
-              {#if (ui.links || []).length}
-                <div class="home-links">
-                  {#each ui.links as link}
-                    <a href={link.url} target="_blank" rel="noreferrer">{link.label || link.url}</a>
-                  {/each}
+          <div class="home-col">
+            {#if showShare}
+              <section class="home-card home-share">
+                <header class="home-card-h">
+                  <h2><Hash size={15} /> Shared Content</h2>
+                  {#if media.length || docs.length}
+                    <button type="button" class="home-more-link" onclick={seeShare}>See all →</button>
+                  {/if}
+                </header>
+                <div class="home-share-tabs">
+                  {#if media.length}<button type="button" class:on={shareTab === 'media'} onclick={() => (shareTab = 'media')}><ImageIcon size={13} /> Media</button>{/if}
+                  {#if docs.length}<button type="button" class:on={shareTab === 'files'} onclick={() => (shareTab = 'files')}><FileText size={13} /> Files</button>{/if}
+                  {#if links.length}<button type="button" class:on={shareTab === 'links'} onclick={() => (shareTab = 'links')}><Link2 size={13} /> Links</button>{/if}
                 </div>
-              {/if}
-            </div>
-          </article>
+                {#if shareTab === 'media' && media.length}
+                  <div class="home-share-grid">
+                    {#each media.slice(0, 6) as file, index (`${file.messageId || file.url}-${index}`)}
+                      <button type="button" class="home-share-shot" onclick={() => (full = file.url)}>
+                        {#if shotKind(file)}
+                          <video src={fileUrl(file.url)} muted playsinline></video>
+                        {:else}
+                          <Photo url={file.url} fill />
+                        {/if}
+                      </button>
+                    {/each}
+                  </div>
+                {:else if shareTab === 'files' && docs.length}
+                  <div class="home-share-files">
+                    {#each docs.slice(0, 6) as file, index (`${file.messageId || file.url}-doc-${index}`)}
+                      <a class="home-share-file" href={fileUrl(file.url)} target="_blank" rel="noreferrer">
+                        <FileText size={16} />
+                        <span>{file.name || 'File'}</span>
+                      </a>
+                    {/each}
+                  </div>
+                {:else if shareTab === 'links' && links.length}
+                  <div class="home-links home-share-links">
+                    {#each links as link}
+                      <a href={link.url} target="_blank" rel="noreferrer">{link.label || link.url}</a>
+                    {/each}
+                  </div>
+                {/if}
+              </section>
+            {/if}
 
-          <section class="home-activity">
-            <header>
-              <h2><Star size={15} /> Recent Activity</h2>
-              <button type="button" onclick={seeAll}>See all</button>
-            </header>
-            {#if activity.length}
-              {#each activity as row (row.id)}
-                <button type="button" class="home-act" onclick={() => row.who ? openPopout(row.who, 0, 0) : exploreServer()}>
-                  {#if row.who}
-                    <Avatar user={row.who} size={36} />
-                  {:else}
-                    <span class="home-act-face" style="--srv:{face.color}">{(row.name || '?').slice(0, 1)}</span>
+            <article class="home-about">
+              <span class="home-about-art" style="--srv:{face.color}">
+                {#if ui.bannerUrl}<Photo url={ui.bannerUrl} fill />
+                {:else if face.image}<Photo url={face.image} fill />
+                {:else}{face.mark}{/if}
+              </span>
+              <div class="home-about-copy">
+                <h2><Info size={16} /> About This Server</h2>
+                <p>{aboutShort || 'A community on Nebula. Meet people, share what you love, and hang out.'}</p>
+                {#if about.length > 160}
+                  <button type="button" class="home-more-link" onclick={() => (aboutOpen = !aboutOpen)}>{aboutOpen ? 'Show less' : 'Read more'} →</button>
+                {/if}
+                {#if links.length && !showShare}
+                  <div class="home-links">
+                    {#each links as link}
+                      <a href={link.url} target="_blank" rel="noreferrer">{link.label || link.url}</a>
+                    {/each}
+                  </div>
+                {/if}
+              </div>
+            </article>
+          </div>
+
+          <div class="home-col">
+            {#if pinMsg}
+              <section class="home-card home-pin">
+                <header class="home-card-h">
+                  <h2><Pin size={15} /> Pinned Message</h2>
+                  <button type="button" class="home-more-link" onclick={() => goChat('pins')}>View all →</button>
+                </header>
+                <button type="button" class="home-pin-msg" onclick={() => goChat('pins')}>
+                  {#if pinMsg.author}
+                    <Avatar user={pinMsg.author} size={36} />
                   {/if}
                   <span>
-                    <strong>{#if row.who}<Name user={row.who} />{:else}{row.name}{/if}{#if fav && !row.who}<em class="exp-star">★</em>{/if}</strong>
-                    {#if row.at}<em>{when(row.at)}</em>{/if}
-                    <small>{row.line}</small>
+                    <strong>{#if pinMsg.author}<Name user={pinMsg.author} />{:else}Pinned{/if}</strong>
+                    {#if pinMsg.createdAt}<em>{when(pinMsg.createdAt)}</em>{/if}
+                    <small>{pinLine || 'Pinned attachment'}</small>
                   </span>
                 </button>
-              {/each}
-            {:else}
-              <p class="home-act-empty">Mentions and new messages in this server show up here.</p>
+              </section>
             {/if}
-          </section>
+
+            <section class="home-activity">
+              <header>
+                <h2><Star size={15} /> Recent Activity</h2>
+                <button type="button" onclick={seeAll}>See all</button>
+              </header>
+              {#if activity.length}
+                {#each activity as row (row.id)}
+                  <button type="button" class="home-act" onclick={() => row.who ? openPopout(row.who, 0, 0) : exploreServer()}>
+                    {#if row.who}
+                      <Avatar user={row.who} size={36} />
+                    {:else}
+                      <span class="home-act-face" style="--srv:{face.color}">{(row.name || '?').slice(0, 1)}</span>
+                    {/if}
+                    <span>
+                      <strong>{#if row.who}<Name user={row.who} />{:else}{row.name}{/if}{#if fav && !row.who}<em class="exp-star">★</em>{/if}</strong>
+                      {#if row.at}<em>{when(row.at)}</em>{/if}
+                      <small>{row.line}</small>
+                    </span>
+                  </button>
+                {/each}
+              {:else}
+                <p class="home-act-empty">Mentions and new messages in this server show up here.</p>
+              {/if}
+            </section>
+          </div>
         </div>
       </div>
     {/key}
@@ -257,3 +479,7 @@
     </div>
   {/if}
 </div>
+
+{#if full}
+  <FullPhoto url={full} label="Shared media" onclose={() => (full = '')} />
+{/if}

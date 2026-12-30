@@ -6421,12 +6421,24 @@ button.portal-card:hover, a.portal-card:hover { background: #35373c; }
 .home-star:hover { background: rgba(255, 255, 255, 0.06); }
 .home-counts { display: flex; align-items: center; gap: 14px; margin-top: 10px; color: #cbbfdb; font-size: 13px; font-weight: 650; }
 .home-counts .srv-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #3ecf8e; }
-.home-id-acts { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+.home-id-acts { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .home-invite {
   height: 34px; padding: 0 16px; border-radius: 999px; font-weight: 750; color: #fff;
   background: linear-gradient(90deg, var(--brand), #a855f7);
+  display: inline-flex; align-items: center; gap: 6px;
 }
 .home-invite:hover { filter: brightness(1.08); }
+.home-open {
+  height: 34px; padding: 0 14px; border-radius: 999px; font-weight: 700; font-size: 13px;
+  color: #efe7ff; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.home-open:hover { background: rgba(255, 255, 255, 0.12); }
+.home-ico-btn {
+  width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center;
+  color: #efe7ff; background: rgba(255, 255, 255, 0.06);
+}
+.home-ico-btn:hover { background: rgba(255, 255, 255, 0.1); }
+.home-ico-btn.muted { color: #f0b429; }
 .home-dots {
   width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center;
   color: #efe7ff; background: rgba(255, 255, 255, 0.06);
@@ -6443,8 +6455,10 @@ button.portal-card:hover, a.portal-card:hover { background: #35373c; }
 .home-more button:hover { background: rgba(255, 255, 255, 0.06); }
 .home-more button.danger { color: var(--danger); }
 .home-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.home-actions.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .home-action {
-  min-height: 108px; padding: 16px 14px; border-radius: 18px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
+  min-height: 76px; padding: 14px 16px; border-radius: 18px;
+  display: flex; flex-direction: row; align-items: center; gap: 12px;
   text-align: left; color: #f4f0ff;
   background: rgba(18, 8, 36, 0.42); border: 1px solid rgba(255, 255, 255, 0.08);
   transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
@@ -6453,10 +6467,63 @@ button.portal-card:hover, a.portal-card:hover { background: #35373c; }
   background: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.16);
   transform: translateY(-1px);
 }
+.home-action-ico {
+  width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0;
+  background: rgba(168, 85, 247, 0.22); color: #e9d5ff;
+}
+.home-action span { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
 .home-action strong { font-size: 14px; font-weight: 750; }
-.home-action em { margin-top: auto; color: #cbbfdb; display: flex; }
+.home-action small {
+  color: #b7a8c9; font-size: 12px; font-weight: 600;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.home-action em { margin: 0; color: #cbbfdb; display: flex; flex-shrink: 0; }
 .home-action:hover em { transform: translateX(2px); color: #fff; }
-.home-lower { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 14px; align-items: stretch; }
+.home-lower { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 14px; align-items: start; }
+.home-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.home-card {
+  border-radius: 18px; background: rgba(18, 8, 36, 0.42); border: 1px solid rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.home-card-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 16px 8px; }
+.home-card-h h2 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+.home-card-h .home-more-link { margin: 0; }
+.home-share-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 10px; }
+.home-share-tabs button {
+  height: 28px; padding: 0 10px; border-radius: 8px;
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 700; color: #b7a8c9; background: transparent;
+}
+.home-share-tabs button.on { background: rgba(168, 85, 247, 0.22); color: #fff; }
+.home-share-tabs button:hover { color: #fff; }
+.home-share-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+  padding: 0 16px 16px;
+}
+.home-share-shot {
+  aspect-ratio: 1; border-radius: 12px; overflow: hidden; padding: 0;
+  background: rgba(0, 0, 0, 0.28);
+}
+.home-share-shot :global(img),
+.home-share-shot :global(video) {
+  width: 100%; height: 100%; object-fit: cover; display: block;
+}
+.home-share-files, .home-share-links { padding: 0 16px 16px; display: flex; flex-direction: column; gap: 6px; }
+.home-share-file {
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px;
+  color: #efe7ff; font-size: 13px; font-weight: 650;
+}
+.home-share-file:hover { background: rgba(255, 255, 255, 0.05); }
+.home-share-file span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-pin-msg {
+  display: flex; align-items: flex-start; gap: 10px; width: 100%;
+  padding: 4px 16px 16px; text-align: left; color: inherit;
+}
+.home-pin-msg:hover { background: rgba(255, 255, 255, 0.04); }
+.home-pin-msg span { min-width: 0; flex: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.home-pin-msg strong { font-size: 13px; }
+.home-pin-msg em { color: #9d93b0; font-style: normal; font-size: 11px; margin-left: auto; }
+.home-pin-msg small { width: 100%; color: #cbbfdb; font-size: 13px; line-height: 1.4; }
 .home-about, .home-activity {
   border-radius: 18px; background: rgba(18, 8, 36, 0.42); border: 1px solid rgba(255, 255, 255, 0.08);
   overflow: hidden;
@@ -6568,7 +6635,7 @@ html:not(.app-blur) .inbox-pop.inbox-rail {
 
 @media (max-width: 1280px) and (min-width: 901px) {
   .shell.home-dash .members { display: none; }
-  .home-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-actions, .home-actions.n3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .home-chip { display: none; }
   .friends-dash { grid-template-columns: 240px minmax(0, 1fr); }
   .pal-rail { display: none; }
@@ -6585,8 +6652,9 @@ html:not(.app-blur) .inbox-pop.inbox-rail {
   .shell.phone-browse .home-stage { display: none; }
   .shell.phone-chat .home-stage { flex: 1; min-width: 0; }
   .side.explorer { width: auto; flex: 1; }
-  .home-actions { grid-template-columns: 1fr 1fr; }
+  .home-actions, .home-actions.n3 { grid-template-columns: 1fr 1fr; }
   .home-lower { grid-template-columns: 1fr; }
+  .home-share-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .home-chip { display: none; }
   .home-id-copy h1 { font-size: 24px; }
   .rail-wrap.with-account .rail,
