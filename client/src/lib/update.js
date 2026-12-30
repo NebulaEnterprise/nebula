@@ -6,7 +6,7 @@ const TUNNEL = {
 };
 const RAW = 'https://raw.githubusercontent.com/NebulaEnterprise/nebula/main/index.html';
 const LIVE = 'https://nebulaapp.space/';
-const BUILD_PROBE = 'nebula-refresh-478';
+const BUILD_PROBE = 'nebula-refresh-479';
 
 let reloading = false;
 let checking = false;
